@@ -319,10 +319,28 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
                     children: [
                       LaunchBackground(snapshot: snapshot),
                       if (scene != null)
-                        RepaintBoundary(
-                          child: CustomPaint(
-                            key: LaunchOverlay.whaleKey,
-                            painter: WhalePainter(scene: scene, cover: square, progress: _play),
+                        Center(
+                          key: LaunchOverlay.whaleKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Image.asset(
+                                'assets/whale/panda.png',
+                                width: 120,
+                                height: 158,
+                                filterQuality: FilterQuality.none,
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                'KODA',
+                                style: TextStyle(
+                                  color: snapshot.dark ? Colors.white : Colors.black87,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 6,
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       else

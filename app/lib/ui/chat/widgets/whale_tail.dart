@@ -323,7 +323,7 @@ class _WhalePainter extends CustomPainter {
   void _drawFrame(Canvas canvas, WhaleSheet sheet, int frame, Rect dst, double alpha) {
     if (alpha <= 0) return;
     final paint = Paint()
-      ..colorFilter = ui.ColorFilter.mode(color.withValues(alpha: alpha.clamp(0.0, 1.0)), ui.BlendMode.srcIn)
+      ..color = Color.fromRGBO(255, 255, 255, alpha.clamp(0.0, 1.0))
       ..filterQuality = ui.FilterQuality.medium;
     canvas.drawImageRect(sheet.image, atlas.frameRect(frame), dst, paint);
   }
