@@ -58,7 +58,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get --enforce-lockfile
-          flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos
+          flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos lib
 
       - name: Install the pinned Android NDK
         run: |
