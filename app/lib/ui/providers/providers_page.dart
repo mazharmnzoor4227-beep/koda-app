@@ -68,6 +68,7 @@ class ProvidersPage extends ConsumerWidget {
           : Text(summary),
       children: [
         const NewChatDefaultsCard(),
+        const _FreeProviders(),
         _OfficialAccounts(openAi: official, openAiReady: officialReady),
         if (legacy.isNotEmpty) _SubscriptionAccounts(statuses: legacy),
         if (view.value?.supported == false)
@@ -159,6 +160,40 @@ bool _officialModelsReady(AsyncValue<ModelCatalog?> catalog) {
   final wire = Subscription.chatgptOfficial.wire;
   return models.routableProviders.contains(wire) &&
       models.groups.any((group) => group.id == wire && group.models.isNotEmpty);
+}
+
+
+/// Free one-click providers first: Gemini / Groq / OpenRouter / OpenAI /
+/// Antigravity CLI. Each row opens the add-provider form with its preset.
+class _FreeProviders extends StatelessWidget {
+  const _FreeProviders();
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProviderFormPage()));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: ListPageCard(
+        title: 'Free & Fast',
+        children: [
+          for (final (name, sub) in const [
+            ('Gemini', 'Free key · live call + chat'),
+            ('Groq', 'Free & fast key'),
+            ('OpenRouter', 'Free models key'),
+            ('OpenAI', 'API key'),
+            ('Antigravity CLI', 'Local CLI bridge'),
+          ])
+            ListPageRow(
+              leading: Monogram(name),
+              title: name,
+              subtitle: sub,
+              chevron: true,
+              onTap: open,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// DeepSeek uses the app's account / API key locally and the catalog remotely.

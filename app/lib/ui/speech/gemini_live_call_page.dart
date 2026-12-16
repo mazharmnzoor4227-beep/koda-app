@@ -10,8 +10,9 @@ const _kGeminiLiveKeyStorage = 'koda_gemini_live_api_key';
 const _kGeminiLiveModelStorage = 'koda_gemini_live_model';
 
 const _liveModels = <String>[
+  'models/gemini-2.5-flash-native-audio-preview-12-2025',
   'models/gemini-2.5-flash-native-audio-preview-09-2025',
-  'models/gemini-2.0-flash-live-001',
+  'models/gemini-live-2.5-flash-preview',
 ];
 
 class GeminiLiveCallPage extends StatefulWidget {
@@ -213,11 +214,15 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
         AnimatedBuilder(
           animation: _anim,
           builder: (context, _) {
-            final t = DateTime.now().millisecondsSinceEpoch % 600000 / 1000.0;
-            final scale = 1.65 + (call?.level ?? 0) * 0.25;
-            return CustomPaint(
-              size: const Size(180, 180),
-              painter: _KodaLiveOrbPainter(timeSec: t, mood: mood, scale: scale),
+            final scale = 1.0 + (call?.level ?? 0) * 0.15;
+            return Transform.scale(
+              scale: scale,
+              child: Image.asset(
+                'assets/whale/panda.png',
+                width: 150,
+                height: 198,
+                filterQuality: FilterQuality.none,
+              ),
             );
           },
         ),
@@ -282,29 +287,6 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
       ],
     );
   }
-}
-
-class _KodaLiveOrbPainter extends CustomPainter {
-  const _KodaLiveOrbPainter({required this.timeSec, required this.mood, required this.scale});
-
-  final double timeSec;
-  final String mood;
-  final double scale;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    KodaArt.drawBot(
-      canvas,
-      Offset(size.width / 2, size.height / 2),
-      scale,
-      timeSec: timeSec,
-      mood: mood,
-      dark: true,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_KodaLiveOrbPainter old) => true;
 }
 
 class _CallActionBtn extends StatelessWidget {

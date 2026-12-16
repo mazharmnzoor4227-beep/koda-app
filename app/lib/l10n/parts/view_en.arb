@@ -240,7 +240,7 @@
   "viewModelConnectHint": "Connect to choose a model",
   "viewModelEffort": "Thinking effort",
   "viewModelKeyRequired": "API key needed",
-  "viewModelProvidersHint": "Supports DeepSeek and other model providers",
+  "viewModelProvidersHint": "Add a free Gemini, Groq or OpenRouter key",
   "viewModelEnterKey": "Enter API key",
   "viewModelAddProvider": "Add provider",
   "viewModelNone": "No models available",
