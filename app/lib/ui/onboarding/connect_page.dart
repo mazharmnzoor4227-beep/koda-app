@@ -254,24 +254,12 @@ class _Choose extends StatelessWidget {
           message: l10n.shellConnectDeepSeekMessage,
         ),
         const SizedBox(height: 28),
-        const AccountFacts(),
         if (state.failure case final failure?) ...[const SizedBox(height: 16), SignInFailureCard(failure: failure)],
         const Spacer(flex: 2),
         const SizedBox(height: 24),
-        if (unsupported)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              l10n.shellAccountSignInUnsupported,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.warning),
-            ),
-          )
-        else ...[
-          FilledButton(onPressed: onSignIn, child: Text(l10n.shellSignInDeepSeek)),
-          const SizedBox(height: 10),
-        ],
-        OutlinedButton(onPressed: onApiKey, child: Text(l10n.shellUseApiKey)),
+        FilledButton(onPressed: onOther, child: Text(l10n.shellSignInDeepSeek)),
+        const SizedBox(height: 10),
+        OutlinedButton(onPressed: onOther, child: Text(l10n.shellUseApiKey)),
         const SizedBox(height: 6),
         // Two equal halves: the quieter ways on.
         Row(
