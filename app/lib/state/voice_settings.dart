@@ -23,7 +23,7 @@ final harmonyLocalVoiceProvider = Provider<bool>(
 class VoiceSettingsController extends Notifier<VoiceMode> {
   static const preferenceKey = 'voice_recognition_mode';
   late Future<void> _loaded;
-  VoiceMode _saved = VoiceMode.auto;
+  VoiceMode _saved = VoiceMode.system;
   DshClient? _remote;
   ProviderSubscription<AsyncValue<HostConnection?>>? _hostChanges;
 
@@ -38,7 +38,7 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
   @override
   VoiceMode build() {
     _loaded = _load();
-    return VoiceMode.auto;
+    return VoiceMode.system;
   }
 
   Future<void> _load() async {
@@ -46,7 +46,7 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
       final prefs = await SharedPreferences.getInstance();
       if (!ref.mounted) return;
       final stored = prefs.getString(preferenceKey);
-      _saved = VoiceMode.values.firstWhere((mode) => mode.name == stored, orElse: () => VoiceMode.auto);
+      _saved = VoiceMode.values.firstWhere((mode) => mode.name == stored, orElse: () => VoiceMode.system);
       state = _saved;
     } catch (_) {
       // Unreadable preferences: stay on auto for this run.
