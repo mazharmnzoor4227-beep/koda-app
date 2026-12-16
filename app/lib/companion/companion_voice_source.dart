@@ -66,6 +66,42 @@ String _jsonText(Object value) => jsonEncode(value);
 /// (2026-11-07); MiMo's against its docs and a working client's report.
 final companionVoicePresets = <CompanionVoicePreset>[
   CompanionVoicePreset(
+    id: 'gemini',
+    name: 'Google Gemini (Free)',
+    site: 'aistudio.google.com',
+    voices: const [
+      (id: 'Kore', kind: 'f'),
+      (id: 'Puck', kind: 'm'),
+      (id: 'Charon', kind: 'm'),
+      (id: 'Fenrir', kind: 'm'),
+      (id: 'Aoede', kind: 'f'),
+    ],
+    build: (base, key, voice, style) => base.copyWith(
+      source: CompanionVoiceSource.custom,
+      customUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
+      customPost: true,
+      customHeaders: 'x-goog-api-key: $key',
+      customBody: _jsonText({
+        'contents': [
+          {
+            'parts': [
+              {'text': '{text}'},
+            ],
+          },
+        ],
+        'generationConfig': {
+          'responseModalities': ['AUDIO'],
+          'speechConfig': {
+            'voiceConfig': {
+              'prebuiltVoiceConfig': {'voiceName': voice},
+            },
+          },
+        },
+      }),
+      customField: 'candidates.0.content.parts.0.inlineData.data',
+    ),
+  ),
+  CompanionVoicePreset(
     id: 'mimo',
     name: '小米 MiMo',
     site: 'platform.xiaomimimo.com',

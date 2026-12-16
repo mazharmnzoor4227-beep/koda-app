@@ -28,7 +28,7 @@ class SpeechVoiceSettingsController extends VoiceOutputSettingsController {
   VoiceSettingsKeys get keys => speechVoiceKeys;
 
   @override
-  CompanionVoiceSettings get defaults => const CompanionVoiceSettings(source: CompanionVoiceSource.deepseek);
+  CompanionVoiceSettings get defaults => const CompanionVoiceSettings(source: CompanionVoiceSource.system);
 }
 
 final speechVoiceSettingsProvider = NotifierProvider<SpeechVoiceSettingsController, CompanionVoiceSettings?>(
