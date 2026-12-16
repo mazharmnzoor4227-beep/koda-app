@@ -14,7 +14,6 @@ import 'package:flutter/widgets.dart';
 import '../../pets/pet_pack.dart';
 import '../../pets/pet_sheets.dart';
 import '../../pets/pet_state.dart';
-import '../shell/koda_painter.dart';
 import '../theme/motion.dart';
 
 /// Device pixels per art pixel for [size]: whole numbers, one apart at
@@ -380,19 +379,6 @@ class _SpritePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (pack.id == 'deepy-whale') {
-      final elapsedSec = (DateTime.now().millisecondsSinceEpoch % 600000) / 1000.0;
-      final moodName = state._shown?.name ?? state.widget.anim.name;
-      KodaArt.drawBot(
-        canvas,
-        Offset(size.width * 0.5, size.height * 0.58),
-        math.min(size.width, size.height) / 96.0,
-        timeSec: elapsedSec,
-        mood: moodName,
-        dark: true,
-      );
-      return;
-    }
     final image = state._image;
     final anim = state._shown;
     if (image == null || anim == null) return;

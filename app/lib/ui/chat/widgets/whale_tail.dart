@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../performance/refresh_rate.dart';
-import '../../shell/koda_painter.dart';
 
 /// DeepSeek 官方蓝。浅色玻璃上约 3.9–4.3:1(图形的 3:1 线以上)。
 const deepSeekBlue = Color(0xFF4D6BFE);
@@ -308,23 +307,25 @@ class _WhalePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = (DateTime.now().millisecondsSinceEpoch % 600000) / 1000.0;
-    final mood = state.widget.still
-        ? 'idle'
-        : switch (state.widget.level) {
-            <= 0 => 'notification',
-            1 => 'thinking',
-            2 => 'working',
-            _ => 'typing',
-          };
-    KodaArt.drawBot(
-      canvas,
-      Offset(size.width / 2, size.height / 2),
-      math.min(size.width, size.height) / 92.0,
-      timeSec: t,
-      mood: mood,
-      dark: color.computeLuminance() > 0.35,
-    );
+    final dst = Offset.zero & size;
+    for (final (level, phase, weight) in state._layers()) {
+      if (weight <= 0) continue;
+      final sheet = atlas.sheet(level);
+      final frame = phase.floor() % sheet.frames;
+      final frac = phase - phase.floor();
+      _drawFrame(canvas, sheet, frame, dst, weight * (1 - frac));
+      if (frac > 0 && sheet.frames > 1) {
+        _drawFrame(canvas, sheet, (frame + 1) % sheet.frames, dst, weight * frac);
+      }
+    }
+  }
+
+  void _drawFrame(Canvas canvas, WhaleSheet sheet, int frame, Rect dst, double alpha) {
+    if (alpha <= 0) return;
+    final paint = Paint()
+      ..colorFilter = ui.ColorFilter.mode(color.withValues(alpha: alpha.clamp(0.0, 1.0)), ui.BlendMode.srcIn)
+      ..filterQuality = ui.FilterQuality.medium;
+    canvas.drawImageRect(sheet.image, atlas.frameRect(frame), dst, paint);
   }
 
   @override

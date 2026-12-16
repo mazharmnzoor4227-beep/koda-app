@@ -3,20 +3,22 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// KODA geometric "K" monogram renderer (white + electric blue on obsidian).
-/// Used across BrandMark, Launch Intro, Chat Activity Indicator, and Chat-Box Pet.
-/// No mascot: the mark is a sharp geometric K inside a subtle blue ring; the
-/// ring pulses while the agent is actively working.
+import 'brand_glyph.g.dart';
+
+/// The DSH Go whale bot mark, drawn from the original brand glyph paths
+/// (`brand_glyph.g.dart`). Used across BrandMark and the Launch Intro.
+/// The animated bot above the message box is the real pet sprite
+/// (`pet_sprite.dart`, deepy-whale sheets) — not drawn here.
 abstract final class KodaArt {
-  static const kodaBlue = Color(0xFF3B82F6);
-  static const kodaBlueDark = Color(0xFF60A5FA);
+  static const kodaBlue = Color(0xFF4D6BFE);
+  static const kodaBlueDark = Color(0xFF7A98FB);
   static const kodaCyan = Color(0xFF38BDF8);
   static const kodaMint = Color(0xFF34D399);
   static const kodaAmber = Color(0xFFF59E0B);
   static const kodaRed = Color(0xFFEF4444);
   static const obsidian = Color(0xFF0B0F19);
 
-  /// Draws the static KODA brand emblem (or launcher tile) inside [size].
+  /// Draws the whale glyph (or launcher tile) inside [size].
   static void drawMark(
     Canvas canvas,
     Size size, {
@@ -26,7 +28,6 @@ abstract final class KodaArt {
   }) {
     final side = math.min(size.width, size.height);
     final center = Offset(size.width / 2, size.height / 2);
-
     if (tile) {
       final tileRect = Rect.fromCenter(center: center, width: side, height: side);
       final tileRRect = RRect.fromRectAndRadius(tileRect, Radius.circular(side * 0.24));
@@ -36,25 +37,17 @@ abstract final class KodaArt {
           ..shader = ui.Gradient.linear(
             tileRect.topLeft,
             tileRect.bottomRight,
-            const [Color(0xFF111827), obsidian],
+            const [Color(0xFF9AB0E8), Color(0xFF405AAD)],
           ),
       );
-      canvas.drawRRect(
-        tileRRect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.0, side * 0.02)
-          ..color = kodaBlue.withValues(alpha: 0.45),
-      );
-      drawBot(canvas, center, side / 118.0, timeSec: 0.0, mood: 'idle', dark: true, monoColor: monoColor);
+      _glyph(canvas, center, side / 108.0, dark: true, monoColor: monoColor ?? Colors.white);
       return;
     }
-
-    drawBot(canvas, center, side / 96.0, timeSec: 0.0, mood: 'idle', dark: dark, monoColor: monoColor);
+    _glyph(canvas, center, side / 72.0, dark: dark, monoColor: monoColor);
   }
 
-  /// The geometric K with its activity ring. [mood] only changes the ring:
-  /// idle/sleeping stay quiet, working moods pulse, error/notification tint it.
+  /// The whale bot with a gentle bob; [mood] only tints/speeds the bob.
+  /// Kept for the launch intro and other static spots.
   static void drawBot(
     Canvas canvas,
     Offset center,
@@ -65,89 +58,56 @@ abstract final class KodaArt {
     double wakeProgress = 1.0,
     Color? monoColor,
   }) {
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.scale(scale, scale);
-
-    if (monoColor != null) {
-      _drawK(canvas, stem: monoColor, arm: monoColor, leg: monoColor);
-      canvas.restore();
-      return;
-    }
-
     final wake = wakeProgress.clamp(0.0, 1.0);
-    final active = mood != 'idle' && mood != 'sleeping' && mood != 'waking';
-    final ringColor = switch (mood) {
-      'error' => kodaRed,
-      'notification' || 'attention' => kodaAmber,
-      'sleeping' => const Color(0xFF475569),
-      _ => kodaBlue,
+    final speed = switch (mood) {
+      'thinking' || 'typing' || 'coding' => 3.0,
+      'working' || 'building' || 'conducting' => 4.2,
+      'sleeping' => 1.2,
+      _ => 2.2,
     };
-
-    // Dark glass badge.
-    final badge = RRect.fromRectAndRadius(const Rect.fromLTWH(-42, -42, 84, 84), const Radius.circular(24));
-    canvas.drawRRect(
-      badge,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          const Offset(-42, -42),
-          const Offset(42, 42),
-          dark ? const [Color(0xFF131B2E), obsidian] : const [Color(0xFF1E293B), Color(0xFF0F172A)],
-        ),
-    );
-
-    // Subtle blue ring; pulses while the agent works.
-    final pulse = active ? 0.55 + 0.45 * math.sin(timeSec * 4.2) : 0.0;
-    canvas.drawRRect(
-      badge.deflate(1.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..color = ringColor.withValues(alpha: (0.35 + 0.55 * pulse) * wake),
-    );
-    if (active) {
-      canvas.drawRRect(
-        badge.inflate(3 + 3 * pulse),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = ringColor.withValues(alpha: 0.28 * (1 - pulse) * wake),
-      );
-    }
-
-    final dim = mood == 'sleeping' ? 0.55 : 1.0;
-    _drawK(
+    final bob = mood == 'sleeping' ? 4.0 : math.sin(timeSec * speed) * 3.0;
+    canvas.save();
+    canvas.translate(0, bob * scale);
+    _glyph(
       canvas,
-      stem: Colors.white.withValues(alpha: dim * wake),
-      arm: Colors.white.withValues(alpha: dim * wake),
-      leg: kodaBlue.withValues(alpha: dim * wake),
+      center,
+      scale * (0.8 + 0.2 * wake),
+      dark: dark,
+      monoColor: monoColor,
+      alpha: wake,
     );
     canvas.restore();
   }
 
-  /// Sharp geometric K in a 96-unit box centred on the origin:
-  /// white stem + upper arm, electric-blue lower leg.
-  static void _drawK(Canvas canvas, {required Color stem, required Color arm, required Color leg}) {
-    // Stem.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(-24, -30, 13, 60), const Radius.circular(2.5)),
-      Paint()..color = stem,
-    );
-    // Upper arm: diagonal bar from the stem's waist up to the right.
-    final armPath = Path()
-      ..moveTo(-7, -6)
-      ..lineTo(13, -30)
-      ..lineTo(27, -30)
-      ..lineTo(3, -1)
-      ..close();
-    canvas.drawPath(armPath, Paint()..color = arm);
-    // Lower leg: diagonal bar from the waist down to the right.
-    final legPath = Path()
-      ..moveTo(-4, 2)
-      ..lineTo(7, 2)
-      ..lineTo(28, 30)
-      ..lineTo(13, 30)
-      ..close();
-    canvas.drawPath(legPath, Paint()..color = leg);
+  /// Glyph paths live in the launcher's 108 grid; centre them on [center]
+  /// at [unit] logical pixels per grid unit.
+  static void _glyph(
+    Canvas canvas,
+    Offset center,
+    double unit, {
+    required bool dark,
+    Color? monoColor,
+    double alpha = 1.0,
+  }) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(unit, unit);
+    canvas.translate(-BrandGlyph.centroid.dx, -BrandGlyph.centroid.dy);
+    if (alpha < 1) {
+      canvas.saveLayer(const Rect.fromLTRB(0, 0, 108, 108), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+    }
+    if (monoColor != null) {
+      final p = Paint()..color = monoColor;
+      canvas.drawPath(BrandGlyph.body, p);
+      canvas.drawPath(BrandGlyph.bubble, p);
+    } else {
+      canvas
+        ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
+        ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
+        ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
+        ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
+    }
+    if (alpha < 1) canvas.restore();
+    canvas.restore();
   }
 }
