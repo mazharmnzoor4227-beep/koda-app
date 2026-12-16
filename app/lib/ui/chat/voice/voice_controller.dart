@@ -423,7 +423,7 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     _engine = VoiceEngine.system;
     _listen(operation);
     try {
-      await bridge.startRecognizer();
+      await bridge.startRecognizer(language: 'ur-PK');
     } on PlatformException catch (error) {
       if (_current(operation) && _engine == VoiceEngine.system) _error(operation, _platformCode(error));
       return;
