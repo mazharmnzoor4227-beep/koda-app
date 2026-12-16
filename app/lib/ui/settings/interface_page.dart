@@ -82,27 +82,6 @@ class InterfacePage extends ConsumerWidget {
             ],
           ),
         SettingsSection(
-          title: l10n.hubInterfaceHome,
-          spot: Spots.uiMode,
-          children: [
-            for (final m in UiMode.values)
-              Semantics(
-                checked: m == mode,
-                inMutuallyExclusiveGroup: true,
-                child: SettingsTile(
-                  key: ValueKey('ui-mode-${m.name}'),
-                  title: m.label,
-                  subtitle: m == UiMode.web ? l10n.hubInterfaceWebHint : null,
-                  trailing: SizedBox.square(
-                    dimension: 32,
-                    child: Icon(m == mode ? AppIcons.radioOn : AppIcons.radioOff, size: 24),
-                  ),
-                  onTap: () => choose(context, ref, m),
-                ),
-              ),
-          ],
-        ),
-        SettingsSection(
           title: l10n.hubStartPage,
           children: [
             SettingsSwitchTile(

@@ -14,7 +14,6 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_mode_state.dart';
 import '../../state/slim_mode_state.dart';
-import '../../state/ui_mode_state.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
 import '../companion/companion_page.dart';
@@ -142,24 +141,6 @@ class ModeSheet extends ConsumerWidget {
                                 : const SizedBox(width: 20),
                           ),
                         ),
-                    ],
-                  ),
-                  // 网页界面 is how the home looks rather than a fourth mode: one row
-                  // under them, so the drawer needs no key of its own for it.
-                  SheetGroup(
-                    margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
-                    children: [
-                      SettingsTile(
-                        key: const ValueKey('mode-web'),
-                        icon: AppIcons.web,
-                        tinted: false,
-                        title: l10n.webSwitchToWeb,
-                        subtitle: l10n.hubInterfaceWebHint,
-                        onTap: () {
-                          Navigator.of(context).popUntil((route) => route.isFirst);
-                          unawaited(ref.read(uiModeProvider.notifier).set(UiMode.web));
-                        },
-                      ),
                     ],
                   ),
                   SheetGroup(
