@@ -1,0 +1,131 @@
+# KODA arm64 APK on a GitHub-hosted runner (no self-hosted runner needed).
+# Signing key comes from repository secrets and lives only for this job.
+name: KODA APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version name, without a leading v
+        required: false
+        default: '2.0.0'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: koda-apk
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  NODE_VERSION: 24.22.3
+  GRADLE_VERSION: 9.3.1
+  GRADLE_OPTS: -Xmx2560m -XX:MaxMetaspaceSize=768m -XX:ReservedCodeCacheSize=256m -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2
+  DSH_MAVEN_MIRRORS: 0
+
+jobs:
+  apk:
+    name: Build signed KODA arm64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Materialize the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?missing ANDROID_KEYSTORE_BASE64}"
+          : "${STORE_PASSWORD:?missing ANDROID_KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?missing ANDROID_KEY_ALIAS}"
+          : "${KEY_PASSWORD:?missing ANDROID_KEY_PASSWORD}"
+          store="$RUNNER_TEMP/koda-release.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$store"
+          cat > app/android/key.properties <<EOF
+          storeFile=$store
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+          umask 022
+          echo "Signed with key alias $KEY_ALIAS"
+
+      - name: Restore the runtime download cache
+        id: runtime-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: runtime/.cache
+          key: runtime-downloads-v1-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**') }}
+          restore-keys: runtime-downloads-v1-
+
+      - name: Build the arm64 runtime
+        run: bash runtime/build-runtime.sh arm64-v8a
+
+      - name: Save the runtime download cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: runtime/.cache
+          key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
+
+      - name: Build the signed KODA arm64 APK
+        env:
+          VERSION_NAME: ${{ inputs.version }}
+        run: >-
+          tooling/build-apk.sh -f arm64 --no-companion --no-star
+          --build-name "$VERSION_NAME"
+          -- --dart-define=DSH_UPDATE_FEED= --dart-define=DSH_UPDATE_MIRROR=
+
+      - name: Rename to the KODA asset name
+        id: assets
+        env:
+          VERSION_NAME: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          out=app/build/app/outputs/flutter-apk
+          apk="koda-$VERSION_NAME-arm64.apk"
+          mv "$out/app-arm64-release.apk" "$out/$apk"
+          (cd "$out" && sha256sum "$apk" > SHA256SUMS && cat SHA256SUMS && ls -lh "$apk")
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/koda-release.jks" app/android/key.properties
+
+      - name: Keep the APK as a run artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: koda-apk-${{ inputs.version }}
+          path: |
+            ${{ steps.assets.outputs.out }}/${{ steps.assets.outputs.apk }}
+            ${{ steps.assets.outputs.out }}/SHA256SUMS
+          retention-days: 30
