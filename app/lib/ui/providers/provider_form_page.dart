@@ -5,12 +5,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dsh_client/dsh_client.dart' show ModelSelection;
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/engine_settings_state.dart';
+import '../../state/model_defaults_state.dart';
+import '../../state/models_state.dart';
 import '../../state/providers_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -52,6 +56,45 @@ const _protocols = [
   PillSegment(ProviderApi.openaiResponses, 'Responses'),
 ];
 
+/// One-tap presets, grouped as the Models & Providers screen shows them.
+/// [defaultModel] is attached as soon as the preset is picked (and again if
+/// it was removed and a key is pasted), so Save never stops at
+/// "Add at least one model" for a known service. The CLI bridge has no
+/// flagship model of its own: whichever CLI sits behind it names the models,
+/// so they come from Fetch models / manual add, never invented here.
+typedef _Preset = ({String label, String name, String baseUrl, String? defaultModel});
+
+const _freePresets = <_Preset>[
+  (
+    label: 'Gemini',
+    name: 'Google Gemini (Free)',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    defaultModel: 'gemini-2.5-flash',
+  ),
+  (
+    label: 'Groq',
+    name: 'Groq (Free & Fast)',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'llama-3.3-70b-versatile',
+  ),
+  (
+    label: 'OpenRouter',
+    name: 'OpenRouter (Free)',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
+  ),
+  (label: 'DeepSeek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-chat'),
+];
+
+const _cliPresets = <_Preset>[
+  (
+    label: 'CLI Bridge (Antigravity / Gemini CLI)',
+    name: 'Local CLI Bridge',
+    baseUrl: 'http://127.0.0.1:8317/v1',
+    defaultModel: null,
+  ),
+];
+
 /// Pops with the provider id once saved.
 class ProviderFormPage extends ConsumerStatefulWidget {
   const ProviderFormPage({super.key, this.existing});
@@ -86,6 +129,23 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       _HeaderDraft(entry.key, entry.value, locked: isReservedProviderHeader(entry.key)),
   ];
   bool _headersOpen = false;
+
+  /// The one-tap preset in use, if any; cleared when the Base URL is edited
+  /// by hand, so a changed endpoint never keeps a preset's default model
+  /// silently re-attaching.
+  _Preset? _preset;
+  bool _custom = false;
+
+  /// Base URL and protocol live behind Advanced; an edit starts open so the
+  /// stored values are visible.
+  late bool _advancedOpen = widget.existing != null;
+
+  /// Background `/models` fetch after a preset key is entered: it verifies
+  /// the key and enriches the default model, but never blocks Save.
+  Timer? _bgFetchTimer;
+  int _bgFetchSeq = 0;
+  bool _bgFetching = false;
+  String? _modelsNote;
 
   /// The provider being edited; set after a create whose key failed, so the
   /// next 「保存」 only retries what is missing.
@@ -172,6 +232,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
 
   @override
   void dispose() {
+    _bgFetchTimer?.cancel();
     _name.dispose();
     _baseUrl.dispose();
     _key.dispose();
@@ -191,6 +252,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     setState(() {
       _errors = errors;
       if (errors.containsKey(_F.headers)) _headersOpen = true;
+      if (errors.containsKey(_F.baseUrl)) _advancedOpen = true;
     });
     if (errors.isEmpty) return;
     final first = _F.values.firstWhere(errors.containsKey);
@@ -224,10 +286,128 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+    _keyChanged();
+  }
+
+  /// Attaches the preset's flagship model if it is not already listed.
+  /// Mutates only; callers wrap in setState.
+  void _attachDefaultModel() {
+    final model = _preset?.defaultModel;
+    if (model == null || _models.any((m) => m.id == model)) return;
+    _models = [_withModelDefaults(ProviderModelSpec(id: model)), ..._models];
+    _errors = {..._errors}..remove(_F.models);
+  }
+
+  void _applyPreset(_Preset preset) {
+    _bgFetchTimer?.cancel();
+    _bgFetchSeq++;
+    setState(() {
+      _preset = preset;
+      _custom = false;
+      _name.text = preset.name;
+      _baseUrl.text = preset.baseUrl;
+      _api = ProviderApi.openaiCompletions;
+      _baseUrlNote = null;
+      _modelsError = null;
+      _modelsNote = null;
+      _errors = {..._errors}
+        ..remove(_F.baseUrl)
+        ..remove(_F.models);
+      // Switching presets drops the previous preset's flagship model; it
+      // does not exist on this endpoint. Hand-added models stay.
+      final otherDefaults = {
+        for (final p in _freePresets)
+          if (p.label != preset.label && p.defaultModel != null) p.defaultModel!,
+      };
+      _models = [for (final m in _models) if (!otherDefaults.contains(m.id)) m];
+      _attachDefaultModel();
+    });
+    if (normalizeProviderKey(_key.text).isNotEmpty) _scheduleBackgroundFetch();
+  }
+
+  void _applyCustom() {
+    _bgFetchTimer?.cancel();
+    _bgFetchSeq++;
+    setState(() {
+      _preset = null;
+      _custom = true;
+      _advancedOpen = true;
+      _modelsNote = null;
+    });
+  }
+
+  /// A key typed or pasted for a preset: attach the flagship model right
+  /// away, then ask the endpoint for its models in the background.
+  void _keyChanged() {
     _edited(_F.key);
+    if (_preset?.defaultModel != null && normalizeProviderKey(_key.text).isNotEmpty) {
+      setState(_attachDefaultModel);
+    }
+    _scheduleBackgroundFetch();
+  }
+
+  void _scheduleBackgroundFetch() {
+    _bgFetchTimer?.cancel();
+    if (_isEdit || _preset == null) return;
+    final key = normalizeProviderKey(_key.text);
+    if (key.isEmpty || providerKeyError(key, required: false) != null) return;
+    if (baseUrlError(_baseUrl.text) != null) return;
+    _bgFetchTimer = Timer(const Duration(milliseconds: 800), () => unawaited(_backgroundFetch()));
+  }
+
+  /// Silent `llm/discoverModels` for the preset in use. Success enriches the
+  /// default model's spec and notes how many models the service lists (the
+  /// picker stays the way to add more); failure is shown under the models
+  /// card but never blocks Save, whose default model is already attached.
+  Future<void> _backgroundFetch() async {
+    final preset = _preset;
+    if (preset == null || _discovering || _saving) return;
+    final seq = ++_bgFetchSeq;
+    final key = normalizeProviderKey(_key.text);
+    final api = _api;
+    final url = _baseUrlForRequest(_baseUrl.text, api);
+    bool isCurrent() =>
+        mounted && seq == _bgFetchSeq && _preset == preset && normalizeProviderKey(_key.text) == key && _api == api;
+    setState(() => _bgFetching = true);
+    try {
+      final result = await ref
+          .read(providerActionsProvider)
+          .discover(api: api, baseUrl: url, apiKey: key, headers: _headersForRequest());
+      if (!isCurrent()) return;
+      setState(() {
+        if (result.baseUrl != url) {
+          _baseUrl.text = result.baseUrl;
+          _baseUrlNote = context.l10n.engineProviderCompletedUrl(result.baseUrl);
+        }
+        _modelsError = null;
+        final flagship = preset.defaultModel;
+        final found = flagship == null ? null : result.models.where((m) => m.id == flagship).firstOrNull;
+        if (found != null) {
+          _models = [
+            for (final m in _models) m.id == flagship ? _withModelDefaults(found.toSpec()) : m,
+          ];
+        }
+        _modelsNote = result.models.isEmpty
+            ? 'The provider listed no models; the default model stays attached.'
+            : flagship != null && found == null
+            ? 'Fetched ${result.models.length} models; $flagship was not listed, so check the key or pick a model with Fetch models.'
+            : 'Fetched ${result.models.length} models from ${preset.label}; the default model is ready. Use Fetch models to add more.';
+      });
+    } catch (error) {
+      if (isCurrent()) {
+        setState(() {
+          _modelsNote = null;
+          _modelsError = describeProviderError(error);
+        });
+      }
+    } finally {
+      if (mounted && seq == _bgFetchSeq) setState(() => _bgFetching = false);
+    }
   }
 
   Future<void> _discover() async {
+    _bgFetchTimer?.cancel();
+    _bgFetchSeq++;
     FocusManager.instance.primaryFocus?.unfocus();
     final key = normalizeProviderKey(_key.text);
     final keyError = !_isEdit && key.isEmpty
@@ -315,7 +495,12 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   }
 
   Future<void> _save() async {
+    _bgFetchTimer?.cancel();
+    _bgFetchSeq++;
     FocusManager.instance.primaryFocus?.unfocus();
+    // A preset's flagship model is attached before validation, so Save
+    // never stops at "Add at least one model" for a known service.
+    if (_preset?.defaultModel != null) setState(_attachDefaultModel);
     final key = normalizeProviderKey(_key.text);
     final errors = <_F, String>{
       _F.baseUrl: ?baseUrlError(_baseUrl.text),
@@ -337,6 +522,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     setState(() => _saving = true);
     try {
       final id = await ref.read(providerActionsProvider).save(draft, existing: _editing);
+      await _selectActive(id);
       if (mounted) Navigator.of(context).pop(id);
     } on ProviderFailure catch (failure) {
       if (!mounted) return;
@@ -360,6 +546,63 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// Makes the just-saved provider the active one: the pending pick for the
+  /// next new chat, and — when the refreshed catalog confirms the route —
+  /// the persisted new-chat default, through the same settings write the
+  /// defaults card uses. Best effort: a catalog that has not caught up yet
+  /// leaves the pending pick in place instead of failing the save.
+  Future<void> _selectActive(String id) async {
+    if (_models.isEmpty) return;
+    final model = _models.first;
+    final efforts = model.extra['reasoningEfforts'];
+    final selection = ModelSelection(
+      provider: id,
+      model: model.id,
+      reasoningEffort: efforts is Map && efforts.containsKey('medium') ? 'medium' : null,
+    );
+    ref.read(pendingModelProvider.notifier).select(selection);
+    try {
+      final catalog = await ref.read(modelCatalogProvider.future).timeout(const Duration(seconds: 6));
+      if (!isValidModelSelection(catalog, selection)) return;
+      final controller = ref.read(engineSettingsProvider.notifier);
+      await controller.refresh();
+      final settings = ref.read(engineSettingsProvider).value;
+      if (settings == null || !canEditDefaultModel(settings)) return;
+      if (selection.reasoningEffort == null && settings.inheritedOf(defaultModelEffortField) != null) return;
+      final editor = controller.edit(settings);
+      if (!editor.active) return;
+      await editor.write(
+        defaultModelSettingsNs,
+        defaultModelOps(selection),
+        fields: defaultModelSelectionFields,
+      );
+    } catch (_) {
+      // The provider is saved and pending-selected; the defaults card can
+      // still change the persisted default later.
+    }
+  }
+
+  Widget _presetSection(String title, List<_Preset> presets, {required bool busy}) => SettingsSection(
+    title: title,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final preset in presets)
+              ChoiceChip(
+                label: Text(preset.label),
+                selected: _preset?.label == preset.label,
+                onSelected: busy ? null : (_) => _applyPreset(preset),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -387,8 +630,10 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_isEdit) ...[
+              _presetSection('Free & Fast Cloud', _freePresets, busy: busy),
+              _presetSection('CLI & Local', _cliPresets, busy: busy),
               SettingsSection(
-                title: 'Quick Free & CLI Presets',
+                title: 'Custom',
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -396,37 +641,10 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        ActionChip(
-                          label: const Text('Gemini Free'),
-                          onPressed: () => setState(() {
-                            _name.text = 'Google Gemini (Free)';
-                            _baseUrl.text = 'https://generativelanguage.googleapis.com/v1beta/openai';
-                            _api = ProviderApi.openaiCompletions;
-                          }),
-                        ),
-                        ActionChip(
-                          label: const Text('Groq Free'),
-                          onPressed: () => setState(() {
-                            _name.text = 'Groq (Free & Fast)';
-                            _baseUrl.text = 'https://api.groq.com/openai/v1';
-                            _api = ProviderApi.openaiCompletions;
-                          }),
-                        ),
-                        ActionChip(
-                          label: const Text('OpenRouter Free'),
-                          onPressed: () => setState(() {
-                            _name.text = 'OpenRouter (Free)';
-                            _baseUrl.text = 'https://openrouter.ai/api/v1';
-                            _api = ProviderApi.openaiCompletions;
-                          }),
-                        ),
-                        ActionChip(
-                          label: const Text('Ubuntu CLI Bridge'),
-                          onPressed: () => setState(() {
-                            _name.text = 'Local CLI Bridge';
-                            _baseUrl.text = 'http://127.0.0.1:8317/v1';
-                            _api = ProviderApi.openaiCompletions;
-                          }),
+                        ChoiceChip(
+                          label: const Text('Custom provider'),
+                          selected: _custom,
+                          onSelected: busy ? null : (_) => _applyCustom(),
                         ),
                       ],
                     ),
@@ -449,14 +667,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                         decoration: InputDecoration(hintText: l10n.engineProviderNameHint),
                       ),
                     ),
-                    FormFieldBlock(
-                      label: l10n.engineProviderCompatibleProtocol,
-                      child: SegmentedPill<ProviderApi>(
-                        segments: _protocols,
-                        selected: _api,
-                        onChanged: busy ? null : (v) => setState(() => _api = v),
-                      ),
-                    ),
                   ],
                 ),
               ],
@@ -466,28 +676,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
               children: [
                 FormFieldGroup(
                   children: [
-                    FormFieldBlock(
-                      key: _fieldKeys[_F.baseUrl],
-                      error: _errors[_F.baseUrl],
-                      label: 'Base URL',
-                      helper: _errors[_F.baseUrl] == null ? _baseUrlNote : null,
-                      child: TextField(
-                        controller: _baseUrl,
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        // Android adds a password variation when suggestions are disabled.
-                        enableSuggestions: true,
-                        textInputAction: TextInputAction.next,
-                        onChanged: (_) {
-                          if (_baseUrlNote != null) setState(() => _baseUrlNote = null);
-                          _edited(_F.baseUrl);
-                        },
-                        decoration: InputDecoration(
-                          hintText: anthropic ? 'https://api.example.com' : 'https://api.example.com/v1',
-                          error: _errors[_F.baseUrl] == null ? null : const SizedBox.shrink(),
-                        ),
-                      ),
-                    ),
                     FormFieldBlock(
                       key: _fieldKeys[_F.key],
                       error: _errors[_F.key],
@@ -502,7 +690,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                         enableSuggestions: false,
                         enableIMEPersonalizedLearning: false,
                         keyboardType: TextInputType.visiblePassword,
-                        onChanged: (_) => _edited(_F.key),
+                        onChanged: (_) => _keyChanged(),
                         decoration: InputDecoration(
                           hintText: keyStored ? '••••••••' : 'sk-…',
                           error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
@@ -515,6 +703,65 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                       ),
                     ),
                   ],
+                ),
+              ],
+            ),
+            SettingsSection(
+              children: [
+                SettingsTile(
+                  title: 'Advanced',
+                  subtitle: _preset == null ? null : '${_preset!.label} · ${_baseUrl.text}',
+                  trailing: AnimatedRotation(
+                    turns: _advancedOpen ? 0.5 : 0,
+                    duration: AppMotion.of(context, AppMotion.collapse),
+                    curve: AppMotion.collapseCurve,
+                    child: const Icon(AppIcons.expand, size: 18),
+                  ),
+                  onTap: () => setState(() => _advancedOpen = !_advancedOpen),
+                ),
+                ExpandReveal(
+                  open: _advancedOpen,
+                  child: FormFieldGroup(
+                    children: [
+                      FormFieldBlock(
+                        label: l10n.engineProviderCompatibleProtocol,
+                        child: SegmentedPill<ProviderApi>(
+                          segments: _protocols,
+                          selected: _api,
+                          onChanged: busy
+                              ? null
+                              : (v) => setState(() {
+                                  _api = v;
+                                  _preset = null;
+                                }),
+                        ),
+                      ),
+                      FormFieldBlock(
+                        key: _fieldKeys[_F.baseUrl],
+                        error: _errors[_F.baseUrl],
+                        label: 'Base URL',
+                        helper: _errors[_F.baseUrl] == null ? _baseUrlNote : null,
+                        child: TextField(
+                          controller: _baseUrl,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          // Android adds a password variation when suggestions are disabled.
+                          enableSuggestions: true,
+                          textInputAction: TextInputAction.next,
+                          onChanged: (_) {
+                            // A hand-edited endpoint is no longer the preset's.
+                            if (_preset != null) setState(() => _preset = null);
+                            if (_baseUrlNote != null) setState(() => _baseUrlNote = null);
+                            _edited(_F.baseUrl);
+                          },
+                          decoration: InputDecoration(
+                            hintText: anthropic ? 'https://api.example.com' : 'https://api.example.com/v1',
+                            error: _errors[_F.baseUrl] == null ? null : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -609,12 +856,13 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
               child: _ModelsCard(
                 models: _models,
                 defaults: _editing?.defaults ?? const ModelDefaults(),
-                discovering: _discovering,
+                discovering: _discovering || _bgFetching,
                 onDiscover: backend == null || busy ? null : _discover,
                 onAdd: busy ? null : _addByHand,
                 onOpen: busy ? null : _editModel,
                 onRemove: busy ? null : _remove,
                 message: modelsMessage,
+                note: modelsMessage == null ? _modelsNote : null,
               ),
             ),
             SmoothSize(
@@ -681,6 +929,7 @@ class _ModelsCard extends StatelessWidget {
     required this.onOpen,
     required this.onRemove,
     this.message,
+    this.note,
   });
 
   final List<ProviderModelSpec> models;
@@ -694,6 +943,9 @@ class _ModelsCard extends StatelessWidget {
   /// An error (danger colour).
   final String? message;
 
+  /// A neutral outcome note (background fetch), shown when there is no error.
+  final String? note;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -701,7 +953,11 @@ class _ModelsCard extends StatelessWidget {
     return SettingsSection(
       title: models.isEmpty ? l10n.engineModelTitle : l10n.engineProviderModelCount(models.length),
       margin: EdgeInsets.zero,
-      footer: message == null ? null : Text(message!, style: TextStyle(color: colors.danger)),
+      footer: message != null
+          ? Text(message!, style: TextStyle(color: colors.danger))
+          : note == null
+          ? null
+          : Text(note!, style: TextStyle(color: colors.textTertiary)),
       children: [
         SettingsTile(
           icon: AppIcons.fetchModels,

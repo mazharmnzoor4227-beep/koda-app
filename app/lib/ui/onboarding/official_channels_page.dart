@@ -1,6 +1,6 @@
 // First-launch & post-upgrade anti-piracy notice: lists the only official
-// download channels (GitHub repository and go.chimneys.ai) alongside the
-// author's own profiles, and warns against third-party downloads or repacks.
+// download channels (GitHub repository and Instagram) and warns
+// against third-party downloads or repacks.
 
 import 'dart:async';
 
@@ -61,44 +61,10 @@ class OfficialChannelsPage extends ConsumerWidget {
               _channelTile(
                 context,
                 ref,
-                key: 'official-channel-website',
-                title: l10n.shellOfficialWebsite,
-                subtitle: AppInfo.officialWebsiteHost,
-                url: AppInfo.officialWebsiteUrl,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FadeSlideIn(
-          index: 2,
-          child: SettingsSection(
-            margin: EdgeInsets.zero,
-            title: l10n.shellOfficialAuthorSection(AppInfo.author),
-            children: [
-              _channelTile(
-                context,
-                ref,
-                key: 'official-channel-bilibili',
-                title: l10n.hubAboutBilibili,
-                subtitle: AppInfo.authorBilibiliName,
-                url: AppInfo.authorBilibiliUrl,
-              ),
-              _channelTile(
-                context,
-                ref,
-                key: 'official-channel-x',
-                title: l10n.hubAboutX,
-                subtitle: AppInfo.authorXHandle,
-                url: AppInfo.authorXUrl,
-              ),
-              _channelTile(
-                context,
-                ref,
-                key: 'official-channel-author-github',
-                title: l10n.hubAboutGithub,
-                subtitle: '@${AppInfo.author}',
-                url: AppInfo.authorGithubUrl,
+                key: 'official-channel-instagram',
+                title: 'Instagram',
+                subtitle: AppInfo.instagramHandle,
+                url: AppInfo.instagramUrl,
               ),
             ],
           ),
@@ -106,7 +72,7 @@ class OfficialChannelsPage extends ConsumerWidget {
         const Spacer(flex: 2),
         const SizedBox(height: 20),
         FadeSlideIn(
-          index: 3,
+          index: 2,
           child: FilledButton(
             key: const ValueKey('official-channels-continue'),
             onPressed: onContinue,

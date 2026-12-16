@@ -8,7 +8,7 @@ on:
       version:
         description: Version name, without a leading v
         required: false
-        default: '2.0.0'
+        default: '2.1.0'
         type: string
 
 permissions:
@@ -58,6 +58,8 @@ jobs:
         working-directory: app
         run: |
           flutter pub get --enforce-lockfile
+          python3 tool/l10n_merge.py --no-gen
+          flutter gen-l10n
           flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos lib
 
       - name: Install the pinned Android NDK
