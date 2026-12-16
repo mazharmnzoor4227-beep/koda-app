@@ -382,7 +382,7 @@ class _SpritePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (pack.id == 'deepy-whale') {
       final elapsedSec = (DateTime.now().millisecondsSinceEpoch % 600000) / 1000.0;
-      final moodName = state._shown?.name ?? state.widget.animation;
+      final moodName = state._shown?.name ?? state.widget.anim.name;
       KodaArt.drawBot(
         canvas,
         Offset(size.width * 0.5, size.height * 0.58),

@@ -54,6 +54,12 @@ jobs:
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
 
+      - name: Analyze Dart (fail fast on compile errors)
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos
+
       - name: Install the pinned Android NDK
         run: |
           set -euo pipefail

@@ -309,9 +309,9 @@ class _WhalePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = (DateTime.now().millisecondsSinceEpoch % 600000) / 1000.0;
-    final mood = still
+    final mood = state.widget.still
         ? 'idle'
-        : switch (level) {
+        : switch (state.widget.level) {
             <= 0 => 'notification',
             1 => 'thinking',
             2 => 'working',

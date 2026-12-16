@@ -115,7 +115,7 @@ class WhalePainter extends CustomPainter {
         Offset(_W.cx, _W.cy - _W.rise * 0.4),
         190,
         [
-          KodaArt.kodaBlue.withValues(alpha: dark ? 0.24 : 0.16),
+          KodaArt.kodaBlue.withValues(alpha: scene.dark ? 0.24 : 0.16),
           Colors.transparent,
         ],
       );
@@ -135,7 +135,7 @@ class WhalePainter extends CustomPainter {
       1.15 * (0.78 + 0.22 * rise),
       timeSec: t / 1000.0,
       mood: 'idle',
-      dark: dark,
+      dark: scene.dark,
       wakeProgress: wake,
     );
     _wordmark(canvas, t, 1.0);

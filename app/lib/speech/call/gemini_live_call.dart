@@ -76,7 +76,7 @@ class GeminiLiveCallController extends ChangeNotifier {
         _fail('Microphone unavailable.');
         return;
       }
-      await _audio.setSpeaker(_speaker);
+      await _audio.speaker(_speaker);
 
       final uri = Uri.parse(
         'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${Uri.encodeQueryComponent(apiKey.trim())}',
@@ -220,14 +220,14 @@ class GeminiLiveCallController extends ChangeNotifier {
 
   Future<void> toggleMute() async {
     _muted = !_muted;
-    await _audio.setCallMuted(_muted);
+    await _audio.mute(_muted);
     _statusText = _muted ? 'Muted' : (_phase == GeminiLivePhase.speaking ? 'Gemini Live · Speaking' : 'Live · Listening');
     notifyListeners();
   }
 
   Future<void> toggleSpeaker() async {
     _speaker = !_speaker;
-    await _audio.setSpeaker(_speaker);
+    await _audio.speaker(_speaker);
     notifyListeners();
   }
 
@@ -257,7 +257,7 @@ class GeminiLiveCallController extends ChangeNotifier {
     await _audioSub?.cancel();
     _audioSub = null;
     await _stopOutputStream();
-    await _audio.endCall();
+    await _audio.stopCall();
     await _ws?.close();
     _ws = null;
   }
