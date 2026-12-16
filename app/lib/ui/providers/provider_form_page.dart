@@ -84,6 +84,7 @@ const _freePresets = <_Preset>[
     defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
   ),
   (label: 'DeepSeek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-chat'),
+  (label: 'OpenAI', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini'),
 ];
 
 const _cliPresets = <_Preset>[
