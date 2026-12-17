@@ -9,9 +9,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import '../diagnostics/diagnostics_channel.dart';
 import '../phone/phone_channel.dart';
 import '../speech/call/gemini_live_call.dart';
 import '../speech/read_aloud.dart';
+import '../speech/speech_settings.dart';
 import '../state/chat_latency.dart';
 import '../state/provider_keys.dart';
 import '../state/providers_state.dart';
@@ -20,8 +22,24 @@ import 'voice_bridge.dart';
 
 const _kWakeEnabledPref = 'koda_wake_word_enabled';
 const _kWakeSensitivityPref = 'koda_wake_word_sensitivity';
+const _kWakeGuardPref = 'koda_wake_starting_guard';
+const _kWakeAutoDisabledPref = 'koda_wake_auto_disabled';
 const _kWakeChannel = MethodChannel('dsh/wake_word');
 const _kWakeEvents = EventChannel('dsh/wake_word/events');
+
+/// Resolves whether "Hi Koda" must be auto-disabled after a previous crash.
+/// Exported for unit tests and startup circuit-breaker checks.
+Future<({bool enabled, bool autoDisabled})> resolveWakeStartupGuard(SharedPreferences prefs) async {
+  final guard = prefs.getBool(_kWakeGuardPref) ?? false;
+  final nativeAutoDisabled = prefs.getBool(_kWakeAutoDisabledPref) ?? false;
+  if (guard || nativeAutoDisabled) {
+    await prefs.setBool(_kWakeEnabledPref, false);
+    await prefs.setBool(_kWakeGuardPref, false);
+    await prefs.setBool(_kWakeAutoDisabledPref, false);
+    return (enabled: false, autoDisabled: true);
+  }
+  return (enabled: prefs.getBool(_kWakeEnabledPref) ?? false, autoDisabled: false);
+}
 
 const _kWakeAssetFiles = <String>[
   'encoder.int8.onnx',
@@ -212,16 +230,32 @@ class WakeWordController extends Notifier<WakeWordState> {
     if (_restoredOnce) return;
     _restoredOnce = true;
     bool enabled = false;
+    bool autoDisabled = false;
     double sensitivity = 0.55;
     try {
       final prefs = await SharedPreferences.getInstance();
-      enabled = prefs.getBool(_kWakeEnabledPref) ?? false;
+      final resolved = await resolveWakeStartupGuard(prefs);
+      enabled = resolved.enabled;
+      autoDisabled = resolved.autoDisabled;
       sensitivity = (prefs.getDouble(_kWakeSensitivityPref) ?? 0.55).clamp(0.0, 1.0);
     } catch (_) {
       // Safe fallback: off.
     }
     if (!ref.mounted) return;
-    state = state.copyWith(loaded: true, enabled: enabled, sensitivity: sensitivity);
+    state = state.copyWith(
+      loaded: true,
+      enabled: enabled,
+      sensitivity: sensitivity,
+      lastError: autoDisabled
+          ? 'Auto-disabled "Hi Koda" after a crash on startup. Tap View Crash Log for details.'
+          : null,
+    );
+    if (autoDisabled) {
+      unawaited(const DiagnosticsChannel().appendCrashLog(
+        tag: 'WAKE_GUARD',
+        summary: 'Startup guard auto-disabled Hi Koda wake word after incomplete previous start.',
+      ));
+    }
     await refreshNativeStatus();
     if (enabled && ref.mounted) {
       await _startListening();
@@ -244,30 +278,58 @@ class WakeWordController extends Notifier<WakeWordState> {
 
   Future<void> setEnabled(bool next) async {
     if (!Platform.isAndroid) return;
+    if (!ref.mounted) return;
+    if (!next) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_kWakeEnabledPref, false);
+        await prefs.setBool(_kWakeGuardPref, false);
+        await prefs.setBool(_kWakeAutoDisabledPref, false);
+      } catch (_) {}
+      if (!ref.mounted) return;
+      state = state.copyWith(enabled: false, lastError: null, testActive: false, testFeedback: null);
+      await _stopListening();
+      return;
+    }
+
+    state = state.copyWith(starting: true, lastError: null, testActive: false, testFeedback: null);
+    VoicePermission perm;
+    try {
+      perm = await MethodChannelVoiceBridge().requestPermission();
+    } catch (e, st) {
+      unawaited(const DiagnosticsChannel().appendCrashLog(
+        tag: 'WAKE_PERM',
+        summary: 'Wake word mic permission request failed: $e',
+        stack: '$st',
+      ));
+      perm = VoicePermission.denied;
+    }
+    if (!ref.mounted) return;
+    if (perm != VoicePermission.granted) {
+      state = state.copyWith(
+        starting: false,
+        enabled: false,
+        listening: false,
+        lastError: perm == VoicePermission.blocked
+            ? 'Microphone permission is blocked. Open App Settings to allow Microphone for "Hi Koda".'
+            : 'Microphone permission is required for "Hi Koda" wake word.',
+      );
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_kWakeEnabledPref, false);
+      } catch (_) {}
+      return;
+    }
+
+    state = state.copyWith(starting: false, enabled: true);
+    final started = await _startListening();
+    if (!ref.mounted) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kWakeEnabledPref, next);
+      await prefs.setBool(_kWakeEnabledPref, started);
     } catch (_) {}
-    if (!ref.mounted) return;
-    state = state.copyWith(enabled: next, lastError: null, testActive: false, testFeedback: null);
-    if (next) {
-      final perm = await MethodChannelVoiceBridge().requestPermission();
-      if (!ref.mounted) return;
-      if (perm != VoicePermission.granted) {
-        state = state.copyWith(
-          enabled: false,
-          listening: false,
-          lastError: 'Microphone permission is required for "Hi Koda" wake word.',
-        );
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool(_kWakeEnabledPref, false);
-        } catch (_) {}
-        return;
-      }
-      await _startListening();
-    } else {
-      await _stopListening();
+    if (!started && ref.mounted) {
+      state = state.copyWith(enabled: false, listening: false);
     }
   }
 
@@ -352,10 +414,17 @@ class WakeWordController extends Notifier<WakeWordState> {
     } catch (_) {}
   }
 
-  Future<void> _startListening() async {
-    if (!Platform.isAndroid || state.starting || state.listening) return;
+  Future<bool> _startListening() async {
+    if (!Platform.isAndroid) return false;
+    if (state.listening) return true;
+    if (state.starting) return false;
     state = state.copyWith(starting: true, lastError: null);
+    SharedPreferences? prefs;
     try {
+      prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kWakeGuardPref, true);
+      await prefs.setBool(_kWakeAutoDisabledPref, false);
+
       final dir = await _ensureKwsModelExtracted();
       _modelDir = dir;
       await _spawnKwsIsolate(dir, sensitivityToThreshold(state.sensitivity));
@@ -363,6 +432,10 @@ class WakeWordController extends Notifier<WakeWordState> {
       _eventSub ??= _kWakeEvents.receiveBroadcastStream().listen(
         _onNativeEvent,
         onError: (Object err) {
+          unawaited(const DiagnosticsChannel().appendCrashLog(
+            tag: 'WAKE_STREAM',
+            summary: 'Wake event stream error: $err',
+          ));
           if (ref.mounted) {
             state = state.copyWith(lastError: 'Wake stream error: $err', listening: false);
           }
@@ -372,21 +445,60 @@ class WakeWordController extends Notifier<WakeWordState> {
       final res = await _kWakeChannel.invokeMapMethod<Object?, Object?>('startService');
       final ok = res?['ok'] == true;
       final status = WakeNativeStatus.fromMap(res?['status'] as Map<Object?, Object?>?);
-      if (!ref.mounted) return;
-      state = state.copyWith(
-        starting: false,
-        listening: ok,
-        nativeStatus: status,
-        lastError: ok ? null : 'Could not start wake-word foreground service. Check mic permission.',
-      );
+      if (!ref.mounted) {
+        await prefs.setBool(_kWakeGuardPref, false);
+        return false;
+      }
       if (!ok) {
         await _disposeIsolate();
+        await prefs.setBool(_kWakeEnabledPref, false);
+        await prefs.setBool(_kWakeGuardPref, false);
+        final msg = !status.micPermission
+            ? 'Microphone permission missing. Grant Microphone permission in Settings.'
+            : 'Could not start wake-word foreground service. Check Notifications & Battery permissions.';
+        unawaited(const DiagnosticsChannel().appendCrashLog(tag: 'WAKE_SERVICE', summary: msg));
+        state = state.copyWith(
+          starting: false,
+          listening: false,
+          enabled: false,
+          nativeStatus: status,
+          lastError: msg,
+        );
+        return false;
       }
-    } catch (e) {
+      // Keep boot guard briefly until capture settles without crashing, then clear.
+      unawaited(Future<void>.delayed(const Duration(seconds: 2)).then((_) async {
+        try {
+          await prefs?.setBool(_kWakeGuardPref, false);
+        } catch (_) {}
+      }));
+      state = state.copyWith(
+        starting: false,
+        listening: true,
+        nativeStatus: status,
+        lastError: null,
+      );
+      return true;
+    } catch (e, st) {
+      try {
+        await prefs?.setBool(_kWakeEnabledPref, false);
+        await prefs?.setBool(_kWakeGuardPref, false);
+      } catch (_) {}
+      unawaited(const DiagnosticsChannel().appendCrashLog(
+        tag: 'WAKE_START',
+        summary: 'Wake engine failed to start: $e',
+        stack: '$st',
+      ));
       if (ref.mounted) {
-        state = state.copyWith(starting: false, listening: false, lastError: 'Wake engine failed: $e');
+        state = state.copyWith(
+          starting: false,
+          listening: false,
+          enabled: false,
+          lastError: 'Wake engine failed: $e',
+        );
       }
       await _disposeIsolate();
+      return false;
     }
   }
 
@@ -466,8 +578,17 @@ class WakeWordController extends Notifier<WakeWordState> {
           send.send({'type': 'pcm', 'bytes': TransferableTypedData.fromList([bytes])});
         }
       }
-    } else if (type == 'control' && raw['action'] == 'stopAll') {
+    } else if (type == 'control' && (raw['action'] == 'stopAll' || raw['action'] == 'phoneDisabled')) {
+      liveCallStopSignal.add('${raw['action']}');
       unawaited(stopAll());
+    } else if (type == 'error') {
+      final rawMsg = (raw['message'] as String?)?.trim();
+      final msg = rawMsg != null && rawMsg.isNotEmpty ? rawMsg : 'Wake-word service error.';
+      unawaited(const DiagnosticsChannel().appendCrashLog(tag: 'WAKE_NATIVE', summary: msg));
+      if (ref.mounted) {
+        state = state.copyWith(listening: false, enabled: false, lastError: msg);
+      }
+      unawaited(_stopListening());
     } else if (type == 'status') {
       final map = raw['status'];
       if (map is Map<Object?, Object?> && ref.mounted) {
@@ -550,8 +671,24 @@ class WakeWordController extends Notifier<WakeWordState> {
       ref.read(liveCallActiveProvider.notifier).setActive(true);
       _liveCall?.dispose();
 
+      var chosenVoice = 'Kore';
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final saved = prefs.getString(kGeminiLiveVoicePrefKey)?.trim();
+        if (saved != null && kGeminiPresetVoices.any((v) => v.id == saved)) {
+          chosenVoice = saved;
+        } else {
+          final vs = await ref.read(speechVoiceSettingsProvider.notifier).ready();
+          final fromReadAloud = vs.presetVoices['gemini']?.trim();
+          if (fromReadAloud != null && kGeminiPresetVoices.any((v) => v.id == fromReadAloud)) {
+            chosenVoice = fromReadAloud;
+          }
+        }
+      } catch (_) {}
+
       final controller = GeminiLiveCallController(
         apiKey: geminiKey,
+        voiceName: chosenVoice,
         wakeMode: true,
         preRollPcm: preRoll,
         onLiveBarUpdate: (status, detail, controlling) {
@@ -665,7 +802,9 @@ void _kwsIsolateEntry(Map<String, Object?> init) {
             joiner: '$dir/joiner.int8.onnx',
           ),
           tokens: '$dir/tokens.txt',
-          numThreads: 2,
+          numThreads: 1,
+          provider: 'cpu',
+          debug: false,
           modelType: 'zipformer2',
         ),
         keywordsScore: 1.5,
@@ -676,11 +815,19 @@ void _kwsIsolateEntry(Map<String, Object?> init) {
   }
 
   try {
+    for (final fileName in _kWakeAssetFiles) {
+      final f = File('$dir/$fileName');
+      if (!f.existsSync() || f.lengthSync() <= 0) {
+        replyPort.send({'type': 'error', 'message': 'Missing wake-word model asset: $fileName'});
+        cmdPort.close();
+        return;
+      }
+    }
     sherpa.initBindings();
     spotter = createSpotter(threshold);
     stream = spotter.createStream();
-  } catch (e) {
-    replyPort.send({'type': 'error', 'message': 'Could not load KWS model: $e'});
+  } catch (e, st) {
+    replyPort.send({'type': 'error', 'message': 'Could not load KWS model: $e\n$st'});
     cmdPort.close();
     return;
   }
@@ -725,22 +872,26 @@ void _kwsIsolateEntry(Map<String, Object?> init) {
         hangoverFrames = 12;
       }
 
-      final sampleCount = bytes.lengthInBytes ~/ 2;
-      if (sampleCount <= 0) return;
-      final floats = Float32List(sampleCount);
-      final bd = ByteData.sublistView(bytes);
-      for (int i = 0; i < sampleCount; i++) {
-        floats[i] = bd.getInt16(i * 2, Endian.little) / 32768.0;
-      }
-      currentStream.acceptWaveform(samples: floats, sampleRate: 16000);
-      while (currentSpotter.isReady(currentStream)) {
-        currentSpotter.decode(currentStream);
-        final res = currentSpotter.getResult(currentStream);
-        if (res.keyword.trim().isNotEmpty) {
-          replyPort.send({'type': 'keyword', 'keyword': res.keyword});
-          currentSpotter.reset(currentStream);
-          break;
+      try {
+        final sampleCount = bytes.lengthInBytes ~/ 2;
+        if (sampleCount <= 0) return;
+        final floats = Float32List(sampleCount);
+        final bd = ByteData.sublistView(bytes);
+        for (int i = 0; i < sampleCount; i++) {
+          floats[i] = bd.getInt16(i * 2, Endian.little) / 32768.0;
         }
+        currentStream.acceptWaveform(samples: floats, sampleRate: 16000);
+        while (currentSpotter.isReady(currentStream)) {
+          currentSpotter.decode(currentStream);
+          final res = currentSpotter.getResult(currentStream);
+          if (res.keyword.trim().isNotEmpty) {
+            replyPort.send({'type': 'keyword', 'keyword': res.keyword});
+            currentSpotter.reset(currentStream);
+            break;
+          }
+        }
+      } catch (e, st) {
+        replyPort.send({'type': 'error', 'message': 'Wake decode error: $e\n$st'});
       }
     }
   });

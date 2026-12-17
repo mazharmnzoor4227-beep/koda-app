@@ -46,6 +46,9 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PhonePlanResult
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTrace
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTraceGate
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTraceStore
+import io.github.ccch1mneyyy.dsh_app.speech.VoiceCallService
+import io.github.ccch1mneyyy.dsh_app.voice.WakeOverlayBar
+import io.github.ccch1mneyyy.dsh_app.voice.WakeWordPlugin
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTraceSelfCheck
 import io.github.ccch1mneyyy.dsh_app.runtime.RuntimeController
 import io.github.ccch1mneyyy.dsh_app.runtime.DshService
@@ -383,6 +386,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         val gate = PhoneTraceGate(trace, task, prompts.scoped(task, sessionId) { companion() || isEnabled() })
         val observations = PhoneTaskObservations(task)
         val env = object : PhoneEnv by this@PhoneControl {
+            override val isVoiceSession: Boolean
+                get() = sessionId?.let { it.contains(":livecall-") || it.contains(":wake-") } == true
             override fun enabled(): Boolean = companion() || isEnabled()
             override fun gate(): UserGate = gate
             override fun onTaskStarted(owner: PhoneTasks.Owner) {} // Registry owns managed trace start.
@@ -571,6 +576,11 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             sessions.stopAll("手机操控已关闭")
             retireSkills()
             stopBridge(stopTransport = false)
+            runCatching {
+                WakeOverlayBar.hide(app)
+                WakeWordPlugin.emitControl("phoneDisabled")
+                VoiceCallService.hangUp(app)
+            }
             // Let A11yKeeper reset its backoff counter when control is switched off.
             ticker.execute {
                 stableKeepFuture?.cancel(false)
@@ -840,7 +850,15 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     /** Exact owner only: a stopped, ended or replaced one is refused, never redirected to another task. */
     private fun stopOwner(task: PhoneTasks, owner: PhoneTasks.Owner, reason: String): Boolean {
         val record = sessions.task(owner.taskId)?.takeIf { it.tasks === task } ?: return false
-        return sessions.stop(record, owner, reason)
+        val stopped = sessions.stop(record, owner, reason)
+        if (stopped && record.sessionId?.let { it.contains(":livecall-") || it.contains(":wake-") } == true) {
+            runCatching {
+                WakeOverlayBar.hide(app)
+                WakeWordPlugin.emitControl("stopAll")
+                VoiceCallService.hangUp(app)
+            }
+        }
+        return stopped
     }
     internal fun parkedDisplay(taskId: Long): Map<String, Any?>? = sessions.parkedDisplay(taskId)
     internal fun localTurnStarted(launch: Long, session: String): Boolean = sessions.localTurnStarted(launch, session)
@@ -1435,6 +1453,11 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     override fun onStopAllRequested(reason: String, source: PhoneTasks.StopSource) {
         stopSelfChecks()
         sessions.stopAll(reason, source)
+        runCatching {
+            WakeOverlayBar.hide(app)
+            WakeWordPlugin.emitControl("stopAll")
+            VoiceCallService.hangUp(app)
+        }
     }
 
     override fun onAccessibilityChanged(connected: Boolean) {

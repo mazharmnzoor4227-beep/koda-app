@@ -17,6 +17,7 @@ import '../../state/phone_overlay_prefs.dart';
 import '../../state/phone_skills_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/phone_turn_end.dart';
+import '../../voice/voice_bridge.dart';
 import '../../voice/wake_word_controller.dart';
 import '../common/app_sheet.dart';
 import '../common/app_dialog.dart';
@@ -25,6 +26,7 @@ import '../common/brief_notice.dart';
 import '../common/risk_notice.dart';
 import '../common/feature_tile.dart';
 import '../settings/background_guide_page.dart';
+import '../settings/crash_log_page.dart';
 import '../settings/index/spots.dart';
 import '../settings/index/spot_anchor.dart';
 import '../common/list_page_row.dart';
@@ -998,6 +1000,26 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
             onTap: policies == null ? null : () => _pickConfirmMode(policies.confirmMode),
           ),
           ListPageRow(
+            key: const ValueKey('phone-voice-confirmation-mode'),
+            icon: AppIcons.voice,
+            title: 'Phone control confirmation',
+            subtitle: policies == null
+                ? context.l10n.phoneControlLoading
+                : policies.voiceAllowOrdinarySteps
+                ? 'Allow ordinary steps · confirm send, call, delete & pay'
+                : 'Ask every app (including first tap & WhatsApp navigation)',
+            subtitleMaxLines: 2,
+            trailing: policies == null
+                ? null
+                : Switch.adaptive(
+                    value: policies.voiceAllowOrdinarySteps,
+                    onChanged: feelToggle((v) => unawaited(ref.read(phoneProvider.notifier).setVoiceAllowOrdinarySteps(v))),
+                  ),
+            onTap: policies == null
+                ? null
+                : () => unawaited(ref.read(phoneProvider.notifier).setVoiceAllowOrdinarySteps(!policies.voiceAllowOrdinarySteps)),
+          ),
+          ListPageRow(
             icon: AppIcons.unlocks,
             iconColor: policies?.unlocks.isNotEmpty ?? false ? DshColors.of(context).warning : null,
             spot: SettingsIndex.entry(SettingsPageId.phoneUnlocks),
@@ -1106,9 +1128,31 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
         if (wake.lastError != null && wake.lastError!.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Text(
-              wake.lastError!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).warning),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  wake.lastError!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).warning),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (!wake.nativeStatus.micPermission ||
+                        wake.lastError!.toLowerCase().contains('microphone'))
+                      FixButton(
+                        label: 'Fix Mic Permission',
+                        onPressed: () => unawaited(MethodChannelVoiceBridge().openSettings()),
+                      ),
+                    FixButton(
+                      label: 'View Crash Log',
+                      onPressed: () => _push(const CrashLogPage()),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
       ],
@@ -1199,6 +1243,13 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
             label: _awaitingSettingsRoundTrip ? 'Waiting…' : 'Test',
             onPressed: _awaitingSettingsRoundTrip ? null : () => unawaited(_runSettingsRoundTrip()),
           ),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-live-crashlog-row'),
+          icon: AppIcons.diagnostics,
+          title: 'Crash log',
+          subtitle: 'View, copy, or share persistent crash records',
+          onTap: () => _push(const CrashLogPage()),
         ),
       ],
     );

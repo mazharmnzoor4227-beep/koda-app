@@ -3,11 +3,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../companion/companion_voice.dart';
+import '../../companion/companion_voice_source.dart';
 import '../../secrets/secure_storage.dart';
 import '../../speech/call/gemini_live_call.dart';
 import '../../speech/call/voice_call.dart' show CallPhase;
+import '../../speech/deepseek_speech.dart';
 import '../../speech/read_aloud.dart';
+import '../../speech/speech_audio.dart';
+import '../../speech/speech_out.dart';
+import '../../speech/speech_settings.dart';
 import '../../state/chat_latency.dart';
 import '../../state/provider_presets.dart';
 import '../../state/shared_gemini_key.dart';
@@ -65,9 +72,15 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   GeminiLiveCallController? _call;
   String? _apiKey;
   String _selectedModel = _liveModels.first;
+  String _selectedVoice = kGeminiPresetVoices.first.id;
   bool _loadingKey = true;
   bool _needsKey = false;
   bool _triedFallbackModel = false;
+  SpeechOut? _previewOut;
+  StreamSubscription<SpeechOutEvent>? _previewSub;
+  String? _previewVoiceId;
+  bool _previewLoading = false;
+  String? _previewError;
 
   @override
   void initState() {
@@ -84,6 +97,16 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     if (savedModel != null && _liveModels.contains(savedModel)) {
       _selectedModel = savedModel;
     }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedVoice = prefs.getString(kGeminiLiveVoicePrefKey)?.trim();
+      final voiceSettings = await ref.read(speechVoiceSettingsProvider.notifier).ready();
+      final readAloudVoice = voiceSettings.presetVoices['gemini']?.trim();
+      final candidate = (savedVoice != null && savedVoice.isNotEmpty) ? savedVoice : readAloudVoice;
+      if (candidate != null && kGeminiPresetVoices.any((v) => v.id == candidate)) {
+        _selectedVoice = candidate;
+      }
+    } catch (_) {}
     if (!mounted) return;
     _apiKey = savedKey;
     if (savedKey != null && savedKey.isNotEmpty) {
@@ -108,7 +131,8 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     ref.read(liveCallActiveProvider.notifier).setActive(true);
     _call?.dispose();
     _triedFallbackModel = !allowFallbackRetry;
-    final controller = GeminiLiveCallController(apiKey: key, model: model);
+    _stopPreview();
+    final controller = GeminiLiveCallController(apiKey: key, model: model, voiceName: _selectedVoice);
     bool recordedConnect = false;
     controller.addListener(() {
       if (!mounted) return;
@@ -157,8 +181,100 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     await _startCall(freshKey, model: _selectedModel, allowFallbackRetry: true);
   }
 
+  Future<void> _selectVoice(String voiceId) async {
+    setState(() => _selectedVoice = voiceId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kGeminiLiveVoicePrefKey, voiceId);
+      final notifier = ref.read(speechVoiceSettingsProvider.notifier);
+      final current = await notifier.ready();
+      await notifier.update(
+        current.copyWith(
+          preset: 'gemini',
+          presetVoices: {...current.presetVoices, 'gemini': voiceId},
+        ),
+      );
+    } catch (_) {}
+  }
+
+  void _stopPreview() {
+    final out = _previewOut;
+    _previewOut = null;
+    unawaited(_previewSub?.cancel());
+    _previewSub = null;
+    out?.stop();
+    if (mounted) {
+      setState(() {
+        _previewVoiceId = null;
+        _previewLoading = false;
+      });
+    }
+  }
+
+  Future<void> _previewVoice(String voiceId) async {
+    if (_previewVoiceId == voiceId) {
+      _stopPreview();
+      return;
+    }
+    _stopPreview();
+    setState(() {
+      _previewVoiceId = voiceId;
+      _previewLoading = true;
+      _previewError = null;
+    });
+    try {
+      final current = await ref.read(speechVoiceSettingsProvider.notifier).ready();
+      final key = _apiKey?.trim();
+      var previewSettings = current;
+      if (key != null && key.isNotEmpty) {
+        final style = current.presetStyle.trim().isEmpty ? companionVoiceStyleDefault : current.presetStyle.trim();
+        previewSettings = companionVoicePreset('gemini').build(current, key, voiceId, style);
+      } else {
+        previewSettings = current.copyWith(source: CompanionVoiceSource.system);
+      }
+      final speaker = ref.read(speechSpeakerProvider);
+      if (previewSettings.source != CompanionVoiceSource.deepseek && !await speaker.ready(previewSettings)) {
+        previewSettings = previewSettings.copyWith(source: CompanionVoiceSource.system);
+      }
+      if (!mounted || _previewVoiceId != voiceId) return;
+      final out = speechOutFor(
+        previewSettings,
+        deepseek: ref.read(deepSeekSpeechProvider),
+        audio: ref.read(speechAudioProvider),
+        speaker: speaker,
+        gap: ref.read(deepSeekSpeechGapProvider),
+      );
+      _previewOut = out;
+      _previewSub = out.events.listen((ev) {
+        if (!identical(_previewOut, out) || !mounted) return;
+        switch (ev) {
+          case SpeechOutStarted():
+            setState(() => _previewLoading = false);
+          case SpeechOutDone():
+            _stopPreview();
+          case SpeechOutFailed(:final error):
+            _stopPreview();
+            if (mounted) {
+              setState(() => _previewError = 'Preview failed for $voiceId: $error');
+            }
+          case SpeechOutLevel():
+            break;
+        }
+      });
+      out
+        ..add('Namaste Mazhar, main $voiceId hoon. Aaj main aapki kya madad karoon?')
+        ..finish();
+    } catch (e) {
+      _stopPreview();
+      if (mounted) {
+        setState(() => _previewError = 'Preview error: $e');
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _stopPreview();
     ref.read(liveCallActiveProvider.notifier).setActive(false);
     _call?.dispose();
     _scene.dispose();
@@ -219,74 +335,112 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   Widget _buildKeySetup() {
     final hasKey = (_apiKey ?? '').isNotEmpty;
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0xFF14171E),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                hasKey ? 'Gemini Live Call Settings' : 'Gemini Key Required',
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                hasKey
-                    ? 'Using your saved Gemini key from Models > Gemini.'
-                    : 'Save a free Gemini API key once in Models > Gemini — Live Call, Chat, and Read-Aloud all share it.',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedModel,
-                dropdownColor: const Color(0xFF14171E),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: const Color(0xFF090B10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xFF14171E),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  hasKey ? 'Gemini Live Call Settings' : 'Gemini Key Required',
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
                 ),
-                items: [
-                  for (final m in _liveModels)
-                    DropdownMenuItem(value: m, child: Text(m.replaceFirst('models/', ''))),
+                const SizedBox(height: 6),
+                Text(
+                  hasKey
+                      ? 'Using your saved Gemini key from Models > Gemini.'
+                      : 'Save a free Gemini API key once in Models > Gemini — Live Call, Chat, and Read-Aloud all share it.',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedModel,
+                  dropdownColor: const Color(0xFF14171E),
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFF090B10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  items: [
+                    for (final m in _liveModels)
+                      DropdownMenuItem(value: m, child: Text(m.replaceFirst('models/', ''))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _selectedModel = v);
+                      unawaited(_storage.write(key: _kGeminiLiveModelStorage, value: v));
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Voice (Free Gemini Presets · Synced with Read-Aloud)',
+                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF090B10),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int i = 0; i < kGeminiPresetVoices.length; i++) ...[
+                        if (i > 0) const Divider(height: 1, color: Colors.white10),
+                        _VoicePresetRow(
+                          voice: kGeminiPresetVoices[i],
+                          selected: _selectedVoice == kGeminiPresetVoices[i].id,
+                          previewing: _previewVoiceId == kGeminiPresetVoices[i].id,
+                          loading: _previewVoiceId == kGeminiPresetVoices[i].id && _previewLoading,
+                          onSelect: () => unawaited(_selectVoice(kGeminiPresetVoices[i].id)),
+                          onPreview: () => unawaited(_previewVoice(kGeminiPresetVoices[i].id)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_previewError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _previewError!,
+                    style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
+                  ),
                 ],
-                onChanged: (v) {
-                  if (v != null) {
-                    setState(() => _selectedModel = v);
-                    unawaited(_storage.write(key: _kGeminiLiveModelStorage, value: v));
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              if (hasKey)
-                FilledButton(
-                  onPressed: () => unawaited(_startCall(_apiKey!, model: _selectedModel, allowFallbackRetry: true)),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: KodaArt.kodaBlue,
+                const SizedBox(height: 16),
+                if (hasKey)
+                  FilledButton(
+                    onPressed: () => unawaited(_startCall(_apiKey!, model: _selectedModel, allowFallbackRetry: true)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: KodaArt.kodaBlue,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text('Start Direct Live Call'),
+                  ),
+                if (hasKey) const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _openGeminiSetup,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: KodaArt.kodaCyan,
+                    side: const BorderSide(color: Colors.white24),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('Start Direct Live Call'),
+                  child: Text(hasKey ? 'Update Key in Models > Gemini' : 'Add Gemini Key in Models'),
                 ),
-              if (hasKey) const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: _openGeminiSetup,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: KodaArt.kodaCyan,
-                  side: const BorderSide(color: Colors.white24),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: Text(hasKey ? 'Update Key in Models > Gemini' : 'Add Gemini Key in Models'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -377,6 +531,92 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
         ),
         const SizedBox(height: 16),
       ],
+    );
+  }
+}
+
+class _VoicePresetRow extends StatelessWidget {
+  const _VoicePresetRow({
+    required this.voice,
+    required this.selected,
+    required this.previewing,
+    required this.loading,
+    required this.onSelect,
+    required this.onPreview,
+  });
+
+  final GeminiPresetVoice voice;
+  final bool selected;
+  final bool previewing;
+  final bool loading;
+  final VoidCallback onSelect;
+  final VoidCallback onPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onSelect,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              color: selected ? KodaArt.kodaCyan : Colors.white38,
+              size: 18,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        voice.id,
+                        style: TextStyle(
+                          color: selected ? Colors.white : Colors.white70,
+                          fontSize: 13.5,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        voice.tone,
+                        style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    voice.hint,
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: IconButton(
+                tooltip: previewing ? 'Stop preview' : 'Preview ${voice.id}',
+                padding: EdgeInsets.zero,
+                onPressed: onPreview,
+                icon: loading
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70),
+                      )
+                    : Icon(
+                        previewing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                        color: previewing ? KodaArt.kodaCyan : Colors.white70,
+                        size: 20,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

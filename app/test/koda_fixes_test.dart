@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dsh_app/companion/companion_voice_source.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/performance/performance_policy.dart';
+import 'package:dsh_app/phone/phone_channel.dart';
+import 'package:dsh_app/speech/call/gemini_live_call.dart';
 import 'package:dsh_app/state/chat_latency.dart';
 import 'package:dsh_app/state/fast_cloud_chat.dart';
 import 'package:dsh_app/state/provider_presets.dart';
@@ -324,6 +326,50 @@ void main() {
         expect(cjk.hasMatch(v), isFalse, reason: 'CJK leaked in English key ${entry.key}: $v');
         expect(dshBrand.hasMatch(v), isFalse, reason: 'DSH Go brand leaked in ${entry.key}: $v');
       }
+    });
+  });
+
+  group('KODA 2.4.0 fixes & features', () {
+    test('wake startup circuit breaker auto-disables after a crash guard was left active', () async {
+      SharedPreferences.setMockInitialValues({
+        'koda_wake_word_enabled': true,
+        'koda_wake_starting_guard': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final res = await resolveWakeStartupGuard(prefs);
+      expect(res.enabled, isFalse);
+      expect(res.autoDisabled, isTrue);
+      expect(prefs.getBool('koda_wake_word_enabled'), isFalse);
+      expect(prefs.getBool('koda_wake_starting_guard'), isFalse);
+    });
+
+    test('wake startup guard also honors native auto-disable marker', () async {
+      SharedPreferences.setMockInitialValues({
+        'koda_wake_word_enabled': true,
+        'koda_wake_auto_disabled': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final res = await resolveWakeStartupGuard(prefs);
+      expect(res.enabled, isFalse);
+      expect(res.autoDisabled, isTrue);
+      expect(prefs.getBool('koda_wake_auto_disabled'), isFalse);
+    });
+
+    test('PhonePolicies defaults voiceAllowOrdinarySteps to true and round-trips cleanly', () {
+      const defaults = PhonePolicies();
+      expect(defaults.voiceAllowOrdinarySteps, isTrue);
+      expect(defaults.toWire()['voiceAllowOrdinarySteps'], isTrue);
+
+      final parsedOff = PhonePolicies.fromMap({'voiceAllowOrdinarySteps': false});
+      expect(parsedOff.voiceAllowOrdinarySteps, isFalse);
+      expect(parsedOff.withVoiceAllowOrdinarySteps(true).voiceAllowOrdinarySteps, isTrue);
+    });
+
+    test('Gemini Live preset voices cover all 8 multilingual free presets and match Companion presets', () {
+      const expected = ['Kore', 'Aoede', 'Puck', 'Charon', 'Fenrir', 'Leda', 'Orus', 'Zephyr'];
+      expect(kGeminiPresetVoices.map((v) => v.id).toList(), expected);
+      final companionGemini = companionVoicePreset('gemini').voices.map((v) => v.id).toList();
+      expect(companionGemini, containsAll(expected));
     });
   });
 }

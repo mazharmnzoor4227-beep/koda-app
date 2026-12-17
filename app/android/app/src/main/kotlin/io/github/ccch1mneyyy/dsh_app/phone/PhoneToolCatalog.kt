@@ -42,6 +42,7 @@ object PhoneToolCatalog {
     val INTENT_KINDS = listOf(
         "alarm", "timer", "calendar", "dial", "sms_draft", "share", "navigate", "settings",
         "torch", "screenshot", "camera", "brightness", "wifi", "bluetooth", "contacts",
+        "youtube_search", "whatsapp_chat", "chrome_search", "maps_search", "play_store_search",
     )
     val SETTINGS_PAGES = listOf(
         "home", "wifi", "bluetooth", "mobile_network", "airplane", "display", "sound", "battery",
@@ -107,7 +108,8 @@ object PhoneToolCatalog {
                 "alarm(hour,minute,days?,message?), timer(seconds,message?), calendar(title,begin,end?,all_day?,location?,description?), " +
                 // l10n:keep agent tool catalog
                 "dial(number), sms_draft(number?,text), share(text,app?), navigate(destination|lat+lng,mode?,map?), settings(page,app?), " +
-                "torch(enabled), screenshot(), camera(), brightness(level), wifi(enabled?), bluetooth(enabled?), contacts(query).",
+                "torch(enabled), screenshot(), camera(), brightness(level), wifi(enabled?), bluetooth(enabled?), contacts(query), " +
+                "youtube_search(query), whatsapp_chat(number?,text?), chrome_search(query), maps_search(query), play_store_search(query).",
             linkedMapOf(
                 // l10n:keep agent tool catalog
                 "kind" to enum(INTENT_KINDS, "Task type"),

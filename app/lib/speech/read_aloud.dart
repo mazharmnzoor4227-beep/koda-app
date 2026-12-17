@@ -5,12 +5,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../companion/companion_voice.dart';
 import '../companion/companion_voice_source.dart';
 import '../state/provider_keys.dart';
 import '../state/providers_state.dart';
 import '../state/shared_gemini_key.dart';
+import 'call/gemini_live_call.dart' show kGeminiLiveVoicePrefKey;
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
 import 'speech_out.dart';
@@ -78,7 +80,13 @@ class ReadAloudController extends Notifier<ReadAloudState> {
       );
       if (run != _run || !ref.mounted || ref.read(liveCallActiveProvider)) return;
       if (sharedKey != null && sharedKey.isNotEmpty) {
-        final voice = settings.presetVoices['gemini']?.trim();
+        var voice = settings.presetVoices['gemini']?.trim();
+        if (voice == null || voice.isEmpty) {
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            voice = prefs.getString(kGeminiLiveVoicePrefKey)?.trim();
+          } catch (_) {}
+        }
         final style = settings.presetStyle.trim().isEmpty ? companionVoiceStyleDefault : settings.presetStyle.trim();
         settings = companionVoicePreset('gemini').build(
           settings,

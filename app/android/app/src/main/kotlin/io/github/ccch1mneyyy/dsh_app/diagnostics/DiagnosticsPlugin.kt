@@ -71,6 +71,22 @@ class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.act
                 val maxBytes = (call.argument<Int>("maxBytes") ?: DEFAULT_LOG_BYTES).coerceIn(1024, MAX_LOG_BYTES)
                 background(result) { engineLog(maxBytes) }
             }
+            "crashLog" -> background(result) { CrashLog.read(context) }
+            "appendCrashLog" -> {
+                val tag = call.argument<String>("tag") ?: "DART"
+                val summary = call.argument<String>("summary") ?: ""
+                val stack = call.argument<String>("stack")
+                background(result) {
+                    CrashLog.record(context, tag, summary, stack)
+                    true
+                }
+            }
+            "clearCrashLog" -> background(result) { CrashLog.clear(context) }
+            "shareCrashLog" -> {
+                val title = call.argument<String>("title") ?: "KODA Crash Log"
+                val text = call.argument<String>("text") ?: CrashLog.read(context)
+                result.success(CrashLog.shareText(context, title, text))
+            }
             else -> result.notImplemented()
         }
     }

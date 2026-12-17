@@ -143,12 +143,18 @@ class MethodChannelVoiceBridge implements VoiceBridge {
 
   @override
   Future<VoicePermission> requestPermission() async {
-    final result = await _methods.invokeMethod<String>('requestPermission');
-    return switch (result) {
-      'granted' => VoicePermission.granted,
-      'blocked' => VoicePermission.blocked,
-      _ => VoicePermission.denied,
-    };
+    try {
+      final result = await _methods.invokeMethod<String>('requestPermission');
+      return switch (result) {
+        'granted' => VoicePermission.granted,
+        'blocked' => VoicePermission.blocked,
+        _ => VoicePermission.denied,
+      };
+    } on MissingPluginException {
+      return VoicePermission.denied;
+    } on PlatformException {
+      return VoicePermission.denied;
+    }
   }
 
   @override

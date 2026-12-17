@@ -97,6 +97,11 @@ class AppErrorLog {
         errorType: diagnosticErrorTypes.contains(type) ? type : 'OtherError',
         stack: stack,
       );
+      await _diagnostics.appendCrashLog(
+        tag: 'DART_${record.source.name.toUpperCase()}',
+        summary: record.message,
+        stack: record.stack,
+      );
     } catch (_) {
       // Diagnostic IO must never report another app error or alter the original handler.
     }

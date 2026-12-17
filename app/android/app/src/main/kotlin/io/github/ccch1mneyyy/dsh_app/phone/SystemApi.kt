@@ -116,6 +116,11 @@ sealed interface IntentSpec {
     data class Wifi(val enabled: Boolean?) : IntentSpec
     data class Bluetooth(val enabled: Boolean?) : IntentSpec
     data class Contacts(val query: String) : IntentSpec
+    data class YoutubeSearch(val query: String) : IntentSpec
+    data class WhatsappChat(val number: String?, val text: String?) : IntentSpec
+    data class ChromeSearch(val query: String) : IntentSpec
+    data class MapsSearch(val query: String) : IntentSpec
+    data class PlayStoreSearch(val query: String) : IntentSpec
 
     companion object {
         /** Parses `intent` arguments; [Either.Left] is the message for the model. */
@@ -195,6 +200,28 @@ sealed interface IntentSpec {
                 "contacts" -> {
                     val q = a.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return Either.Left("contacts requires query")
                     Either.Right(Contacts(q))
+                }
+                "youtube_search" -> {
+                    val q = a.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return Either.Left("youtube_search requires query")
+                    Either.Right(YoutubeSearch(q))
+                }
+                "whatsapp_chat" -> {
+                    val rawNum = a.str("number")?.trim()?.takeIf { it.isNotEmpty() }
+                    val num = rawNum?.let { phoneNumber(it) ?: return Either.Left("Invalid WhatsApp phone number") }
+                    val msg = a.str("text")?.trim()?.takeIf { it.isNotEmpty() }
+                    Either.Right(WhatsappChat(num, msg))
+                }
+                "chrome_search" -> {
+                    val q = a.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return Either.Left("chrome_search requires query")
+                    Either.Right(ChromeSearch(q))
+                }
+                "maps_search" -> {
+                    val q = a.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return Either.Left("maps_search requires query")
+                    Either.Right(MapsSearch(q))
+                }
+                "play_store_search" -> {
+                    val q = a.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return Either.Left("play_store_search requires query")
+                    Either.Right(PlayStoreSearch(q))
                 }
                 else -> Either.Left("Unsupported kind '$kind'. Must be one of: ${PhoneToolCatalog.INTENT_KINDS.joinToString(" / ")}")
             }

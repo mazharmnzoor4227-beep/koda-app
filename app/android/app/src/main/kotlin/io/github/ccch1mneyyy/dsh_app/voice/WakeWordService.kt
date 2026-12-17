@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import io.github.ccch1mneyyy.dsh_app.DshFlutterEngine
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
+import io.github.ccch1mneyyy.dsh_app.diagnostics.CrashLog
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -40,47 +41,69 @@ class WakeWordService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        CrashLog.install(this)
+        super.onCreate()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP_ALL -> {
-                runCatching { PhoneControl.peek()?.stopTask("wake_notification_stop") }
-                WakeOverlayBar.hide(this)
-                WakeWordPlugin.emitControl("stopAll")
-                setExpectedEnabled(this, false)
-                stopCapture()
-                stopForegroundCompat()
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            ACTION_PAUSE_CAPTURE -> {
-                stopCapture()
-                refreshNotification("KODA · Active voice session")
-                return START_STICKY
-            }
-            ACTION_RESUME_CAPTURE -> {
-                promoteForegroundSafe()
-                startCapture()
-                refreshNotification("Listening for \"Hi Koda\"")
-                return START_STICKY
-            }
-            else -> {
-                if (!hasMicPermission(this)) {
+        return try {
+            when (intent?.action) {
+                ACTION_STOP_ALL -> {
+                    runCatching { PhoneControl.peek()?.stopTask("wake_notification_stop") }
+                    WakeOverlayBar.hide(this)
+                    WakeWordPlugin.emitControl("stopAll")
+                    setExpectedEnabled(this, false)
+                    stopCapture()
+                    stopForegroundCompat()
                     stopSelf()
-                    return START_NOT_STICKY
+                    START_NOT_STICKY
                 }
-                if (!promoteForegroundSafe()) {
-                    stopSelf()
-                    return START_NOT_STICKY
+                ACTION_PAUSE_CAPTURE -> {
+                    stopCapture()
+                    refreshNotification("KODA · Active voice session")
+                    START_STICKY
                 }
-                running = this
-                setExpectedEnabled(this, true)
-                acquireWakeLock()
-                // Ensure the shared Dart engine is alive even when the UI Activity is closed.
-                runCatching { DshFlutterEngine.getOrCreate(applicationContext) }
-                startCapture()
-                WakeWordPlugin.emitStatus()
-                return START_STICKY
+                ACTION_RESUME_CAPTURE -> {
+                    if (!promoteForegroundSafe()) {
+                        WakeWordPlugin.emitError("Foreground microphone service failed to resume.")
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                    startCapture()
+                    refreshNotification("Listening for \"Hi Koda\"")
+                    START_STICKY
+                }
+                else -> {
+                    if (!hasMicPermission(this)) {
+                        WakeWordPlugin.emitError("Microphone permission is required for Hi Koda wake word.")
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                    if (!promoteForegroundSafe()) {
+                        setExpectedEnabled(this, false)
+                        WakeWordPlugin.emitError("Could not start foreground microphone service. Check notifications & battery permissions.")
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                    running = this
+                    setExpectedEnabled(this, true)
+                    acquireWakeLock()
+                    // Ensure the shared Dart engine is alive even when the UI Activity is closed.
+                    runCatching { DshFlutterEngine.getOrCreate(applicationContext) }
+                        .onFailure { CrashLog.record(this, "WakeWordService", "DshFlutterEngine.getOrCreate failed", it) }
+                    startCapture()
+                    WakeWordPlugin.emitStatus()
+                    START_STICKY
+                }
             }
+        } catch (t: Throwable) {
+            CrashLog.record(this, "WakeWordService", "Unhandled exception in onStartCommand", t)
+            setExpectedEnabled(this, false)
+            WakeWordPlugin.emitError("Wake word service error: ${t.message ?: t.javaClass.simpleName}")
+            runCatching { stopCapture() }
+            runCatching { stopSelf() }
+            START_NOT_STICKY
         }
     }
 
@@ -97,28 +120,43 @@ class WakeWordService : Service() {
         super.onDestroy()
     }
 
-    private fun promoteForegroundSafe(): Boolean = try {
-        val notification = buildNotification("Listening for \"Hi Koda\"")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+    private fun promoteForegroundSafe(): Boolean {
+        val notification = runCatching { buildNotification("Listening for \"Hi Koda\"") }.getOrElse {
+            CrashLog.record(this, "WakeWordService", "buildNotification failed", it)
+            return false
         }
-        true
-    } catch (e: RuntimeException) {
-        Log.w(TAG, "Failed to promote WakeWordService to foreground", e)
-        false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                return true
+            } catch (t: Throwable) {
+                CrashLog.record(this, "WakeWordService", "startForeground(MICROPHONE) failed; trying fallback", t)
+            }
+        }
+        return try {
+            startForeground(NOTIFICATION_ID, notification)
+            true
+        } catch (t: Throwable) {
+            CrashLog.record(this, "WakeWordService", "startForeground fallback failed", t)
+            false
+        }
     }
 
     private fun startCapture() {
         if (capturing.get()) return
         if (!hasMicPermission(this)) return
-        val minBuf = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        if (minBuf <= 0) return
+        val minBuf = runCatching {
+            AudioRecord.getMinBufferSize(
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            )
+        }.getOrDefault(-1)
+        if (minBuf <= 0) {
+            CrashLog.record(this, "WakeWordService", "AudioRecord.getMinBufferSize returned $minBuf", null)
+            WakeWordPlugin.emitError("Audio input unavailable on this device (buffer size $minBuf).")
+            return
+        }
         val bufBytes = maxOf(minBuf, FRAME_BYTES * 8)
         val sources = listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
         var rec: AudioRecord? = null
@@ -130,33 +168,43 @@ class WakeWordService : Service() {
                 rec = candidate
                 break
             }
-            candidate?.release()
+            runCatching { candidate?.release() }
         }
         if (rec == null) {
             Log.w(TAG, "AudioRecord could not initialize for wake word")
+            CrashLog.record(this, "WakeWordService", "AudioRecord initialization failed for VOICE_RECOGNITION and MIC", null)
+            WakeWordPlugin.emitError("Could not open microphone for wake word (mic may be busy).")
             return
         }
         recorder = rec
         capturing.set(true)
         worker = Thread({
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
-            val frame = ByteArray(FRAME_BYTES)
-            runCatching { rec.startRecording() }.onFailure {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+                val frame = ByteArray(FRAME_BYTES)
+                runCatching { rec.startRecording() }.onFailure { err ->
+                    CrashLog.record(this, "WakeWordService", "AudioRecord.startRecording failed", err)
+                    WakeWordPlugin.emitError("Microphone start failed: ${err.message ?: err.javaClass.simpleName}")
+                    capturing.set(false)
+                    return@Thread
+                }
+                while (capturing.get() && running === this) {
+                    var offset = 0
+                    while (offset < FRAME_BYTES && capturing.get()) {
+                        val read = runCatching { rec.read(frame, offset, FRAME_BYTES - offset) }.getOrDefault(-1)
+                        if (read <= 0) break
+                        offset += read
+                    }
+                    if (offset == FRAME_BYTES) {
+                        val copy = frame.copyOf()
+                        appendPreRoll(copy)
+                        WakeWordPlugin.emitPcm(copy)
+                    }
+                }
+            } catch (t: Throwable) {
+                CrashLog.record(this, "WakeWordService", "Wake PCM worker crashed", t)
                 capturing.set(false)
-                return@Thread
-            }
-            while (capturing.get() && running === this) {
-                var offset = 0
-                while (offset < FRAME_BYTES && capturing.get()) {
-                    val read = rec.read(frame, offset, FRAME_BYTES - offset)
-                    if (read <= 0) break
-                    offset += read
-                }
-                if (offset == FRAME_BYTES) {
-                    val copy = frame.copyOf()
-                    appendPreRoll(copy)
-                    WakeWordPlugin.emitPcm(copy)
-                }
+                WakeWordPlugin.emitError("Wake audio stream failed: ${t.message ?: t.javaClass.simpleName}")
             }
         }, "koda-wake-pcm").apply {
             isDaemon = true
@@ -197,8 +245,10 @@ class WakeWordService : Service() {
     }
 
     private fun refreshNotification(status: String) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(status))
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIFICATION_ID, buildNotification(status))
+        }
     }
 
     private fun buildNotification(status: String): Notification {
@@ -246,6 +296,12 @@ class WakeWordService : Service() {
     /** Restarts wake-word listening after package update or boot when enabled. */
     class BootReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            if (flutterPrefs.getBoolean("flutter.koda_wake_auto_disabled", false) ||
+                flutterPrefs.getBoolean("flutter.koda_wake_starting_guard", false)) {
+                setExpectedEnabled(context, false)
+                return
+            }
             if (!isExpectedEnabled(context) || !hasMicPermission(context)) return
             runCatching { start(context) }
         }
@@ -309,33 +365,40 @@ class WakeWordService : Service() {
         fun start(context: Context): Boolean {
             val app = context.applicationContext
             if (!hasMicPermission(app)) return false
-            setExpectedEnabled(app, true)
             val intent = Intent(app, WakeWordService::class.java).setAction(ACTION_START)
-            return runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(intent)
-                else app.startService(intent)
+            val started = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !MainActivity.inForeground) {
+                    app.startForegroundService(intent)
+                } else {
+                    app.startService(intent)
+                }
                 true
-            }.getOrDefault(false)
+            }.getOrElse { err ->
+                CrashLog.record(app, "WakeWordService", "WakeWordService.start failed", err)
+                false
+            }
+            if (started) setExpectedEnabled(app, true)
+            return started
         }
 
         fun stop(context: Context) {
             val app = context.applicationContext
             setExpectedEnabled(app, false)
             WakeOverlayBar.hide(app)
-            app.stopService(Intent(app, WakeWordService::class.java))
+            runCatching { app.stopService(Intent(app, WakeWordService::class.java)) }
         }
 
         fun pauseCapture(context: Context) {
             if (!isRunning) return
             val app = context.applicationContext
-            app.startService(Intent(app, WakeWordService::class.java).setAction(ACTION_PAUSE_CAPTURE))
+            runCatching { app.startService(Intent(app, WakeWordService::class.java).setAction(ACTION_PAUSE_CAPTURE)) }
         }
 
         fun resumeCapture(context: Context) {
             if (!isExpectedEnabled(context) || !hasMicPermission(context)) return
             val app = context.applicationContext
             runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !MainActivity.inForeground) {
                     app.startForegroundService(Intent(app, WakeWordService::class.java).setAction(ACTION_RESUME_CAPTURE))
                 } else {
                     app.startService(Intent(app, WakeWordService::class.java).setAction(ACTION_RESUME_CAPTURE))

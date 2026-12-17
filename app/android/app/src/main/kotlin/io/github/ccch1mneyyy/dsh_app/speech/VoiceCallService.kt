@@ -306,5 +306,17 @@ class VoiceCallService : Service() {
             state.stop()
             current?.stopServiceSelf()
         }
+
+        /** Ends the active voice call immediately and invokes Dart's hang-up callback. */
+        fun hangUp(context: Context) {
+            Handler(Looper.getMainLooper()).post {
+                val cb = callbacks
+                callbacks = null
+                val current = running
+                state.stop()
+                current?.stopServiceSelf()
+                cb?.onHangUp()
+            }
+        }
     }
 }

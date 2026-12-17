@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../phone/phone_channel.dart';
+import '../speech/call/gemini_live_call.dart';
 import '../l10n/l10n.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
@@ -156,7 +157,9 @@ class PhoneController extends Notifier<PhoneState> {
     if (previous != null && (revision == null || revision <= previous)) return false;
     if (revision != null) _statusRevision = revision;
     final taskEnded = state.status.task.active && !status.task.active;
+    final phoneTurnedOff = state.status.enabled && !status.enabled;
     state = state.copyWith(status: status, loaded: true);
+    if (phoneTurnedOff) liveCallStopSignal.add('phone_control_off');
     if (taskEnded) unawaited(refreshLog());
     return true;
   }
@@ -211,6 +214,9 @@ class PhoneController extends Notifier<PhoneState> {
       final ok = await _channel.setEnabled(enabled);
       if (!ref.mounted) return PhoneToggleResult(ok: ok);
       if (!ok) return const PhoneToggleResult(ok: false);
+      if (!enabled) {
+        liveCallStopSignal.add('phone_control_off');
+      }
       state = state.copyWith(status: state.status.copyWith(enabled: enabled));
       final now = ref.read(localRuntimeProvider).status;
       if (!now.inSafeMode && (now.phase == RuntimePhase.running || now.phase == RuntimePhase.starting)) {
@@ -381,7 +387,17 @@ class PhoneController extends Notifier<PhoneState> {
       unlocks: current.unlocks,
       localOcrEnabled: current.localOcrEnabled,
       autoDismissEnabled: current.autoDismissEnabled,
+      voiceAllowOrdinarySteps: written.voiceAllowOrdinarySteps,
     );
+  }
+
+  Future<bool> setVoiceAllowOrdinarySteps(bool allowOrdinary) async {
+    final current = state.policies;
+    if (current == null) return false;
+    final ok = await _channel.setVoiceAllowOrdinarySteps(allowOrdinary);
+    if (!ok || !ref.mounted) return false;
+    state = state.copyWith(policies: current.withVoiceAllowOrdinarySteps(allowOrdinary));
+    return true;
   }
 
   Future<bool> setLocalOcrEnabled(bool enabled) async {

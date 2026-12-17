@@ -183,6 +183,15 @@ class WakeWordPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChan
             }
         }
 
+        fun emitError(message: String) {
+            val target = sink ?: return
+            main.post {
+                runCatching {
+                    target.success(mapOf("type" to "error", "message" to message))
+                }
+            }
+        }
+
         fun emitStatus() {
             val plugin = instance ?: return
             val target = sink ?: return

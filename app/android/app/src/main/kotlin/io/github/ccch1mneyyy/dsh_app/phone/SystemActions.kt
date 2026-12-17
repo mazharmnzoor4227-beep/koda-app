@@ -255,6 +255,46 @@ class SystemActions(private val app: Context) : SystemApi {
                 prepare(Intent(action), "Open Wi-Fi settings")
             }
             is IntentSpec.Bluetooth -> prepare(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Open Bluetooth settings")
+            is IntentSpec.YoutubeSearch -> {
+                val url = "https://www.youtube.com/results?search_query=${Uri.encode(spec.query)}"
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                if (isInstalled("com.google.android.youtube")) intent.setPackage("com.google.android.youtube")
+                prepare(intent, "Search YouTube for \"${spec.query}\"")
+            }
+            is IntentSpec.WhatsappChat -> {
+                val waPkg = when {
+                    isInstalled("com.whatsapp") -> "com.whatsapp"
+                    isInstalled("com.whatsapp.w4b") -> "com.whatsapp.w4b"
+                    else -> null
+                }
+                val digits = spec.number?.replace(Regex("[^0-9+]"), "")?.removePrefix("+")?.ifEmpty { null }
+                val intent = if (digits != null) {
+                    val base = "https://wa.me/$digits"
+                    val full = if (!spec.text.isNullOrBlank()) "$base?text=${Uri.encode(spec.text)}" else base
+                    Intent(Intent.ACTION_VIEW, Uri.parse(full)).apply { if (waPkg != null) setPackage(waPkg) }
+                } else if (waPkg != null) {
+                    pm.getLaunchIntentForPackage(waPkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/")).setPackage(waPkg)
+                } else {
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/"))
+                }
+                prepare(intent, "Open WhatsApp chat")
+            }
+            is IntentSpec.ChromeSearch -> {
+                val url = "https://www.google.com/search?q=${Uri.encode(spec.query)}"
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                if (isInstalled("com.android.chrome")) intent.setPackage("com.android.chrome")
+                prepare(intent, "Search Chrome for \"${spec.query}\"")
+            }
+            is IntentSpec.MapsSearch -> {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(spec.query)}"))
+                if (isInstalled("com.google.android.apps.maps")) intent.setPackage("com.google.android.apps.maps")
+                prepare(intent, "Search Maps for \"${spec.query}\"")
+            }
+            is IntentSpec.PlayStoreSearch -> {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=${Uri.encode(spec.query)}&c=apps"))
+                if (isInstalled("com.android.vending")) intent.setPackage("com.android.vending")
+                prepare(intent, "Search Play Store for \"${spec.query}\"")
+            }
             is IntentSpec.Torch, is IntentSpec.Screenshot, is IntentSpec.Brightness, is IntentSpec.Contacts -> prepareFailed()
         }
     } catch (_: Exception) { prepareFailed() }

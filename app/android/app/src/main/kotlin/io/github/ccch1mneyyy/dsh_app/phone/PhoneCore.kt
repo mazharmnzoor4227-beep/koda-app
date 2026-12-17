@@ -20,6 +20,8 @@ enum class A11yState { CONNECTED, ENABLED_NOT_CONNECTED, DISABLED }
 /** What the core needs from the device; [PhoneControl] on Android, a fake in the JVM tests. */
 interface PhoneEnv {
     val installedPackage: String get() = SafetyRules.OWN_PACKAGE
+    /** True when driven by Gemini Live voice call or wake mode ("Hi Koda"). */
+    val isVoiceSession: Boolean get() = false
     /** The master switch. */
     fun enabled(): Boolean
     fun policies(): PhonePolicies
@@ -80,7 +82,18 @@ class PhoneCore(
     @Volatile internal var debugProbeDiagnostics = false
 
     private val ui: PhoneUiText get() = env.uiText()
-    val safety = SafetyGate(env::policies, tasks, env::gate, uiText = env.uiText(), installedPackage = env.installedPackage)
+    val safety = SafetyGate(
+        env::policies,
+        tasks,
+        env::gate,
+        uiText = env.uiText(),
+        installedPackage = env.installedPackage,
+        voiceSession = { env.isVoiceSession },
+    )
+
+    private fun logStep(step: String, app: String?, detail: String, decision: String = "ok") {
+        runCatching { log.add("step:$step", app, detail.take(180), decision) }
+    }
 
     // An abandoned body may overlap a later execution of the same Owner. Keep its display
     // serial with that body, not a mutable Core-wide field or a fresh lookup when say runs.
@@ -1850,6 +1863,7 @@ class PhoneCore(
             val target = (plan.target as? SystemTarget.Known)?.app
             target?.let { handler ->
                 safety.checkOpen(handler.packageName, handler.label)?.let { refusal ->
+                    logStep("deep_link", handler.label, "Refused: ${refusal.rule}", "refused:${refusal.rule}")
                     return Out(refusal.message, error = true, app = handler.label, summary = summary, decision = "refused:${refusal.rule}")
                 }
             }
@@ -1857,15 +1871,17 @@ class PhoneCore(
             confirmSystem(plan, scope, owner, summary)?.let { return it }
             skillTrace.markIncomplete(owner)
             beforeDispatch?.invoke()?.let { return it }
+            logStep("deep_link", target?.label, "Launching ${url.take(80)}")
             val r = launchSystem(plan, owner, deadline = deadline)
             if (!r.ok && deadline?.reached?.get() == true) return deadlineOut(summary)
             systemReceipt?.invoke(stoppedAfterSystem(r, summary).copy(text = r.message))
-            return afterSystem(owner, scope, r, summary)
+            return afterSystem(owner, scope, r, summary, retryPlan = plan, retrySubject = null, deadline = deadline)
         }
         // An explicit package is still subject to app rules even when its handler UID is unknown.
         val app = (plan.target as? SystemTarget.Known)?.app
             ?: checkNotNull(call.requestedApp)
         safety.checkOpen(app.packageName, app.label)?.let {
+            logStep("launch", app.label, "Refused: ${it.rule}", "refused:${it.rule}")
             return Out(it.message, error = true, app = app.label, summary = ui.get("phone_log_open_app", "Open %1\$s", app.packageName), decision = "refused:${it.rule}")
         }
         if (!background) {
@@ -1873,6 +1889,7 @@ class PhoneCore(
             val summary = ui.get("phone_log_open_app", "Open %1\$s", app.packageName)
             confirmSystem(plan, scope, owner, summary)?.let { return it }
             beforeDispatch?.invoke()?.let { return it }
+            logStep("launch", app.label, "Launching ${app.packageName}")
             val ticket = skillTrace.beginOpen(owner, PhoneScreen.MAIN, app.packageName)
             val result = try {
                 launchSystem(plan, owner, call.requestedApp, deadline).also {
@@ -1881,7 +1898,7 @@ class PhoneCore(
             } catch (e: Throwable) { skillTrace.fail(ticket); throw e }
             if (!result.ok && deadline?.reached?.get() == true) return deadlineOut(summary)
             systemReceipt?.invoke(stoppedAfterSystem(result, summary).copy(text = result.message))
-            return afterSystem(owner, scope, result, summary)
+            return afterSystem(owner, scope, result, summary, retryPlan = plan, retrySubject = call.requestedApp, deadline = deadline)
         }
         val driver = (selectedDriver ?: { env.driver(PhoneScreen.BACKGROUND, owner) }).invoke()
             ?: return Out(env.backgroundUnavailable(), error = true, app = app.label, summary = ui.get("phone_log_open_background", "Open %1\$s in background", app.packageName), decision = "unavailable")
@@ -1930,7 +1947,15 @@ class PhoneCore(
     }
 
     /** The handler is a dispatch fact. Only the following read describes the actual foreground UI. */
-    private fun afterSystem(owner: PhoneTasks.Owner, scope: SerialWorker.Scope, r: SysResult, summary: String): Out {
+    private fun afterSystem(
+        owner: PhoneTasks.Owner,
+        scope: SerialWorker.Scope,
+        r: SysResult,
+        summary: String,
+        retryPlan: SystemLaunch? = null,
+        retrySubject: AppEntry? = null,
+        deadline: DispatchDeadline? = null,
+    ): Out {
         if (!current(owner)) return stoppedAfterSystem(r, summary)
         if (r.ok && !tasks.setAppIfCurrent(owner, r.appLabel)) return stoppedAfterSystem(r, summary)
         var reviewNote = ""
@@ -1978,10 +2003,12 @@ class PhoneCore(
                     error = true, app = r.appLabel, summary = summary, decision = "review-timeout")
             }
         }
-        val screen = try {
+        val expected = (r.target as? SystemTarget.Known)?.app
+        var screen = try {
             if (r.ok) {
                 if (!current(owner)) return stoppedAfterSystem(r, summary)
                 say(owner, ui.get("phone_reading_screen", "KODA is reading the screen"))
+                logStep("wait", r.appLabel, "Waiting for ${expected?.packageName ?: "target"} window to settle")
                 mainScreenAfter(owner, waitForStable = true)
             } else null
         } catch (_: InterruptedException) {
@@ -1994,14 +2021,54 @@ class PhoneCore(
             return Out(r.message + "\nThe user tapped “Continue”, but the main screen has not been read yet; check the current page.", error = true,
                 app = r.appLabel, summary = summary, decision = "review-unconfirmed")
         }
-        val expected = (r.target as? SystemTarget.Known)?.app
-        val observation = if (r.ok && expected != null && screen?.packageName != expected.packageName)
-            ui.get("phone_system_handler_unconfirmed", "The later screen read did not confirm the planned handler in the foreground; the action will not be repeated.")
+        // Verification & 1 alternate/relaunch retry when the app did not enter the foreground cleanly
+        // (e.g., voice session deep-link or splash screen didn't switch package yet).
+        val retryAllowed = r.ok && !r.requiresReview && retryPlan != null && expected != null &&
+            screen != null && screen.packageName != expected.packageName &&
+            env.isVoiceSession && deadline?.allowed() != false && !isSystemDialogPackage(screen.packageName)
+        if (retryAllowed) {
+            logStep("verify", r.appLabel, "Foreground is ${screen?.packageName}; retrying launch of ${expected?.packageName}", "failed")
+            runCatching { env.sleep(450L) }
+            if (current(owner)) {
+                val retried = launchSystem(retryPlan!!, owner, retrySubject, deadline)
+                if (retried.ok && current(owner)) {
+                    screen = mainScreenAfter(owner, waitForStable = true)
+                }
+            }
+        }
+        if (screen != null) {
+            logStep("screen_read", screen.appLabel ?: screen.packageName, "Read ${screen.id} (${screen.packageName ?: "unknown"})")
+        }
+        val dialogNote = when (screen?.packageName) {
+            "com.android.permissioncontroller", "com.google.android.permissioncontroller" ->
+                "\nA runtime permission prompt is visible on screen. Approve or handle it with tap before continuing."
+            "android", "com.huawei.android.internal.app" ->
+                "\nAn Android chooser / 'Open with' dialog appeared on screen. Tap your chosen app or 'Just once'."
+            else -> ""
+        }
+        val verified = r.ok && (expected == null || screen?.packageName == expected.packageName)
+        logStep(
+            "verify",
+            screen?.appLabel ?: r.appLabel,
+            when {
+                !r.ok -> "Launch failed: ${r.message}"
+                expected != null && screen?.packageName != expected.packageName ->
+                    "Expected ${expected.packageName}, got ${screen?.packageName ?: "unknown"}"
+                else -> "Foreground confirmed: ${screen?.appLabel ?: screen?.packageName ?: "ok"}"
+            },
+            if (verified) "ok" else "failed",
+        )
+        val observation = if (r.ok && expected != null && screen?.packageName != expected.packageName && dialogNote.isEmpty())
+            ui.get("phone_system_handler_unconfirmed", "Verify step failed: expected “%1\$s”, foreground shows “%2\$s”.",
+                expected.label, screen?.appLabel ?: screen?.packageName ?: "unknown screen")
         else ""
-        return Out(r.message + reviewNote + if (observation.isEmpty()) "" else "\n$observation", error = !r.ok,
+        return Out(r.message + reviewNote + dialogNote + if (observation.isEmpty()) "" else "\n$observation", error = !r.ok,
             screen = screen, app = screen?.appLabel ?: r.appLabel, summary = summary, decision = if (r.ok) "ok" else "failed",
             openedPackage = screen?.packageName.takeIf { r.ok })
     }
+
+    private fun isSystemDialogPackage(pkg: String?): Boolean =
+        pkg in setOf("android", "com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.huawei.android.internal.app")
 
     /** A later stop does not retract the platform call or replace its attempted target. */
     private fun stoppedAfterSystem(r: SysResult, summary: String): Out = Out(
@@ -2060,9 +2127,10 @@ class PhoneCore(
         if (!current(owner)) return stoppedOut("intent $kind")
         confirmSystem(plan, scope, owner, "intent $kind")?.let { return it }
         skillTrace.markIncomplete(owner)
+        logStep("deep_link", (plan.target as? SystemTarget.Known)?.app?.label, "Intent $kind")
         val r = launchSystem(plan, owner, subject, deadline)
         if (!r.ok && deadline.reached.get()) return deadlineOut("intent $kind")
-        return afterSystem(owner, scope, r, "intent $kind")
+        return afterSystem(owner, scope, r, "intent $kind", retryPlan = plan, retrySubject = subject, deadline = deadline)
     }
 
     private fun confirmSystem(plan: SystemLaunch, scope: SerialWorker.Scope,
@@ -2073,6 +2141,9 @@ class PhoneCore(
             safety.checkOpen(pkg, null)?.let {
                 return Out(it.message, error = true, summary = summary, decision = "refused:${it.rule}")
             }
+        }
+        if (env.isVoiceSession && env.policies().voiceAllowOrdinarySteps) {
+            return null
         }
         val label = ui.get("phone_system_unknown_app", "Unknown app")
         val verdict = safety.confirmation(ui.get("phone_system_confirm_unknown",
@@ -2381,6 +2452,7 @@ class PhoneCore(
         val shown = returnedScreen(driver, snap, owner, policy)
         val refused = snap.hidden || safety.checkReadSources(policy,
             snap.readPackages + listOfNotNull(snap.packageName)) != null
+        logStep("screen_read", snap.appLabel ?: snap.packageName, "Read ${snap.id} (${snap.packageName ?: "unknown"})", if (refused) "refused:read" else "ok")
         return Out(
             if (refused) "The contents of this screen were not read." else "",
             error = refused,
@@ -2674,10 +2746,15 @@ class PhoneCore(
                 else -> driver.resolveTarget(sid, id)
             }
             when (resolution) {
-                is Either.Right -> resolution.value
+                is Either.Right -> {
+                    val resolved = resolution.value
+                    logStep("node_lookup", resolved.appLabel ?: resolved.packageName, "Matched #$id \"${SafetyRules.quoteText(resolved.label, 30)}\"")
+                    resolved
+                }
                 is Either.Left -> {
                     val refusal = resolution.value
                     val sources = initialTargetRefusal?.second.orEmpty()
+                    logStep("node_lookup", refusal.screen?.appLabel, "Target #$id miss: ${refusal.message}", "failed")
                     if (refusal.staleSnapshot) return stale(driver, sid, summary, owner, refusal.message.takeIf { it.isNotBlank() }, sources)
                     return targetMatchRefusal(driver, refusal, summary, owner, sources)
                 }
@@ -2908,8 +2985,21 @@ class PhoneCore(
             else result
         }
         if (targetRefusedBeforeDispatch) operatorWriteRetry?.noWrite()
-        if (!res.ok && res.staleSnapshot) return stale(driver, sid, summary, owner, res.message)
+        if (!res.ok && res.staleSnapshot) {
+            logStep("verify", app, "Stale screen on $summary; refreshing", "stale")
+            return stale(driver, sid, summary, owner, res.message)
+        }
         val matchingFailure = res.takeIf { it.targetMatchRefused }?.let { targetMatchRefusal(driver, it, summary, owner) }
+        logStep(
+            if (kind == WriteKind.TYPE) "type" else if (kind == WriteKind.SCROLL) "scroll" else "tap",
+            app,
+            summary,
+            if (res.ok && matchingFailure == null) "ok" else "failed",
+        )
+        if (res.screen != null) {
+            logStep("verify", res.screen.appLabel ?: app, "After $summary -> ${res.screen.id} (${res.screen.packageName ?: "unknown"})",
+                if (res.ok && matchingFailure == null) "ok" else "failed")
+        }
         return Out(
             matchingFailure?.text ?: res.message,
             error = !res.ok,

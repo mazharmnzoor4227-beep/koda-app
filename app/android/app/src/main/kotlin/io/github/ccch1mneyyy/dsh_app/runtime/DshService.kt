@@ -22,6 +22,9 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
+import io.github.ccch1mneyyy.dsh_app.speech.VoiceCallService
+import io.github.ccch1mneyyy.dsh_app.voice.WakeOverlayBar
+import io.github.ccch1mneyyy.dsh_app.voice.WakeWordPlugin
 
 /** Foreground service that keeps the local DSH process alive in the background. */
 class DshService : Service() {
@@ -90,10 +93,15 @@ class DshService : Service() {
                 postInstallAlert(this, intent.getBooleanExtra(EXTRA_INSTALL_OK, true))
             }
             ACTION_PHONE_STOP -> {
-                // 「停止操作」 on the notification: stop the task it was shown for, keep the engine.
+                // 「停止操作」 on the notification: stop the task it was shown for AND active live call, keep engine.
                 val taskId = intent.data?.takeIf { it.scheme == PHONE_TASK_SCHEME }?.schemeSpecificPart?.toLongOrNull()
                 // l10n:keep agent stop reason
                 if (taskId != null) PhoneControl.get(this).stopShownTask("Stopped from notification", taskId)
+                runCatching {
+                    WakeOverlayBar.hide(this)
+                    WakeWordPlugin.emitControl("stopAll")
+                    VoiceCallService.hangUp(this)
+                }
             }
             ACTION_PHONE_PAUSE -> {
                 // 暂停 / 继续 on the live activity (the phone's own island): only the task it was shown for.
@@ -116,6 +124,12 @@ class DshService : Service() {
                     val expected = if (intent.hasExtra(EXTRA_STOP_GENERATION))
                         intent.getIntExtra(EXTRA_STOP_GENERATION, -1) else null
                     if (controller.stopProcess(expected, intent.getStringExtra(EXTRA_STOP_OWNER))) {
+                        runCatching {
+                            PhoneControl.peek()?.setEnabled(false)
+                            WakeOverlayBar.hide(this)
+                            WakeWordPlugin.emitControl("phoneDisabled")
+                            VoiceCallService.hangUp(this)
+                        }
                         protection.detach(this)
                         running = false
                         wakeLockGate.releaseNow()

@@ -477,80 +477,108 @@ class CustomLaunchView extends StatelessWidget {
 
 /// KODA's own intro: the panda walks in from the left with its real walk
 /// cycle, stops in the centre sitting facing front, and KODA fades in below.
-/// Nothing else on the dark screen; the footsteps-and-chime sound is
-/// [Cue.launch] (assets/sounds/launch.wav), played by [Feel.launch].
+/// Minimalist dark-mode KODA intro (`<1.5s`): crisp centered panda mark,
+/// subtle ambient halo, and clean typographic wordmark lockup. Tap anywhere
+/// to skip; [reduceMotion] / Fast Mode skips directly to the app.
 class _KodaIntro extends StatelessWidget {
   const _KodaIntro({super.key, required this.animation});
 
   final Animation<double> animation;
 
-  static const total = Duration(milliseconds: 3200);
-
-  /// The walk's share of [total]; the rest is sitting while the name lands.
-  static const _walkEnd = 0.68;
+  static const total = Duration(milliseconds: 1250);
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      final panda = math.min(168.0, width * 0.44);
-      return AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) {
-          final t = animation.value;
-          final walking = t < _walkEnd;
-          final walk = Curves.easeOutCubic.transform((t / _walkEnd).clamp(0.0, 1.0));
-          final centre = width / 2 - panda / 2;
-          final x = -panda + (centre + panda) * walk;
-          final name = Curves.easeOut.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                left: x + panda * 0.18,
-                bottom: constraints.maxHeight * 0.30,
-                width: panda * 0.64,
-                height: 14,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Color(0x99000000),
-                    borderRadius: BorderRadius.all(Radius.elliptical(60, 7)),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: x,
-                bottom: constraints.maxHeight * 0.30 + 6,
-                width: panda,
-                height: panda,
-                child: Image.asset(
-                  walking ? 'assets/whale/black_walk.gif' : 'assets/whale/black_idle.gif',
-                  filterQuality: FilterQuality.none,
-                  gaplessPlayback: true,
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: constraints.maxHeight * 0.30 - 74 + 14 * (1 - name),
-                child: Opacity(
-                  opacity: name,
-                  child: const Text(
-                    'KODA',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 40,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 14,
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        final t = animation.value;
+        final markIn = Curves.easeOutCubic.transform((t / 0.44).clamp(0.0, 1.0));
+        final wordIn = Curves.easeOutCubic.transform(((t - 0.20) / 0.48).clamp(0.0, 1.0));
+        final scale = 0.90 + 0.10 * markIn;
+        final markShift = 10.0 * (1.0 - markIn);
+        final wordShift = 8.0 * (1.0 - wordIn);
+
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Color(0xFF090B10),
+            gradient: RadialGradient(
+              center: Alignment(0, -0.06),
+              radius: 0.72,
+              colors: [Color(0xFF141B29), Color(0xFF090B10)],
+            ),
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, markShift),
+                  child: Transform.scale(
+                    scale: scale,
+                    child: Opacity(
+                      opacity: markIn,
+                      child: Container(
+                        width: 104,
+                        height: 104,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF111622),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: const Color(0x1FFFFFFF)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x55000000),
+                              blurRadius: 28,
+                              offset: Offset(0, 12),
+                            ),
+                          ],
+                        ),
+                        child: Image.asset(
+                          'assets/whale/panda.png',
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.none,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
+                const SizedBox(height: 22),
+                Transform.translate(
+                  offset: Offset(0, wordShift),
+                  child: Opacity(
+                    opacity: wordIn,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'KODA',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 11,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: 28 * wordIn,
+                          height: 1.5,
+                          decoration: BoxDecoration(
+                            color: const Color(0x6694A3B8),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

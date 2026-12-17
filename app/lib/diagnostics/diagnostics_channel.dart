@@ -265,6 +265,53 @@ class DiagnosticsChannel {
       return const [];
     }
   }
+
+  Future<String> crashLog() async {
+    try {
+      return await channel.invokeMethod<String>('crashLog') ?? '';
+    } on MissingPluginException {
+      return '';
+    } on PlatformException {
+      return '';
+    }
+  }
+
+  Future<void> appendCrashLog({required String tag, required String summary, String? stack}) async {
+    try {
+      await channel.invokeMethod<void>('appendCrashLog', {
+        'tag': tag,
+        'summary': summary,
+        if (stack != null && stack.isNotEmpty) 'stack': stack,
+      });
+    } on MissingPluginException {
+      // No native crash log on host tests.
+    } on PlatformException {
+      // Crash logging must never throw.
+    }
+  }
+
+  Future<bool> clearCrashLog() async {
+    try {
+      return await channel.invokeMethod<bool>('clearCrashLog') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> shareCrashLog({String title = 'KODA Crash Log', String? text}) async {
+    try {
+      return await channel.invokeMethod<bool>('shareCrashLog', {
+        'title': title,
+        'text': ?text,
+      }) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
 }
 
 final diagnosticsChannelProvider = Provider<DiagnosticsChannel>((ref) =>

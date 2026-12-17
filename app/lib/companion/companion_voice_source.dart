@@ -71,10 +71,13 @@ final companionVoicePresets = <CompanionVoicePreset>[
     site: 'aistudio.google.com',
     voices: const [
       (id: 'Kore', kind: 'f'),
+      (id: 'Aoede', kind: 'f'),
       (id: 'Puck', kind: 'm'),
       (id: 'Charon', kind: 'm'),
       (id: 'Fenrir', kind: 'm'),
-      (id: 'Aoede', kind: 'f'),
+      (id: 'Leda', kind: 'f'),
+      (id: 'Orus', kind: 'm'),
+      (id: 'Zephyr', kind: 'f'),
     ],
     build: (base, key, voice, style) => base.copyWith(
       source: CompanionVoiceSource.custom,

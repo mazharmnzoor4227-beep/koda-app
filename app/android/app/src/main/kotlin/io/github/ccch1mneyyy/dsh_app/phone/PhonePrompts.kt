@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import io.github.ccch1mneyyy.dsh_app.MainActivity
+import io.github.ccch1mneyyy.dsh_app.voice.WakeOverlayBar
 
 /** One asynchronous UI coordinator for native SafetyGate and structured engine requests. */
 class PhonePrompts(
@@ -36,8 +37,10 @@ class PhonePrompts(
     // The re-issued confirm then matches sentence + approval, consumes both,
     // and allows exactly that one action. No approval, no match, or expiry
     // simply asks again — it can never widen into a task/app grant.
+    private data class VoicePendingEntry(val sentence: String, val packageName: String?, val deadlineMs: Long)
+
     private val voiceLock = Any()
-    private val voicePending = HashMap<String, Pair<String, Long>>()
+    private val voicePending = HashMap<String, VoicePendingEntry>()
     private val voiceApproved = HashMap<String, Long>()
 
     private fun isLiveCall(sessionId: String?): Boolean =
@@ -50,22 +53,42 @@ class PhonePrompts(
     private fun normalizeVoiceSentence(s: String): String =
         s.lowercase().replace(Regex("\\s+"), " ").trim()
 
-    /** ALLOW_ONCE when this exact sentence was asked and approved by voice; VOICE_ASK otherwise. */
-    private fun voiceConfirm(sessionId: String, sentence: String): Decision = synchronized(voiceLock) {
-        val now = SystemClock.elapsedRealtime()
-        val norm = normalizeVoiceSentence(sentence)
-        val pending = voicePending[sessionId]
-        val approvedUntil = voiceApproved[sessionId] ?: 0L
-        if (pending != null && normalizeVoiceSentence(pending.first) == norm && pending.second > now && approvedUntil > now) {
-            voicePending.remove(sessionId)
-            voiceApproved.remove(sessionId)
-            Decision.ALLOW_ONCE
-        } else {
-            voicePending[sessionId] = sentence to (now + VOICE_CONFIRM_MS)
-            // A stale approval for a different action must not carry over.
-            if (pending == null || normalizeVoiceSentence(pending.first) != norm) voiceApproved.remove(sessionId)
-            Decision.VOICE_ASK
+    /** ALLOW_ONCE when approved by voice for the active pending action; VOICE_ASK otherwise. */
+    private fun voiceConfirm(sessionId: String, sentence: String, packageName: String?): Decision {
+        val decision = synchronized(voiceLock) {
+            val now = SystemClock.elapsedRealtime()
+            val norm = normalizeVoiceSentence(sentence)
+            val pending = voicePending[sessionId]
+            val approvedUntil = voiceApproved[sessionId] ?: 0L
+            val matched = pending != null && pending.deadlineMs > now && approvedUntil > now && (
+                normalizeVoiceSentence(pending.sentence) == norm ||
+                    (packageName != null && pending.packageName == packageName)
+                )
+            if (matched) {
+                voicePending.remove(sessionId)
+                voiceApproved.remove(sessionId)
+                Decision.ALLOW_ONCE
+            } else {
+                voicePending[sessionId] = VoicePendingEntry(sentence, packageName, now + VOICE_CONFIRM_MS)
+                // If user just approved a slightly re-targeted step right after confirmation, keep approval
+                // only when same package; clear stale approvals across completely different packages.
+                if (pending != null && pending.packageName != packageName && normalizeVoiceSentence(pending.sentence) != norm) {
+                    voiceApproved.remove(sessionId)
+                }
+                Decision.VOICE_ASK
+            }
         }
+        if (decision == Decision.VOICE_ASK) {
+            runCatching {
+                WakeOverlayBar.show(
+                    app,
+                    "Confirm by voice (say Yes / Haan)",
+                    sentence.replace('\n', ' ').take(100),
+                    controlling = true,
+                )
+            }
+        }
+        return decision
     }
 
     fun attachActivity(owner: Any, next: Activity?) {
@@ -118,7 +141,7 @@ class PhonePrompts(
         // not approve a list of apps.
         if (isLiveCall(sessionId) && request.appPackages.isEmpty()) {
             if (!enabled() || locked()) return Decision.UNAVAILABLE
-            return voiceConfirm(sessionId!!, request.sentence)
+            return voiceConfirm(sessionId!!, request.sentence, request.packageName)
         }
         val shown = request.copy(sentence = labelled(sessionId, request.sentence))
         // A plan grant must show every package it will approve, including after the session label.

@@ -29,6 +29,7 @@ import '../engine/engine_status.dart';
 import '../shell/page_frame.dart';
 import '../phone/phone_control_screen.dart';
 import '../theme/app_icons.dart';
+import 'crash_log_page.dart';
 import 'settings_widgets.dart';
 import 'direct_engine_settings.dart';
 import '../common/brief_notice.dart';
@@ -152,6 +153,14 @@ class DiagnosticsPage extends ConsumerWidget {
               title: l10n.diagnosticsForAi,
               subtitle: l10n.diagnosticsForAiHint,
               onTap: publishForAi,
+            ),
+            ListPageRow(
+              icon: AppIcons.diagnostics,
+              title: 'Crash Log',
+              subtitle: 'View, copy, or share persistent native & wake-word crash logs',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CrashLogPage()),
+              ),
             ),
           ],
         ),
