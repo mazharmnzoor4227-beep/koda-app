@@ -229,7 +229,7 @@ abstract final class Feel {
     Cue.error: '579be1ec',
     Cue.micOn: '179df6b5',
     Cue.micOff: '6b75ac6e',
-    Cue.launch: 'e83317b',
+    Cue.launch: '9c38476e',
     Cue.modeWork: '2650fcbc',
     Cue.modeCompanion: 'd4725eb2',
     Cue.modeTavern: 'b582c47a',

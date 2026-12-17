@@ -49,20 +49,35 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = tile
-        ? _Style.tile
-        : color != null
-        ? _Style.mono
-        : Theme.of(context).brightness == Brightness.dark
-        ? _Style.dark
-        : _Style.light;
+    // KODA's mark is the panda everywhere (drawer, welcome, about, update);
+    // the old whale glyph is gone. Mono spots tint the panda silhouette.
+    final panda = Image.asset(
+      'assets/whale/panda.png',
+      height: tile ? size * 0.72 : size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.none,
+      color: tile ? null : color,
+      colorBlendMode: tile || color == null ? null : BlendMode.srcIn,
+    );
     return Semantics(
       label: AppInfo.wordmark,
       image: true,
-      child: CustomPaint(
-        size: tile ? Size.square(size) : Size(size * aspect, size),
-        painter: _BrandPainter(style, color),
-      ),
+      child: tile
+          ? Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(size * 0.24),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF9AB0E8), Color(0xFF405AAD)],
+                ),
+              ),
+              alignment: Alignment.center,
+              child: panda,
+            )
+          : SizedBox(width: size * aspect, height: size, child: Center(child: panda)),
     );
   }
 }

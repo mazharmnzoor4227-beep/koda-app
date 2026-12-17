@@ -1,6 +1,6 @@
 // 启动画面: the layer over the whole app at a cold start (lib/launch/launch_state.dart has the
 // story). Its first frame is the system's launch picture redrawn pixel for pixel; then a small
-// whale leaps out of the water and becomes the mark (lib/launch/whale_motion.dart), or the user's
+// panda walks in and sits under the KODA name (_KodaIntro below), or the user's
 // own launch screen fades in and plays once. Once that has played and the app is usable, the whole
 // layer fades away; a tap ends it at any moment.
 
@@ -18,12 +18,10 @@ import '../../launch/custom_launch.dart';
 import '../../launch/launch_media.dart';
 import '../../launch/launch_motion.dart';
 import '../../launch/launch_state.dart';
-import '../../launch/whale_motion.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'whale_painter.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
 /// as [LaunchController.active] has one. Always in the tree, so the app under it keeps its place.
@@ -144,7 +142,7 @@ class LaunchOverlay extends StatefulWidget {
   /// The layer's tap target (a tap skips the launch screen).
   static const skipKey = ValueKey('launch-skip');
 
-  /// The default motion's canvas (lib/ui/launch/whale_painter.dart).
+  /// The default motion (the panda intro).
   static const whaleKey = ValueKey('launch-whale');
 
   @override
@@ -152,14 +150,13 @@ class LaunchOverlay extends StatefulWidget {
 }
 
 class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this, duration: WhaleMotion.total);
+  late final AnimationController _play = AnimationController(vsync: this, duration: _KodaIntro.total);
   late final AnimationController _custom = AnimationController(vsync: this, duration: LaunchMotion.customIn);
   late final AnimationController _leave = AnimationController(vsync: this, duration: LaunchMotion.leave);
   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
   late final Animation<double> _customShown = CurvedAnimation(parent: _custom, curve: AppMotion.std);
   bool _mediaPlaying = false;
   bool _hushed = false;
-  WhaleScene? _whale;
 
   LaunchController get _c => widget.controller;
 
@@ -191,7 +188,6 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     _play.dispose();
     _custom.dispose();
     _leave.dispose();
-    _whale?.dispose();
     super.dispose();
   }
 
@@ -215,7 +211,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
           _startCustom();
         } else if (!_reduced && !_play.isAnimating && _play.value == 0) {
           unawaited(_play.forward().then((_) => _c.motionDone()));
-          // Felt and heard on the whale's timeline (whale_motion.dart), once: a layer remounted
+          // Felt and heard on the intro's timeline, once: a layer remounted
           // mid-motion plays the picture again, not the haptic and sound.
           if (!_c.launchFelt) {
             _c.launchFelt = true;
@@ -289,13 +285,6 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     // The default motion, once the system has handed over: the whale. Before it, with 减少动画, or
     // under the user's own picture: the system's icon, still.
     final whale = !cover && !_c.showsCustom && !reduced;
-    final scene = whale
-        ? (_whale ??= WhaleScene(
-            dark: snapshot.dark,
-            icon: _c.systemIcon ? snapshot.icon : null,
-            text: Theme.of(context).textTheme.bodyMedium,
-          ))
-        : null;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dshSystemOverlay(snapshot.dark ? Brightness.dark : Brightness.light),
       child: IgnorePointer(
@@ -318,31 +307,10 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
                     fit: StackFit.expand,
                     children: [
                       LaunchBackground(snapshot: snapshot),
-                      if (scene != null)
-                        Center(
-                          key: LaunchOverlay.whaleKey,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Image.asset(
-                                'assets/whale/panda.png',
-                                width: 120,
-                                height: 158,
-                                filterQuality: FilterQuality.none,
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                'KODA',
-                                style: TextStyle(
-                                  color: snapshot.dark ? Colors.white : Colors.black87,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 6,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
+                      if (whale) ...[
+                        const ColoredBox(color: Color(0xFF0A0E14)),
+                        _KodaIntro(key: LaunchOverlay.whaleKey, animation: _play),
+                      ]
                       else
                         LaunchMark(
                           snapshot: snapshot,
@@ -505,4 +473,84 @@ class CustomLaunchView extends StatelessWidget {
       },
     );
   }
+}
+
+/// KODA's own intro: the panda walks in from the left with its real walk
+/// cycle, stops in the centre sitting facing front, and KODA fades in below.
+/// Nothing else on the dark screen; the footsteps-and-chime sound is
+/// [Cue.launch] (assets/sounds/launch.wav), played by [Feel.launch].
+class _KodaIntro extends StatelessWidget {
+  const _KodaIntro({super.key, required this.animation});
+
+  final Animation<double> animation;
+
+  static const total = Duration(milliseconds: 3200);
+
+  /// The walk's share of [total]; the rest is sitting while the name lands.
+  static const _walkEnd = 0.68;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final panda = math.min(168.0, width * 0.44);
+      return AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          final t = animation.value;
+          final walking = t < _walkEnd;
+          final walk = Curves.easeOutCubic.transform((t / _walkEnd).clamp(0.0, 1.0));
+          final centre = width / 2 - panda / 2;
+          final x = -panda + (centre + panda) * walk;
+          final name = Curves.easeOut.transform(((t - 0.78) / 0.22).clamp(0.0, 1.0));
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: x + panda * 0.18,
+                bottom: constraints.maxHeight * 0.30,
+                width: panda * 0.64,
+                height: 14,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0x99000000),
+                    borderRadius: BorderRadius.all(Radius.elliptical(60, 7)),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: x,
+                bottom: constraints.maxHeight * 0.30 + 6,
+                width: panda,
+                height: panda,
+                child: Image.asset(
+                  walking ? 'assets/whale/black_walk.gif' : 'assets/whale/black_idle.gif',
+                  filterQuality: FilterQuality.none,
+                  gaplessPlayback: true,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: constraints.maxHeight * 0.30 - 74 + 14 * (1 - name),
+                child: Opacity(
+                  opacity: name,
+                  child: const Text(
+                    'KODA',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
 }

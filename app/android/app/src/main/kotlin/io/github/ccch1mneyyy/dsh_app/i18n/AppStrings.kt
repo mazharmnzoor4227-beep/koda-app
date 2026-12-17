@@ -26,12 +26,8 @@ object AppStrings {
 
     @Volatile private var cache: Pair<String, Context>? = null
 
-    /** `zh`, `en`, or null to follow the system. */
-    fun language(ctx: Context): String? =
-        (ctx.applicationContext ?: ctx)
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null)
-            ?.takeIf { it == "zh" || it == "en" }
+    /** KODA ships English only: System and any legacy saved choice resolve to English. */
+    fun language(ctx: Context): String? = "en"
 
     /** True when native text comes out in English. */
     fun isEnglish(ctx: Context): Boolean =
@@ -42,7 +38,7 @@ object AppStrings {
         val app = ctx.applicationContext ?: ctx
         val lang = language(app) ?: return app
         cache?.let { (l, c) -> if (l == lang) return c }
-        val locale = if (lang == "zh") Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH
+        val locale = Locale.ENGLISH
         val config = Configuration(app.resources.configuration).apply { setLocale(locale) }
         return app.createConfigurationContext(config).also { cache = lang to it }
     }
@@ -53,9 +49,9 @@ object AppStrings {
 
     /** Resolves [id] using an explicit [localeOverride] ("zh" | "en") when given, else [get]. */
     fun getForLocale(ctx: Context, localeOverride: String?, @StringRes id: Int): String {
-        val lang = localeOverride?.takeIf { it == "zh" || it == "en" } ?: return get(ctx, id)
+        val lang = "en"
         val app = ctx.applicationContext ?: ctx
-        val locale = if (lang == "zh") Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH
+        val locale = Locale.ENGLISH
         val config = Configuration(app.resources.configuration).apply { setLocale(locale) }
         return app.createConfigurationContext(config).getString(id)
     }

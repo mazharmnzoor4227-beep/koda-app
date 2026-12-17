@@ -213,6 +213,9 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
     override fun onDraw(canvas: Canvas) {
+        // Overlay windows keep their previous buffer: without clearing, the
+        // last frame's ears/body linger as a ghost layer around the panda.
+        canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
         if (companionGeometry != null) return
         val s = sprites ?: return
         val a = anim ?: return

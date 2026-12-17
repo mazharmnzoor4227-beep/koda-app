@@ -16,12 +16,13 @@ enum AppLanguage {
   /// The fixed locale, or null to follow the system languages.
   Locale? get locale => switch (this) {
     AppLanguage.system => null,
-    AppLanguage.zh => AppLocale.zhCN,
+    AppLanguage.zh => AppLocale.en, // legacy saved choice migrates to English
     AppLanguage.en => AppLocale.en,
   };
 
-  static AppLanguage parse(String? v) =>
-      AppLanguage.values.firstWhere((l) => l.name == v, orElse: () => AppLanguage.system);
+  static AppLanguage parse(String? v) => v == 'zh'
+      ? AppLanguage.en
+      : AppLanguage.values.firstWhere((l) => l.name == v, orElse: () => AppLanguage.system);
 }
 
 class AppLanguageController extends Notifier<AppLanguage> {
