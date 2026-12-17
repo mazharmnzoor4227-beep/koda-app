@@ -18,6 +18,7 @@ import '../../state/features_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/plugins_state.dart';
+import '../../state/providers_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/slim_mode_state.dart';
@@ -420,6 +421,7 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
     final l10n = context.l10n;
     final account = ref.watch(accountProvider);
     final settings = ref.watch(settingsProvider);
+    final customProviders = ref.watch(customProvidersProvider).value?.providers ?? const <CustomProvider>[];
     final balance = ref.watch(balanceProvider);
     final wallets = ref.watch(accountWalletBalanceProvider);
     final runtime = ref.watch(localRuntimeProvider);
@@ -442,6 +444,7 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
     final String subtitle;
     var warn = false;
     var mono = false;
+    var opensProviders = false;
     // Set when the card shows the remote host: its link state.
     String? hostLink;
     switch (account.phase) {
@@ -460,6 +463,15 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
         subtitle = [l10n.commonRemoteHost, link.label].join(' · ');
         warn = link.tone == StatusTone.error || link.tone == StatusTone.warn;
         hostLink = link.label;
+      case _ when customProviders.isNotEmpty:
+        leading = const OverviewGlyph(AppIcons.providers, tint: SettingsHues.ai);
+        title = customProviders.length == 1
+            ? customProviders.first.displayName
+            : '${customProviders.length} AI providers configured';
+        subtitle = customProviders.length == 1
+            ? '${customProviders.first.models.firstOrNull?.id ?? 'Ready'} · tap to manage providers'
+            : '${customProviders.map((p) => p.displayName).take(2).join(', ')} · tap to manage';
+        opensProviders = true;
       case _ when settings.hasApiKey:
         leading = const OverviewGlyph(AppIcons.apiKey);
         title = l10n.hubSettingsApiKey;
@@ -471,17 +483,13 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
           mono = balanceLine == null;
           warn = low;
         }
-      case AccountPhase.unsupported:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsNoApiKey;
-        subtitle = l10n.hubSettingsApiKeyHint;
-      case AccountPhase.signedOut || AccountPhase.unknown:
-        leading = const OverviewGlyph(AppIcons.apiKey);
+      case AccountPhase.unsupported || AccountPhase.signedOut || AccountPhase.unknown:
+        leading = const OverviewGlyph(AppIcons.providers, tint: SettingsHues.ai);
         title = l10n.hubSettingsSignInAccount;
         subtitle = l10n.hubSettingsOrApiKey;
+        opensProviders = true;
     }
     final dsh = runtime.status.dshVersion;
-    // The card is 账号's way in (its title is whoever is signed in).
     return SpotAnchor(
       spot: SettingsIndex.entry(SettingsPageId.account),
       child: OverviewCard(
@@ -498,7 +506,13 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
         semanticLabel: hostLink != null
             ? l10n.hubSettingsHostSemantics(title, hostLink)
             : l10n.hubSettingsAccountSemantics(title, subtitle),
-        onTap: () => _push(hostLink != null ? const RemoteScreen() : const AccountPage()),
+        onTap: () => _push(
+          hostLink != null
+              ? const RemoteScreen()
+              : opensProviders
+              ? const ProvidersPage()
+              : const AccountPage(),
+        ),
         footer: OverviewFooter(
           tone: engine.tone,
           text: [l10n.hubSettingsEngine, engine.label, if (dsh != null) 'KODA $dsh'].join(' · '),

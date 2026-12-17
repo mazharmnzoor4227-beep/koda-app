@@ -43,6 +43,7 @@ import '../../state/exec_host_state.dart' show execHostStateProvider;
 import '../../state/features_state.dart' show agentPresetsProvider, jobsProvider, permissionStateProvider;
 import '../../state/fork_prompt_receipt.dart';
 import '../../state/hosts_state.dart' show HostKind, HostRef, activeHostProvider, hostLabel, hostsProvider;
+import '../../state/provider_presets.dart';
 import '../../state/media_generation.dart';
 import '../../state/mention_state.dart';
 import '../../state/models_state.dart';
@@ -651,6 +652,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       // as any pick was before it went with the create.
       final repicked = ref.read(pendingNewChatModesProvider).preset;
       final latest = ref.read(agentPresetsProvider).value;
+      final catalog = ref.read(currentModelCatalogProvider);
+      final initialModel = ref.read(pendingModelProvider) ??
+          (catalog?.defaultSelection != null && catalog!.routableProviders.contains(catalog.defaultSelection!.provider)
+              ? catalog.defaultSelection
+              : null);
       final setup = OwedSetup(
         preset: repicked == picked
             ? null
@@ -659,7 +665,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           ref.read(permissionStateProvider(null)).value,
           ref.read(pendingNewChatModesProvider).permission,
         ),
-        model: ref.read(pendingModelProvider),
+        model: initialModel,
       );
       _draftKey = sessionId;
       _saveDraft();
@@ -832,6 +838,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     // One open question and nothing else waiting: the text is its answer
     // (a steer would wait behind the question).
     final current = ref.read(chatProvider(sessionId));
+    if (current.singleQuestion == null ||
+        drafts.isNotEmpty ||
+        quote != null ||
+        generate != null ||
+        mode != SendMode.now ||
+        current.openApproval != null) {
+      final repaired = _repairedSelectionForSend(
+        current.model,
+        ref.read(currentModelCatalogProvider),
+      );
+      if (repaired != null && repaired != current.model) {
+        await chat.setModel(repaired);
+      }
+    }
     final bool ok;
     if (current.singleQuestion case final request?
         when drafts.isEmpty &&
@@ -2665,4 +2685,49 @@ class _SendToolbarIntent {
   final String text;
   final List<DraftAttachment> drafts;
   final String? quote;
+}
+
+/// Repairs a session's stored model selection before sending when it points to
+/// a deprecated preset model, an unroutable default (`deepseek-official` when
+/// no DeepSeek key exists), or an unsupported `reasoningEffort`.
+ModelSelection? _repairedSelectionForSend(ModelSelection? current, ModelCatalog? catalog) {
+  if (catalog == null) return null;
+  if (current == null) {
+    final fallback = catalog.defaultSelection;
+    if (fallback != null && catalog.routableProviders.contains(fallback.provider)) {
+      return fallback;
+    }
+    return null;
+  }
+
+  final migratedId = deprecatedModelMigrations[current.model]?.id;
+  if (migratedId != null) {
+    final candidate = ModelSelection(provider: current.provider, model: migratedId, reasoningEffort: null);
+    if (catalog.routableProviders.contains(candidate.provider) && findModel(catalog, candidate) != null) {
+      return candidate;
+    }
+  }
+
+  if (!catalog.routableProviders.contains(current.provider)) {
+    final fallback = catalog.defaultSelection;
+    if (fallback != null && catalog.routableProviders.contains(fallback.provider)) {
+      return fallback;
+    }
+    return null;
+  }
+
+  final modelInfo = findModel(catalog, current);
+  if (modelInfo == null) {
+    final fallback = catalog.defaultSelection;
+    if (fallback != null && catalog.routableProviders.contains(fallback.provider)) {
+      return fallback;
+    }
+    return null;
+  }
+
+  final effort = current.reasoningEffort;
+  if (effort != null && !modelInfo.efforts.any((e) => e.id == effort)) {
+    return ModelSelection(provider: current.provider, model: current.model, reasoningEffort: null);
+  }
+  return current;
 }

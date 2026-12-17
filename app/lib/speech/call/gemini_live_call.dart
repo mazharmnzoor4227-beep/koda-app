@@ -57,7 +57,17 @@ class GeminiLiveCallController extends ChangeNotifier {
   int _streamSeq = 0;
   bool _disposed = false;
   bool _setupDone = false;
+  bool get setupDone => _setupDone;
+
+  int? _closeCode;
+  int? get closeCode => _closeCode;
+
+  String? _closeReason;
+  String? get closeReason => _closeReason;
+
   final Completer<void> _setupCompleter = Completer<void>();
+  String _lastTranscriptSpeaker = '';
+  final StringBuffer _transcriptBuffer = StringBuffer();
 
   Future<void> start() async {
     if (_disposed || _phase == GeminiLivePhase.connecting || _phase == GeminiLivePhase.live) return;
@@ -115,12 +125,15 @@ class GeminiLiveCallController extends ChangeNotifier {
         onError: (Object err) => _fail('Live connection error: $err'),
         onDone: () {
           if (_phase != GeminiLivePhase.ended && _phase != GeminiLivePhase.error) {
-            final code = _ws?.closeCode;
-            final reason = _ws?.closeReason;
+            _closeCode = _ws?.closeCode;
+            _closeReason = _ws?.closeReason;
             if (_setupDone) {
               _setPhase(GeminiLivePhase.ended, 'Call ended');
             } else {
-              _fail('Gemini Live closed the call (${code ?? '?'}${reason != null && reason.isNotEmpty ? ': $reason' : ''}). Check the Gemini key in AI Studio (API restrictions) and try again.');
+              final reasonPart = _closeReason != null && _closeReason!.isNotEmpty ? ': $_closeReason' : '';
+              _fail(
+                'Gemini Live closed (${_closeCode ?? '?'}$reasonPart). Check your Gemini API key in Models > Gemini and try again.',
+              );
             }
           }
         },
@@ -181,15 +194,20 @@ class GeminiLiveCallController extends ChangeNotifier {
       if (serverContent == null) return;
 
       if (serverContent['interrupted'] == true) {
+        _lastTranscriptSpeaker = '';
         await _stopOutputStream();
         _setPhase(GeminiLivePhase.live, 'Live · Listening');
         return;
       }
 
+      final inputTranscript = (serverContent['inputTranscription'] as Map<String, Object?>?)?['text'];
+      if (inputTranscript is String && inputTranscript.isNotEmpty) {
+        _appendTranscript('You', inputTranscript);
+      }
+
       final outputTranscript = (serverContent['outputTranscription'] as Map<String, Object?>?)?['text'];
       if (outputTranscript is String && outputTranscript.isNotEmpty) {
-        _liveTranscript = outputTranscript;
-        notifyListeners();
+        _appendTranscript('KODA', outputTranscript);
       }
 
       final modelTurn = serverContent['modelTurn'] as Map<String, Object?>?;
@@ -208,12 +226,31 @@ class GeminiLiveCallController extends ChangeNotifier {
       }
 
       if (serverContent['turnComplete'] == true) {
+        _lastTranscriptSpeaker = '';
         await _finishOutputStream();
         _setPhase(GeminiLivePhase.live, 'Live · Listening');
       }
     } catch (_) {
       // Ignore malformed frame
     }
+  }
+
+  void _appendTranscript(String speaker, String chunk) {
+    if (_lastTranscriptSpeaker != speaker) {
+      if (_transcriptBuffer.isNotEmpty) _transcriptBuffer.write('\n');
+      _transcriptBuffer.write('$speaker: ');
+      _lastTranscriptSpeaker = speaker;
+    }
+    _transcriptBuffer.write(chunk);
+    var text = _transcriptBuffer.toString();
+    if (text.length > 2400) {
+      text = text.substring(text.length - 2400);
+      _transcriptBuffer
+        ..clear()
+        ..write(text);
+    }
+    _liveTranscript = text;
+    notifyListeners();
   }
 
   Future<void> _playPcmChunk(Uint8List bytes) async {

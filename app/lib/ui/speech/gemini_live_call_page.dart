@@ -1,41 +1,47 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../secrets/secure_storage.dart';
 import '../../speech/call/gemini_live_call.dart';
+import '../../speech/read_aloud.dart';
+import '../../state/provider_presets.dart';
+import '../../state/shared_gemini_key.dart';
+import '../providers/provider_form_page.dart';
 import '../shell/koda_painter.dart';
 
-const _kGeminiLiveKeyStorage = 'koda_gemini_live_api_key';
 const _kGeminiLiveModelStorage = 'koda_gemini_live_model';
 
 const _liveModels = <String>[
   'models/gemini-2.5-flash-native-audio-preview-12-2025',
+  'models/gemini-live-2.5-flash-native-audio',
   'models/gemini-2.5-flash-native-audio-preview-09-2025',
   'models/gemini-live-2.5-flash-preview',
 ];
 
-class GeminiLiveCallPage extends StatefulWidget {
+class GeminiLiveCallPage extends ConsumerStatefulWidget {
   const GeminiLiveCallPage({super.key, this.initialApiKey});
 
   final String? initialApiKey;
 
   @override
-  State<GeminiLiveCallPage> createState() => _GeminiLiveCallPageState();
+  ConsumerState<GeminiLiveCallPage> createState() => _GeminiLiveCallPageState();
 }
 
-class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTickerProviderStateMixin {
+class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> with SingleTickerProviderStateMixin {
   final _storage = const AppSecureStorage();
-  final _keyController = TextEditingController();
   late final AnimationController _anim = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 60),
   )..repeat();
 
   GeminiLiveCallController? _call;
+  String? _apiKey;
   String _selectedModel = _liveModels.first;
   bool _loadingKey = true;
   bool _needsKey = false;
+  bool _triedFallbackModel = false;
 
   @override
   void initState() {
@@ -46,19 +52,19 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
   Future<void> _init() async {
     String? savedKey = widget.initialApiKey?.trim();
     if (savedKey == null || savedKey.isEmpty) {
-      savedKey = (await _storage.read(key: _kGeminiLiveKeyStorage))?.trim();
+      savedKey = await ref.read(sharedGeminiKeyProvider.future);
     }
     final savedModel = (await _storage.read(key: _kGeminiLiveModelStorage))?.trim();
-    if (savedModel != null && savedModel.isNotEmpty) {
+    if (savedModel != null && _liveModels.contains(savedModel)) {
       _selectedModel = savedModel;
     }
     if (!mounted) return;
+    _apiKey = savedKey;
     if (savedKey != null && savedKey.isNotEmpty) {
-      _keyController.text = savedKey;
       _loadingKey = false;
       _needsKey = false;
       setState(() {});
-      await _startCall(savedKey);
+      await _startCall(savedKey, model: _selectedModel, allowFallbackRetry: true);
     } else {
       setState(() {
         _loadingKey = false;
@@ -67,11 +73,26 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
     }
   }
 
-  Future<void> _startCall(String key) async {
+  Future<void> _startCall(String key, {required String model, required bool allowFallbackRetry}) async {
+    ref.read(readAloudProvider.notifier).stop();
+    ref.read(liveCallActiveProvider.notifier).setActive(true);
     _call?.dispose();
-    final controller = GeminiLiveCallController(apiKey: key, model: _selectedModel);
+    _triedFallbackModel = !allowFallbackRetry;
+    final controller = GeminiLiveCallController(apiKey: key, model: model);
     controller.addListener(() {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      if (controller.phase == GeminiLivePhase.error && !controller.setupDone && !_triedFallbackModel) {
+        final nextIndex = (_liveModels.indexOf(model) + 1) % _liveModels.length;
+        final nextModel = _liveModels[nextIndex];
+        if (nextModel != model) {
+          _triedFallbackModel = true;
+          _selectedModel = nextModel;
+          unawaited(_storage.write(key: _kGeminiLiveModelStorage, value: nextModel));
+          unawaited(_startCall(key, model: nextModel, allowFallbackRetry: false));
+          return;
+        }
+      }
+      setState(() {});
     });
     setState(() {
       _call = controller;
@@ -80,19 +101,25 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
     await controller.start();
   }
 
-  Future<void> _saveAndConnect() async {
-    final key = _keyController.text.trim();
-    if (key.isEmpty) return;
-    await _storage.write(key: _kGeminiLiveKeyStorage, value: key);
-    await _storage.write(key: _kGeminiLiveModelStorage, value: _selectedModel);
-    await _startCall(key);
+  Future<void> _openGeminiSetup() async {
+    final savedId = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => const ProviderFormPage(initialPreset: FreeProviderPreset.gemini),
+      ),
+    );
+    if (!mounted || savedId == null) return;
+    ref.invalidate(sharedGeminiKeyProvider);
+    final freshKey = await ref.read(sharedGeminiKeyProvider.future);
+    if (!mounted || freshKey == null || freshKey.isEmpty) return;
+    _apiKey = freshKey;
+    await _startCall(freshKey, model: _selectedModel, allowFallbackRetry: true);
   }
 
   @override
   void dispose() {
+    ref.read(liveCallActiveProvider.notifier).setActive(false);
     _call?.dispose();
     _anim.dispose();
-    _keyController.dispose();
     super.dispose();
   }
 
@@ -116,8 +143,8 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
         title: const Text('Gemini Live Call', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
-            tooltip: 'Gemini API Key',
-            icon: const Icon(Icons.key_rounded),
+            tooltip: 'Live model & Gemini key',
+            icon: const Icon(Icons.tune_rounded),
             onPressed: () => setState(() => _needsKey = !_needsKey),
           ),
         ],
@@ -136,6 +163,7 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
   }
 
   Widget _buildKeySetup() {
+    final hasKey = (_apiKey ?? '').isNotEmpty;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -150,31 +178,20 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Direct Gemini Live Setup',
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+              Text(
+                hasKey ? 'Gemini Live Call Settings' : 'Gemini Key Required',
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Enter your free Google AI Studio Gemini API key to start a direct real-time audio call.',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
+              Text(
+                hasKey
+                    ? 'Using your saved Gemini key from Models > Gemini.'
+                    : 'Save a free Gemini API key once in Models > Gemini — Live Call, Chat, and Read-Aloud all share it.',
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 14),
-              TextField(
-                controller: _keyController,
-                obscureText: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: 'AIza...',
-                  hintStyle: const TextStyle(color: Colors.white38),
-                  filled: true,
-                  fillColor: const Color(0xFF090B10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: _selectedModel,
+                initialValue: _selectedModel,
                 dropdownColor: const Color(0xFF14171E),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
@@ -187,18 +204,33 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
                     DropdownMenuItem(value: m, child: Text(m.replaceFirst('models/', ''))),
                 ],
                 onChanged: (v) {
-                  if (v != null) setState(() => _selectedModel = v);
+                  if (v != null) {
+                    setState(() => _selectedModel = v);
+                    unawaited(_storage.write(key: _kGeminiLiveModelStorage, value: v));
+                  }
                 },
               ),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _saveAndConnect,
-                style: FilledButton.styleFrom(
-                  backgroundColor: KodaArt.kodaBlue,
+              if (hasKey)
+                FilledButton(
+                  onPressed: () => unawaited(_startCall(_apiKey!, model: _selectedModel, allowFallbackRetry: true)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: KodaArt.kodaBlue,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Start Direct Live Call'),
+                ),
+              if (hasKey) const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _openGeminiSetup,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: KodaArt.kodaCyan,
+                  side: const BorderSide(color: Colors.white24),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text('Start Direct Live Call'),
+                child: Text(hasKey ? 'Update Key in Models > Gemini' : 'Add Gemini Key in Models'),
               ),
             ],
           ),
@@ -251,9 +283,25 @@ class _GeminiLiveCallPageState extends State<GeminiLiveCallPage> with SingleTick
         ],
         if (phase == GeminiLivePhase.error && call?.errorMessage != null) ...[
           const SizedBox(height: 14),
-          TextButton(
-            onPressed: () => setState(() => _needsKey = true),
-            child: const Text('Check Gemini API Key', style: TextStyle(color: KodaArt.kodaCyan)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton(
+                onPressed: () {
+                  final key = _apiKey;
+                  if (key != null && key.isNotEmpty) {
+                    unawaited(_startCall(key, model: _selectedModel, allowFallbackRetry: true));
+                  } else {
+                    setState(() => _needsKey = true);
+                  }
+                },
+                child: const Text('Retry', style: TextStyle(color: KodaArt.kodaCyan)),
+              ),
+              TextButton(
+                onPressed: _openGeminiSetup,
+                child: const Text('Check Models > Gemini', style: TextStyle(color: Colors.white70)),
+              ),
+            ],
           ),
         ],
         const Spacer(),

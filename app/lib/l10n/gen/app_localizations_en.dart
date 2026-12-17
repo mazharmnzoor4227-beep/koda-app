@@ -231,7 +231,7 @@ class L10nEn extends L10n {
 
   @override
   String get accessRestrictedTap =>
-      'In Accessibility, tap “DSH Phone Control”; when “Restricted setting” appears, tap OK';
+      'In Accessibility, tap “KODA Phone Control”; when “Restricted setting” appears, tap OK';
 
   @override
   String get accessRestrictedMenu =>
@@ -242,7 +242,7 @@ class L10nEn extends L10n {
       'In App info, open “Advanced settings” and turn on “Allow restricted settings”';
 
   @override
-  String get accessRestrictedBack => 'Back in Accessibility, turn on “DSH Phone Control”';
+  String get accessRestrictedBack => 'Back in Accessibility, turn on “KODA Phone Control”';
 
   @override
   String get accessRestrictedHelp => 'See how';
@@ -1764,7 +1764,7 @@ class L10nEn extends L10n {
   String get activityTipArchiveRestore => 'Find archived chats via search';
 
   @override
-  String get activityTipWebMode => 'Switch to full DSH Web anytime';
+  String get activityTipWebMode => 'Switch to full KODA Web anytime';
 
   @override
   String get activityTipRemoteHosts => 'Connect PCs via Remote or SSH';
@@ -1918,7 +1918,7 @@ class L10nEn extends L10n {
   String get agentBackendGroup => 'Agent engine';
 
   @override
-  String get agentBackendDsh => 'DSH';
+  String get agentBackendDsh => 'KODA';
 
   @override
   String get agentBackendDshSubtitle => 'Built into KODA';
@@ -2204,7 +2204,7 @@ class L10nEn extends L10n {
   String get modelChannelsAll => 'Manage all channels';
 
   @override
-  String get modelChannelsDshHint => 'DSH\'s own channels and subscriptions';
+  String get modelChannelsDshHint => 'KODA\'s own channels and subscriptions';
 
   @override
   String modelChannelsRunsOn(String name) {
@@ -2246,10 +2246,10 @@ class L10nEn extends L10n {
   String get modelChannelSwitches => 'Turned on, its new chats run on this channel';
 
   @override
-  String get modelChannelDshNote => 'DSH keeps its own keys: to turn this on, type the key above again first';
+  String get modelChannelDshNote => 'KODA keeps its own keys: to turn this on, type the key above again first';
 
   @override
-  String get modelChannelDshNeedsKey => 'Type the key again to give it to DSH';
+  String get modelChannelDshNeedsKey => 'Type the key again to give it to KODA';
 
   @override
   String modelChannelGiveFailed(String names) {
@@ -3631,7 +3631,7 @@ class L10nEn extends L10n {
 
   @override
   String get androidShellAuthorizeHint =>
-      'Install and start Shizuku first, then tap here to authorize dsh-Go. Opening or refreshing this page won\'t prompt.';
+      'Install and start Shizuku first, then tap here to authorize KODA. Opening or refreshing this page won\'t prompt.';
 
   @override
   String get androidShellStatus => 'Execution status';
@@ -5011,10 +5011,10 @@ class L10nEn extends L10n {
   String get botsPetSettings => 'Pet settings';
 
   @override
-  String get botsPetDeepy => 'Deepy';
+  String get botsPetDeepy => 'KODA Panda';
 
   @override
-  String get botsPetWhaleGirl => 'Whale girl';
+  String get botsPetWhaleGirl => 'Panda girl';
 
   @override
   String get botsPetPinkFish => 'Pink fish';
@@ -5026,7 +5026,7 @@ class L10nEn extends L10n {
   String get botsPets => 'Pets';
 
   @override
-  String get botsPetSource => 'From DSH-TUI';
+  String get botsPetSource => 'From KODA-TUI';
 
   @override
   String get botsPetImport => 'Import';
@@ -5083,7 +5083,7 @@ class L10nEn extends L10n {
   String get botsPetCodexFps => 'Frame rates were rounded to whole milliseconds';
 
   @override
-  String get botsPetCodexOneShot => 'Where a play-once motion returns to is decided by DSH';
+  String get botsPetCodexOneShot => 'Where a play-once motion returns to is decided by KODA';
 
   @override
   String get botsPetCodexMissingAuthor => 'The pack names no author';
@@ -5431,10 +5431,10 @@ class L10nEn extends L10n {
   String get botsMobileUnsupportedTitle => 'DS Bot isn\'t on mobile yet';
 
   @override
-  String get botsMobileApiRequired => 'Use it in DSH Web for now';
+  String get botsMobileApiRequired => 'Use it in KODA Web for now';
 
   @override
-  String get botsMobileApiMissing => 'Not on mobile yet. Use it in DSH Web for now';
+  String get botsMobileApiMissing => 'Not on mobile yet. Use it in KODA Web for now';
 
   @override
   String get botsCreationConnectionChanged => 'The connection changed. Reopen this form to create on the current host.';
@@ -5726,7 +5726,7 @@ class L10nEn extends L10n {
   String get catalogDiagnosticsSummary => 'Export diagnostics bundle';
 
   @override
-  String get catalogWebSummary => 'Official DSH interface';
+  String get catalogWebSummary => 'Official KODA interface';
 
   @override
   String get catalogPluginPanel => 'Plugin panel';
@@ -5738,7 +5738,7 @@ class L10nEn extends L10n {
   String get catalogAllFeatures => 'All features';
 
   @override
-  String get catalogAllFeaturesSubtitle => 'DSH Web features, all here';
+  String get catalogAllFeaturesSubtitle => 'KODA Web features, all here';
 
   @override
   String get catalogOpenChatFirst => 'Open a chat first';
@@ -6087,7 +6087,7 @@ class L10nEn extends L10n {
   String get chatGeneratingSteerHint => 'Generating · Type to steer';
 
   @override
-  String get chatComposerHint => 'Message DSH…';
+  String get chatComposerHint => 'Message KODA…';
 
   @override
   String get chatStopGenerating => 'Stop generating';
@@ -6288,7 +6288,7 @@ class L10nEn extends L10n {
   String get chatImageNotFound => 'Image not found';
 
   @override
-  String get chatImageOffline => 'Not connected to DSH';
+  String get chatImageOffline => 'Not connected to KODA';
 
   @override
   String get chatImageTooLarge => 'Image too large';
@@ -6436,7 +6436,7 @@ class L10nEn extends L10n {
   String get chatOpenInDefaultApp => 'Open in default app';
 
   @override
-  String get chatDownloadsFolderHint => 'Downloads/DSH-Go folder';
+  String get chatDownloadsFolderHint => 'Downloads/KODA folder';
 
   @override
   String chatSavedToDownloadsPath(String path) {
@@ -7167,16 +7167,16 @@ class L10nEn extends L10n {
   String get chatTimelineResumePlan => 'Resume the whole plan';
 
   @override
-  String get chatTimelinePauseHint => 'DSH stops at a safe point and keeps the progress made';
+  String get chatTimelinePauseHint => 'KODA stops at a safe point and keeps the progress made';
 
   @override
-  String get chatTimelineResumeHint => 'DSH picks up where it stopped';
+  String get chatTimelineResumeHint => 'KODA picks up where it stopped';
 
   @override
   String get chatTimelineDiscuss => 'Note';
 
   @override
-  String get chatTimelineDiscussHint => 'Saved on the timeline; DSH reads and replies at a safe point';
+  String get chatTimelineDiscussHint => 'Saved on the timeline; KODA reads and replies at a safe point';
 
   @override
   String get chatTimelinePriority => 'Priority';
@@ -7193,7 +7193,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get chatTimelineNoteHint => 'What should DSH know…';
+  String get chatTimelineNoteHint => 'What should KODA know…';
 
   @override
   String get chatTimelineNoteSend => 'Send';
@@ -7202,13 +7202,13 @@ class L10nEn extends L10n {
   String get chatTimelineYou => 'You';
 
   @override
-  String get chatTimelineAsked => 'DSH will act on it at a safe point';
+  String get chatTimelineAsked => 'KODA will act on it at a safe point';
 
   @override
-  String get chatTimelineNoted => 'Note sent to DSH';
+  String get chatTimelineNoted => 'Note sent to KODA';
 
   @override
-  String get chatTimelineSavedOnly => 'Saved on the timeline, but DSH wasn’t told. You can tell it again later';
+  String get chatTimelineSavedOnly => 'Saved on the timeline, but KODA wasn’t told. You can tell it again later';
 
   @override
   String get chatTimelineUnavailable => 'This host can’t change the timeline from the phone';
@@ -7217,7 +7217,7 @@ class L10nEn extends L10n {
   String get chatTimelineEditFailed => 'That didn’t go through. Try again';
 
   @override
-  String get chatTimelineReceiptWaiting => 'Waiting for DSH';
+  String get chatTimelineReceiptWaiting => 'Waiting for KODA';
 
   @override
   String get chatTimelineReceiptSending => 'Sending';
@@ -7335,7 +7335,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get chatTimelineAwaitingReply => 'Waiting for DSH';
+  String get chatTimelineAwaitingReply => 'Waiting for KODA';
 
   @override
   String get chatTimelineOpenDetails => 'Details';
@@ -7581,7 +7581,7 @@ class L10nEn extends L10n {
   String get commonOpenWith => 'Open in another app';
 
   @override
-  String get commonOpenInWeb => 'Open in DSH Web';
+  String get commonOpenInWeb => 'Open in KODA Web';
 
   @override
   String get commonUntitledChat => 'Untitled chat';
@@ -8179,7 +8179,7 @@ class L10nEn extends L10n {
 
   @override
   String get companionMemoryUnsupportedHint =>
-      'Unavailable over DSH Remote relay, or this host’s koda bridge needs an update.';
+      'Unavailable over KODA Remote relay, or this host’s dsh-go bridge needs an update.';
 
   @override
   String get companionMemoryLoadFailed => 'Couldn\'t load';
@@ -8245,7 +8245,7 @@ class L10nEn extends L10n {
   String get companionModeFull => 'Full';
 
   @override
-  String get companionModeFullHint => 'DSH on the host, with tools and phone control';
+  String get companionModeFullHint => 'KODA on the host, with tools and phone control';
 
   @override
   String get companionModelTitle => 'Her model';
@@ -10870,7 +10870,7 @@ class L10nEn extends L10n {
   String get engineAccountUsageFact => 'Usage is charged to your account balance';
 
   @override
-  String get engineAccountBrowserFact => 'Sign in with your browser. DSH never sees your password';
+  String get engineAccountBrowserFact => 'Sign in with your browser. KODA never sees your password';
 
   @override
   String get engineAccountCredentialsFact => 'Sign-in credentials stay on this phone';
@@ -10960,7 +10960,7 @@ class L10nEn extends L10n {
   String get engineGeneralMissing => 'This host has no general settings';
 
   @override
-  String get engineSettingsVersionRequired => 'Requires DSH 0.2.1 or later';
+  String get engineSettingsVersionRequired => 'Requires KODA 0.2.1 or later';
 
   @override
   String get engineGeneralWebDisplay => 'Web display';
@@ -11534,7 +11534,7 @@ class L10nEn extends L10n {
 
   @override
   String get engineProvidersUnavailableBody =>
-      'The host isn’t offering custom provider settings. Usually the model plugin didn’t start, for example because an imported model setting is invalid. It can also mean the host’s DSH is older than 0.2.1. Check the Plugins page for a plugin that failed to load, or restart the engine and try again.';
+      'The host isn’t offering custom provider settings. Usually the model plugin didn’t start, for example because an imported model setting is invalid. It can also mean the host’s KODA is older than 0.2.1. Check the Plugins page for a plugin that failed to load, or restart the engine and try again.';
 
   @override
   String get engineProvidersNotConfiguredHere => 'Not configured on this host';
@@ -11985,7 +11985,7 @@ class L10nEn extends L10n {
   String get featuresCordisUnavailable => 'Cordis isn’t available here';
 
   @override
-  String get featuresCordisRemoteUnavailable => 'Unavailable over DSH Remote';
+  String get featuresCordisRemoteUnavailable => 'Unavailable over KODA Remote';
 
   @override
   String get featuresCordisReadFailed => 'Couldn’t load plugins';
@@ -12150,7 +12150,7 @@ class L10nEn extends L10n {
   String get featuresPresetMinimalDescription => 'Terminal and image viewing only, for testing and comparison';
 
   @override
-  String get featuresPresetCreatorDescription => 'Have the agent write plugins to customize DSH';
+  String get featuresPresetCreatorDescription => 'Have the agent write plugins to customize KODA';
 
   @override
   String featuresHostUnreachable(String name) {
@@ -12205,7 +12205,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get featuresJobOutputSubject => 'DSH job output';
+  String get featuresJobOutputSubject => 'KODA job output';
 
   @override
   String get featuresJobOutputReadFailed => 'Couldn’t read output';
@@ -13084,7 +13084,7 @@ class L10nEn extends L10n {
 
   @override
   String get featuresExportRemoteHint =>
-      'Logs aren’t available over DSH Remote. Export them from DSH Web on your computer.';
+      'Logs aren’t available over KODA Remote. Export them from KODA Web on your computer.';
 
   @override
   String get featuresExportShareHint => 'Attach to feedback or send to yourself';
@@ -13093,7 +13093,7 @@ class L10nEn extends L10n {
   String get featuresExportSaveDownloads => 'Save to Downloads';
 
   @override
-  String get featuresExportDownloadsHint => 'Save in Downloads/DSH-Go';
+  String get featuresExportDownloadsHint => 'Save in Downloads/KODA';
 
   @override
   String get featuresExportContents => 'All records and attachments from this chat and its subagents';
@@ -13408,7 +13408,7 @@ class L10nEn extends L10n {
 
   @override
   String get fileSharingEnableRootBody =>
-      'This stops Ubuntu and the DSH engine completely and locks engine startup so external edits won\'t collide with a running container.\n\nThe full rootfs (including system libraries, scripts, and config) will be exposed to SAF file managers you authorize. Turn maintenance mode off right after repairs to resume starting the engine.';
+      'This stops Ubuntu and the KODA engine completely and locks engine startup so external edits won\'t collide with a running container.\n\nThe full rootfs (including system libraries, scripts, and config) will be exposed to SAF file managers you authorize. Turn maintenance mode off right after repairs to resume starting the engine.';
 
   @override
   String get fileSharingEnableRootConfirm => 'Stop engine and enable';
@@ -13568,7 +13568,7 @@ class L10nEn extends L10n {
 
   @override
   String get harmonyCredentialsClearBody =>
-      'Retrying won\'t fix this—you\'ll need to clear and start fresh.\n\nRemoves saved API keys, DSH Remote and forum sign-ins, and SSH passwords/keys (you\'ll need to re-enter them). Existing shared links stay up, but this phone can\'t delete them anymore. Chats and hosts stay. Can\'t be undone.';
+      'Retrying won\'t fix this—you\'ll need to clear and start fresh.\n\nRemoves saved API keys, KODA Remote and forum sign-ins, and SSH passwords/keys (you\'ll need to re-enter them). Existing shared links stay up, but this phone can\'t delete them anymore. Chats and hosts stay. Can\'t be undone.';
 
   @override
   String get harmonyCredentialsClearAction => 'Clear keys';
@@ -13764,7 +13764,7 @@ class L10nEn extends L10n {
   String get harmonyKwAccent => 'color,colour,accent,palette';
 
   @override
-  String get harmonyKwPets => 'pet,pets,companion,whale';
+  String get harmonyKwPets => 'pet,pets,companion,panda';
 
   @override
   String get harmonyKwVoice => 'speech recognition,dictation,microphone,mic,voice';
@@ -13814,7 +13814,7 @@ class L10nEn extends L10n {
 
   @override
   String harmonySafeRepairPrompt(String what) {
-    return 'My DSH has a problem in normal mode ($what). It\'s in Safe mode now, on the default configuration that comes with the app, and my own configuration is untouched. Find the cause, and tell me what you\'d change before changing it.';
+    return 'My KODA has a problem in normal mode ($what). It\'s in Safe mode now, on the default configuration that comes with the app, and my own configuration is untouched. Find the cause, and tell me what you\'d change before changing it.';
   }
 
   @override
@@ -14029,7 +14029,7 @@ class L10nEn extends L10n {
   String get hubSettingsWebPhoneLayout => 'Web phone layout';
 
   @override
-  String get hubSettingsWebPhoneLayoutHint => 'Adapt DSH Web to phone screens';
+  String get hubSettingsWebPhoneLayoutHint => 'Adapt KODA Web to phone screens';
 
   @override
   String get hubSettingsEngineExtensions => 'Engine and extensions';
@@ -14074,10 +14074,10 @@ class L10nEn extends L10n {
   String get hubSettingsApiKeyHint => 'Add an API key to start chatting';
 
   @override
-  String get hubSettingsSignInAccount => 'Sign in to DeepSeek';
+  String get hubSettingsSignInAccount => 'Add free Gemini / Groq key';
 
   @override
-  String get hubSettingsOrApiKey => 'Or add an API key';
+  String get hubSettingsOrApiKey => 'Gemini, Groq, OpenRouter, OpenAI';
 
   @override
   String get hubPluginShare => 'Share plugin';
@@ -14101,7 +14101,7 @@ class L10nEn extends L10n {
   String get hubPluginInstalledVersion => 'Installed version';
 
   @override
-  String get hubPluginRequiresDsh => 'Requires DSH';
+  String get hubPluginRequiresDsh => 'Requires KODA';
 
   @override
   String get hubPluginPackageName => 'Package name';
@@ -14137,7 +14137,7 @@ class L10nEn extends L10n {
   String get hubPluginRetryInstall => 'Retry install';
 
   @override
-  String get hubPluginOfficial => 'Official DSH';
+  String get hubPluginOfficial => 'Official KODA';
 
   @override
   String get hubPluginNotLoaded => 'Couldn’t load';
@@ -14338,7 +14338,7 @@ class L10nEn extends L10n {
   String get hubInterfaceHome => 'Home';
 
   @override
-  String get hubInterfaceWebHint => 'DSH\'s own web app';
+  String get hubInterfaceWebHint => 'KODA\'s own web app';
 
   @override
   String get hubInterfaceOpenWeb => 'Open the web app';
@@ -14534,10 +14534,10 @@ class L10nEn extends L10n {
   String get easterEggBadgeVoyagerTitle => 'Horizon Voyager';
 
   @override
-  String get easterEggBadgeVoyagerDesc => 'Visited the chimneys.ai shore or linked a distant host';
+  String get easterEggBadgeVoyagerDesc => 'Visited the official KODA repo or linked a distant host';
 
   @override
-  String get easterEggBadgeVoyagerHint => 'Clue: Visit chimneys.ai above, or add a remote host';
+  String get easterEggBadgeVoyagerHint => 'Clue: Visit the GitHub repo above, or add a remote host';
 
   @override
   String get easterEggBadgeWorkshopTitle => 'Workshop Creator';
@@ -14557,8 +14557,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get stargazerBadgeHint =>
-      'Clue: Star KODA on GitHub and verify on the About page to forge this gilded medal';
+  String get stargazerBadgeHint => 'Clue: Star KODA on GitHub and verify on the About page to forge this gilded medal';
 
   @override
   String get stargazerInviteEyebrow => 'STARGAZER · KEEPSAKE MEDAL';
@@ -14650,11 +14649,11 @@ class L10nEn extends L10n {
   String get stargazerSwitchAccount => 'Switch GitHub account';
 
   @override
-  String get whaleIslandTitle => 'Whale Island · 3D Cabin';
+  String get whaleIslandTitle => 'Panda Island · 3D Cabin';
 
   @override
   String whaleIslandNumberedTitle(int serialNo) {
-    return 'Whale Island #$serialNo';
+    return 'Panda Island #$serialNo';
   }
 
   @override
@@ -14703,7 +14702,7 @@ class L10nEn extends L10n {
   String get whaleIslandCamOverview => 'Overview';
 
   @override
-  String get whaleIslandCamWhale => 'Whale';
+  String get whaleIslandCamWhale => 'Panda';
 
   @override
   String get whaleIslandCamPlaque => 'Plaque';
@@ -14726,14 +14725,14 @@ class L10nEn extends L10n {
   String get whaleIslandStageLoading => 'Lighting the 3D cabin lamp…';
 
   @override
-  String get whaleIslandStageUnavailable => 'Couldn\'t load the 3D Whale Island scene right now. Please try again.';
+  String get whaleIslandStageUnavailable => 'Couldn\'t load the 3D Panda Island scene right now. Please try again.';
 
   @override
   String get whaleIslandZeroScopeNote => 'Zero write scope · Checks public star status only';
 
   @override
   String whaleIslandUnlockCelebration(int serialNo) {
-    return 'Welcome home, keeper of Whale Island #$serialNo';
+    return 'Welcome home, keeper of Panda Island #$serialNo';
   }
 
   @override
@@ -14742,7 +14741,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get whaleIslandSettingsEntryTitle => 'Whale Island · 3D Diorama';
+  String get whaleIslandSettingsEntryTitle => 'Panda Island · 3D Diorama';
 
   @override
   String get whaleIslandSettingsEntryUnlit => 'Star to claim your own number';
@@ -14768,7 +14767,7 @@ class L10nEn extends L10n {
   String get whaleIslandPosterBtn => 'Card';
 
   @override
-  String get whaleIslandPosterTitle => 'Whale Island card';
+  String get whaleIslandPosterTitle => 'Panda Island card';
 
   @override
   String get whaleIslandPosterSave => 'Save to Photos';
@@ -14786,7 +14785,7 @@ class L10nEn extends L10n {
   String get whaleIslandPosterUnlitHint => 'Star KODA to get your number';
 
   @override
-  String get whaleIslandCardUnnumbered => 'Whale Island · unnumbered';
+  String get whaleIslandCardUnnumbered => 'Panda Island · unnumbered';
 
   @override
   String get whaleIslandCardPalette => 'Card colours';
@@ -14841,11 +14840,11 @@ class L10nEn extends L10n {
 
   @override
   String get iosPluginsPermissionLocalThirdParty =>
-      'Runs with DSH\'s permissions: can read/write files, run commands, and read API keys outside the sandbox.\n\nThird-party; not reviewed by DSH.';
+      'Runs with KODA\'s permissions: can read/write files, run commands, and read API keys outside the sandbox.\n\nThird-party; not reviewed by KODA.';
 
   @override
   String get iosPluginsPermissionLocalTrusted =>
-      'Runs with DSH\'s permissions: can read/write files, run commands, and read API keys outside the sandbox.\n\nOnly install plugins you trust.';
+      'Runs with KODA\'s permissions: can read/write files, run commands, and read API keys outside the sandbox.\n\nOnly install plugins you trust.';
 
   @override
   String get iosIconChanged => 'Icon changed';
@@ -15118,7 +15117,7 @@ class L10nEn extends L10n {
 
   @override
   String get iosSpeechCallEndNoRecognizerSignedIn =>
-      'This connection can\'t use your signed-in account for call audio (e.g., via DSH Remote).\n\nAdd a DeepSeek API key or another cloud recognizer (local voice models aren\'t available on iOS yet).';
+      'This connection can\'t use your signed-in account for call audio (e.g., via KODA Remote).\n\nAdd a DeepSeek API key or another cloud recognizer (local voice models aren\'t available on iOS yet).';
 
   @override
   String get iosPhoneLinkErrorPairingRejected =>
@@ -15573,16 +15572,16 @@ class L10nEn extends L10n {
   String get liveDecline => 'Deny';
 
   @override
-  String get livePublicRunning => 'DSH is working';
+  String get livePublicRunning => 'KODA is working';
 
   @override
-  String get livePublicWaiting => 'DSH is waiting for you';
+  String get livePublicWaiting => 'KODA is waiting for you';
 
   @override
-  String get livePublicDone => 'DSH is done';
+  String get livePublicDone => 'KODA is done';
 
   @override
-  String get livePublicFailed => 'DSH ran into an error';
+  String get livePublicFailed => 'KODA ran into an error';
 
   @override
   String get liveSettingsTitle => 'Live activity';
@@ -15592,7 +15591,7 @@ class L10nEn extends L10n {
 
   @override
   String get liveSettingsSubtitle =>
-      'Show progress in the status bar, lock screen, or island while DSH works, waits on you, or controls the phone';
+      'Show progress in the status bar, lock screen, or island while KODA works, waits on you, or controls the phone';
 
   @override
   String get liveSettingsFooter =>
@@ -15694,7 +15693,7 @@ class L10nEn extends L10n {
   String get localeEn => 'English';
 
   @override
-  String get localEnvChooseTitle => 'Where should DSH run?';
+  String get localEnvChooseTitle => 'Where should KODA run?';
 
   @override
   String get localEnvChooseMessage => 'You can change this later in Settings';
@@ -15715,10 +15714,10 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get localEnvRemoteDetail => 'Use DSH on your computer or server';
+  String get localEnvRemoteDetail => 'Use KODA on your computer or server';
 
   @override
-  String get localEnvUnavailable => 'DSH can\'t run on this device yet';
+  String get localEnvUnavailable => 'KODA can\'t run on this device yet';
 
   @override
   String get localEnvUnsupported => 'Not supported';
@@ -15730,7 +15729,7 @@ class L10nEn extends L10n {
   String get localEnvInstallTitle => 'Install on this phone';
 
   @override
-  String get localEnvInstallMessage => 'Run DSH right on this phone';
+  String get localEnvInstallMessage => 'Run KODA right on this phone';
 
   @override
   String localEnvFactStorage(int storage) {
@@ -15771,7 +15770,7 @@ class L10nEn extends L10n {
   String get localEnvPhoneNeedsRuntime => 'Available after installing on this phone';
 
   @override
-  String get localEnvSignInNeedsRuntime => 'Needs DSH on this phone';
+  String get localEnvSignInNeedsRuntime => 'Needs KODA on this phone';
 
   @override
   String get localEnvSignInInstallFirst => 'Install it to sign in';
@@ -15819,7 +15818,7 @@ class L10nEn extends L10n {
   String get marketInstallRefused => 'This engine can\'t install market plugins';
 
   @override
-  String get localEnvChooseUseTitle => 'How will you use dsh-Go?';
+  String get localEnvChooseUseTitle => 'How will you use KODA?';
 
   @override
   String get localEnvTavernTitle => 'Chat with characters';
@@ -16023,7 +16022,7 @@ class L10nEn extends L10n {
   String get marketNoFilteredPlugins => 'No matching plugins';
 
   @override
-  String get marketSourcePro => 'DSH Market Pro';
+  String get marketSourcePro => 'KODA Market Pro';
 
   @override
   String get marketSourceDshfind => 'dshfind';
@@ -16148,7 +16147,7 @@ class L10nEn extends L10n {
   String get mcpEnableFailed => 'Couldn’t switch on the Connectors plugin';
 
   @override
-  String get mcpUnsupported => 'This host’s DSH can’t manage MCP servers here';
+  String get mcpUnsupported => 'This host’s KODA can’t manage MCP servers here';
 
   @override
   String get mcpChangedElsewhere => 'This server was just changed elsewhere. Close it and open it again';
@@ -16362,7 +16361,7 @@ class L10nEn extends L10n {
   String get mcpBlockedAppEntry => 'The Codex app provides it, and it runs only in Codex';
 
   @override
-  String get mcpBlockedTemplate => 'It holds a \${…} expression DSH can’t keep';
+  String get mcpBlockedTemplate => 'It holds a \${…} expression KODA can’t keep';
 
   @override
   String get mcpBlockedDirectory => 'Its project folder no longer exists';
@@ -16388,7 +16387,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get mcpBlockedDraft => 'DSH doesn’t accept this configuration:';
+  String get mcpBlockedDraft => 'KODA doesn’t accept this configuration:';
 
   @override
   String get connectorsOfficial => 'Official connectors';
@@ -17136,7 +17135,7 @@ class L10nEn extends L10n {
   String get modeWork => 'Work';
 
   @override
-  String get modeWorkSubtitle => 'Get things done with DSH';
+  String get modeWorkSubtitle => 'Get things done with KODA';
 
   @override
   String get modeCompanionShort => 'Companion';
@@ -17329,7 +17328,7 @@ class L10nEn extends L10n {
   String get phoneDiagnosticsSave => 'Save to Downloads';
 
   @override
-  String get phoneDiagnosticsSaveHint => 'Save in Downloads/DSH-Go';
+  String get phoneDiagnosticsSaveHint => 'Save in Downloads/KODA';
 
   @override
   String get phoneDiagnosticsNote =>
@@ -17472,7 +17471,7 @@ class L10nEn extends L10n {
   String get phoneEngineError => 'Something went wrong';
 
   @override
-  String get phoneEngineRuntimeCorrupt => 'The bundled runtime is damaged. Reinstall DSH.';
+  String get phoneEngineRuntimeCorrupt => 'The bundled runtime is damaged. Reinstall KODA.';
 
   @override
   String get phoneEngineExited => 'The engine quit unexpectedly';
@@ -17481,16 +17480,16 @@ class L10nEn extends L10n {
   String get phoneEngineRuntimeMissing => 'The runtime isn’t installed yet';
 
   @override
-  String get phoneEngineSafeUnsupported => 'This runtime doesn’t support Safe mode. Update DSH.';
+  String get phoneEngineSafeUnsupported => 'This runtime doesn’t support Safe mode. Update KODA.';
 
   @override
-  String get phoneEngineRuntimeIncomplete => 'The bundled runtime is incomplete. Reinstall DSH.';
+  String get phoneEngineRuntimeIncomplete => 'The bundled runtime is incomplete. Reinstall KODA.';
 
   @override
   String get phoneLogEmpty => 'No logs yet';
 
   @override
-  String get phoneLogShareTitle => 'DSH engine logs';
+  String get phoneLogShareTitle => 'KODA engine logs';
 
   @override
   String get phoneLogCopyAll => 'Copy all';
@@ -17580,7 +17579,7 @@ class L10nEn extends L10n {
   String get phoneActionLogEmpty => 'No actions yet';
 
   @override
-  String get phoneActionLogEmptyHint => 'Every step DSH takes on your phone appears here';
+  String get phoneActionLogEmptyHint => 'Every step KODA takes on your phone appears here';
 
   @override
   String get phoneAppRuleDeny => 'Hands off';
@@ -17652,7 +17651,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneAlwaysAllowWarning =>
-      'Once on, DSH sends content to these apps without asking—and sent items can’t be undone.';
+      'Once on, KODA sends content to these apps without asking—and sent items can’t be undone.';
 
   @override
   String get phoneAlwaysAllowConfirm => 'Turn on';
@@ -17852,14 +17851,14 @@ class L10nEn extends L10n {
       'On Wi-Fi, turn on “Wireless debugging” in Developer options (usually under “System” or “Additional settings”).';
 
   @override
-  String get phoneDndStartPairingStep => 'Return here and tap “Start pairing”. DSH sends a notification.';
+  String get phoneDndStartPairingStep => 'Return here and tap “Start pairing”. KODA sends a notification.';
 
   @override
   String get phoneDndGetPairingCodeStep =>
       'In “Wireless debugging”, tap “Pair device with pairing code” to get the 6-digit code.';
 
   @override
-  String get phoneDndEnterPairingCodeStep => 'Enter the code in DSH’s notification, then tap “Connect” once paired.';
+  String get phoneDndEnterPairingCodeStep => 'Enter the code in KODA’s notification, then tap “Connect” once paired.';
 
   @override
   String get phoneDndStartPairing => 'Start pairing';
@@ -17938,7 +17937,7 @@ class L10nEn extends L10n {
   String get phoneDisabled => 'Off';
 
   @override
-  String get phoneOpenAccessibilityFailed => 'Can’t open settings. Find DSH in Settings → Accessibility.';
+  String get phoneOpenAccessibilityFailed => 'Can’t open settings. Find KODA in Settings → Accessibility.';
 
   @override
   String get phoneOpenAppInfoFailed => 'Can’t open app info. Find KODA in Settings → Apps.';
@@ -18058,7 +18057,7 @@ class L10nEn extends L10n {
   String get phoneControlReadScreen => 'Read current screen';
 
   @override
-  String get phoneControlReadScreenHint => 'See what DSH reads, without sending it to the model';
+  String get phoneControlReadScreenHint => 'See what KODA reads, without sending it to the model';
 
   @override
   String get phoneControlEnableAccessibilityFirst => 'Turn on the accessibility service first';
@@ -18150,7 +18149,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneDisclosureIntro =>
-      'DSH reads your screen and taps for you to get tasks done. Here’s what to know first:';
+      'KODA reads your screen and taps for you to get tasks done. Here’s what to know first:';
 
   @override
   String get phoneDisclosureRestartNote => 'The engine will restart, interrupting any reply in progress';
@@ -18187,13 +18186,13 @@ class L10nEn extends L10n {
 
   @override
   String get phoneRestrictedTryAccessibility =>
-      'First tap DSH in “Accessibility”, then tap “OK” on the “Restricted setting” alert so the option below appears.';
+      'First tap KODA in “Accessibility”, then tap “OK” on the “Restricted setting” alert so the option below appears.';
 
   @override
   String get phoneRestrictedOpenInfoStep => 'Return here and tap “Open app info”.';
 
   @override
-  String get phoneRestrictedBackAccessibility => 'Return to “Accessibility” and turn on DSH.';
+  String get phoneRestrictedBackAccessibility => 'Return to “Accessibility” and turn on KODA.';
 
   @override
   String get phoneRestrictedMenuStep =>
@@ -18212,7 +18211,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneRestrictedHuaweiAccessibility =>
-      'HarmonyOS 4 and earlier usually skip this—just enable DSH in “Accessibility”.';
+      'HarmonyOS 4 and earlier usually skip this—just enable KODA in “Accessibility”.';
 
   @override
   String get phoneRestrictedVivoNote =>
@@ -18223,7 +18222,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneRestrictedOppoNote =>
-      'If ColorOS hides this option, reinstall the DSH APK over the existing app via the built-in Files app (no uninstall needed; data stays), then enable Accessibility.';
+      'If ColorOS hides this option, reinstall the KODA APK over the existing app via the built-in Files app (no uninstall needed; data stays), then enable Accessibility.';
 
   @override
   String get phoneRestrictedHuaweiNote =>
@@ -18339,13 +18338,13 @@ class L10nEn extends L10n {
   String get phoneFailureNoSpaceHint => 'Free up some space and try again';
 
   @override
-  String get phoneFailureStartup => 'DSH couldn’t start';
+  String get phoneFailureStartup => 'KODA couldn’t start';
 
   @override
-  String get phoneFailureCrashedEarly => 'DSH crashed soon after starting';
+  String get phoneFailureCrashedEarly => 'KODA crashed soon after starting';
 
   @override
-  String get phoneFailureCrashedLate => 'DSH crashed while running';
+  String get phoneFailureCrashedLate => 'KODA crashed while running';
 
   @override
   String get phoneFailureFatal => 'The engine reported a fatal error';
@@ -18411,7 +18410,7 @@ class L10nEn extends L10n {
       'Configuration updated, but the engine hasn’t stopped yet. Wait for it to stop, then start it again.';
 
   @override
-  String get phoneSafeRestoreIntro => 'DSH will restore the last working configuration:';
+  String get phoneSafeRestoreIntro => 'KODA will restore the last working configuration:';
 
   @override
   String get phoneSafeRestoreSettings => '• Restore settings to that version (save current settings as a backup)';
@@ -18583,7 +18582,7 @@ class L10nEn extends L10n {
 
   @override
   String phoneAppRulesLoosenTitle(String app) {
-    return 'Let DSH operate “$app”?';
+    return 'Let KODA operate “$app”?';
   }
 
   @override
@@ -18659,7 +18658,7 @@ class L10nEn extends L10n {
 
   @override
   String phoneControlRemoteHint(String host) {
-    return 'DSH on “$host” can’t control this phone. Switch to “This phone” to use it.';
+    return 'KODA on “$host” can’t control this phone. Switch to “This phone” to use it.';
   }
 
   @override
@@ -18684,7 +18683,7 @@ class L10nEn extends L10n {
 
   @override
   String phoneSafeRestoreAt(String when) {
-    return 'DSH will restore the working configuration from $when:';
+    return 'KODA will restore the working configuration from $when:';
   }
 
   @override
@@ -18730,7 +18729,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneAppRulesLoosenBody =>
-      'Banking and payment apps may detect automation and restrict or freeze accounts. By default, DSH never enters passwords or pays.';
+      'Banking and payment apps may detect automation and restrict or freeze accounts. By default, KODA never enters passwords or pays.';
 
   @override
   String get phoneAppRulesSkipStepsBody =>
@@ -18799,7 +18798,7 @@ class L10nEn extends L10n {
   String get phoneEdgeGlow => 'Screen edge glow';
 
   @override
-  String get phoneEdgeGlowHint => 'Light round the screen while DSH works';
+  String get phoneEdgeGlowHint => 'Light round the screen while KODA works';
 
   @override
   String get phoneSystemIsland => 'Show in the system island';
@@ -19051,7 +19050,7 @@ class L10nEn extends L10n {
   String get phoneSelfCheckSaving => 'Saving…';
 
   @override
-  String get phoneSelfCheckSaved => 'Report saved to Downloads/DSH-Go';
+  String get phoneSelfCheckSaved => 'Report saved to Downloads/KODA';
 
   @override
   String get phoneSelfCheckSaveFailed => 'Could not save the report.';
@@ -19536,7 +19535,7 @@ class L10nEn extends L10n {
       'There was a problem saving. Check the list first to see if the skill was imported.';
 
   @override
-  String get phoneSkillsSummaryNone => 'Things DSH gets done become skills here';
+  String get phoneSkillsSummaryNone => 'Things KODA gets done become skills here';
 
   @override
   String phoneSkillsSummary(int count) {
@@ -19556,10 +19555,10 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get phoneSkillsLearn => 'Learn from what DSH does';
+  String get phoneSkillsLearn => 'Learn from what KODA does';
 
   @override
-  String get phoneSkillsLearnHint => 'Tasks that work out become drafts; DSH uses one only after you accept it';
+  String get phoneSkillsLearnHint => 'Tasks that work out become drafts; KODA uses one only after you accept it';
 
   @override
   String get phoneSkillsLearnOffHint => 'While off, no new drafts; accepted skills still work';
@@ -19577,14 +19576,14 @@ class L10nEn extends L10n {
 
   @override
   String get phoneSkillsEmpty =>
-      'No skills yet. When phone control gets something done, DSH drafts a skill for you to accept.';
+      'No skills yet. When phone control gets something done, KODA drafts a skill for you to accept.';
 
   @override
   String get phoneSkillsDraftsEmpty => 'Nothing to review';
 
   @override
   String get phoneSkillsFootnote =>
-      'A skill is a how-to note for DSH: next time it does the same kind of thing, it reads the note first. The more it\'s used, the better DSH gets.';
+      'A skill is a how-to note for KODA: next time it does the same kind of thing, it reads the note first. The more it\'s used, the better KODA gets.';
 
   @override
   String phoneSkillStateActive(int uses) {
@@ -19613,11 +19612,11 @@ class L10nEn extends L10n {
   String get phoneSkillUse => 'Use this skill';
 
   @override
-  String get phoneSkillLearnedTitle => 'DSH learned a new way to do this';
+  String get phoneSkillLearnedTitle => 'KODA learned a new way to do this';
 
   @override
   String phoneSkillUpdateTitle(String name) {
-    return 'DSH wants to improve “$name”';
+    return 'KODA wants to improve “$name”';
   }
 
   @override
@@ -19647,7 +19646,7 @@ class L10nEn extends L10n {
   String get phoneSkillLegacyTitle => 'Saved earlier';
 
   @override
-  String get phoneSkillLegacyHint => 'Templates from the old version. DSH doesn\'t use them; you can delete them';
+  String get phoneSkillLegacyHint => 'Templates from the old version. KODA doesn\'t use them; you can delete them';
 
   @override
   String get phoneSkillDelete => 'Delete skill';
@@ -19658,7 +19657,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get phoneSkillDeleteBody => 'DSH will stop using it.';
+  String get phoneSkillDeleteBody => 'KODA will stop using it.';
 
   @override
   String get phoneSkillRestore => 'Restore previous version';
@@ -19698,7 +19697,7 @@ class L10nEn extends L10n {
 
   @override
   String get phoneSkillEditHint =>
-      'Write specific names, numbers and text as <placeholder>; DSH fills them in from each request.';
+      'Write specific names, numbers and text as <placeholder>; KODA fills them in from each request.';
 
   @override
   String get phoneSkillRecent => 'Recent runs';
@@ -19992,7 +19991,7 @@ class L10nEn extends L10n {
   String get phoneSkillScriptGone => 'This skill no longer has a replay script.';
 
   @override
-  String get phoneModeTitle => 'How DSH confirms';
+  String get phoneModeTitle => 'How KODA confirms';
 
   @override
   String get phoneModeMessage => 'You can change this in Settings anytime';
@@ -20636,7 +20635,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get pluginsImportLocalInvalid => 'Choose a .tgz DSH plugin built with npm pack.';
+  String get pluginsImportLocalInvalid => 'Choose a .tgz KODA plugin built with npm pack.';
 
   @override
   String get pluginsImportLocalTooLarge => 'Package too large: max 32 MB compressed, 128 MB unpacked.';
@@ -20717,7 +20716,7 @@ class L10nEn extends L10n {
   String get pluginsReadingPlugins => 'Reading plugins…';
 
   @override
-  String get pluginsDshOfficial => 'DSH official';
+  String get pluginsDshOfficial => 'KODA official';
 
   @override
   String get pluginsOfficialToggleOnly =>
@@ -20730,7 +20729,7 @@ class L10nEn extends L10n {
   String get pluginsNoThirdParty => 'No third-party plugins yet';
 
   @override
-  String get pluginsPluginsDescription => 'Add tools, memory, and models to DSH';
+  String get pluginsPluginsDescription => 'Add tools, memory, and models to KODA';
 
   @override
   String get pluginsBrowseMarket => 'Browse plugins';
@@ -20802,7 +20801,7 @@ class L10nEn extends L10n {
 
   @override
   String pluginsInstalledRemoteRestart(String name, String host) {
-    return 'Installed “$name”. Restart DSH on $host to apply.';
+    return 'Installed “$name”. Restart KODA on $host to apply.';
   }
 
   @override
@@ -20837,7 +20836,7 @@ class L10nEn extends L10n {
 
   @override
   String pluginsBuildScriptWarning(String host) {
-    return 'Scripts run with DSH’s permissions on $host and can read/write files or access the network.\n\nAllow only if you trust this plugin.';
+    return 'Scripts run with KODA’s permissions on $host and can read/write files or access the network.\n\nAllow only if you trust this plugin.';
   }
 
   @override
@@ -20882,7 +20881,7 @@ class L10nEn extends L10n {
   String get pluginsThatComputer => 'That computer';
 
   @override
-  String get pluginsCommandAfterInstall => 'After installing, restart DSH on that computer, then refresh here';
+  String get pluginsCommandAfterInstall => 'After installing, restart KODA on that computer, then refresh here';
 
   @override
   String get pluginsError => 'Error';
@@ -20994,14 +20993,14 @@ class L10nEn extends L10n {
   String get pluginsMissingFiles => 'Plugin files are missing. Reinstall to fix.';
 
   @override
-  String get pluginsNotDshPlugin => 'Not a DSH plugin, can’t load';
+  String get pluginsNotDshPlugin => 'Not a KODA plugin, can’t load';
 
   @override
-  String get pluginsIncompatible => 'Incompatible with this DSH version, not loaded';
+  String get pluginsIncompatible => 'Incompatible with this KODA version, not loaded';
 
   @override
   String pluginsRequiresDshVersion(String requiredVersion, String currentVersion) {
-    return 'Requires DSH $requiredVersion, currently $currentVersion, not loaded';
+    return 'Requires KODA $requiredVersion, currently $currentVersion, not loaded';
   }
 
   @override
@@ -21322,7 +21321,7 @@ class L10nEn extends L10n {
   String get pluginsTestNotificationBody => 'Notifications, sound, and banners are working';
 
   @override
-  String get pluginsTestNotificationPublic => 'DSH notification test';
+  String get pluginsTestNotificationPublic => 'KODA notification test';
 
   @override
   String get pluginsTestNotificationSent => 'Test notification sent';
@@ -21506,7 +21505,7 @@ class L10nEn extends L10n {
 
   @override
   String pluginsRemoteRestartToApply(String host) {
-    return 'Restart DSH on $host to apply';
+    return 'Restart KODA on $host to apply';
   }
 
   @override
@@ -21639,7 +21638,7 @@ class L10nEn extends L10n {
 
   @override
   String pluginsUninstalledRestartRemote(String title, String host) {
-    return 'Uninstalled “$title”. Restart DSH on $host to finish removing it.';
+    return 'Uninstalled “$title”. Restart KODA on $host to finish removing it.';
   }
 
   @override
@@ -21653,7 +21652,7 @@ class L10nEn extends L10n {
 
   @override
   String pluginsEnabledRestartRemote(String host) {
-    return 'Enabled. Restart DSH on $host to apply.';
+    return 'Enabled. Restart KODA on $host to apply.';
   }
 
   @override
@@ -21661,29 +21660,29 @@ class L10nEn extends L10n {
 
   @override
   String pluginsDisabledRestartRemote(String host) {
-    return 'Disabled. Restart DSH on $host to apply.';
+    return 'Disabled. Restart KODA on $host to apply.';
   }
 
   @override
   String pluginsRelayCommandInstruction(String host) {
-    return 'Over DSH Remote relay, plugins can only be toggled. Run this in a terminal on $host:';
+    return 'Over KODA Remote relay, plugins can only be toggled. Run this in a terminal on $host:';
   }
 
   @override
   String get pluginsPermissionLocalThirdParty =>
-      'Runs with DSH’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys and granted phone storage.\nThird-party plugin — not reviewed by DSH.';
+      'Runs with KODA’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys and granted phone storage.\nThird-party plugin — not reviewed by KODA.';
 
   @override
   String get pluginsPermissionLocalTrusted =>
-      'Runs with DSH’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys and granted phone storage.\nOnly install plugins you trust.';
+      'Runs with KODA’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys and granted phone storage.\nOnly install plugins you trust.';
 
   @override
   String get pluginsPermissionRemoteThirdParty =>
-      'Runs with DSH’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys.\nThird-party plugin — not reviewed by DSH.';
+      'Runs with KODA’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys.\nThird-party plugin — not reviewed by KODA.';
 
   @override
   String get pluginsPermissionRemoteTrusted =>
-      'Runs with DSH’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys.\nOnly install plugins you trust.';
+      'Runs with KODA’s permissions outside the workspace sandbox: can read/write files, run commands, and access API keys.\nOnly install plugins you trust.';
 
   @override
   String pluginsSelectedQrCount(int count) {
@@ -22152,7 +22151,7 @@ class L10nEn extends L10n {
   String get plugslotsPickerFailed => 'Could not share the files with this plugin. Try again';
 
   @override
-  String get plugslotsWebPlacesTitle => 'In DSH Web';
+  String get plugslotsWebPlacesTitle => 'In KODA Web';
 
   @override
   String get plugslotsPlaceBesideComposer => 'Beside the composer';
@@ -22548,17 +22547,17 @@ class L10nEn extends L10n {
 
   @override
   String get remoteManagedHelp =>
-      'Starts or reuses app-managed DSH. Never auto-replaces a live instance that can’t be reused.';
+      'Starts or reuses app-managed KODA. Never auto-replaces a live instance that can’t be reused.';
 
   @override
   String get remoteAttachOnlyHelp =>
-      'Forwards to a fixed port on remote 127.0.0.1 only—never starts, stops, or restarts DSH.';
+      'Forwards to a fixed port on remote 127.0.0.1 only—never starts, stops, or restarts KODA.';
 
   @override
-  String get remoteDshPort => 'Remote DSH port';
+  String get remoteDshPort => 'Remote KODA port';
 
   @override
-  String get remoteDshToken => 'DSH launch token';
+  String get remoteDshToken => 'KODA launch token';
 
   @override
   String get remoteDshTokenHelp =>
@@ -22566,7 +22565,7 @@ class L10nEn extends L10n {
 
   @override
   String get remoteAttachWorkingDirectoryHelp =>
-      'Existing instances aren’t probed for a home folder. Enter a remote absolute path, or leave blank for DSH’s default.';
+      'Existing instances aren’t probed for a home folder. Enter a remote absolute path, or leave blank for KODA’s default.';
 
   @override
   String get remoteSshCompression => 'SSH compression';
@@ -22576,21 +22575,21 @@ class L10nEn extends L10n {
       'On by default. Enables compression after auth, falling back to uncompressed if unsupported.';
 
   @override
-  String get remoteRestartManaged => 'Restart managed DSH';
+  String get remoteRestartManaged => 'Restart managed KODA';
 
   @override
   String get remoteRestartManagedWarning =>
-      'Stops and restarts the remote DSH tracked by the app, which may interrupt other clients and active chats.\n\nMake sure no one else is using it first. Regular connection tests never do this.';
+      'Stops and restarts the remote KODA tracked by the app, which may interrupt other clients and active chats.\n\nMake sure no one else is using it first. Regular connection tests never do this.';
 
   @override
   String get remoteErrSharedInstance =>
-      'Managed DSH is running on the host, but its start command differs or its launch log is missing.\n\nIt wasn’t auto-restarted to protect shared use. Check settings, switch to “Attach only”, or choose “Restart managed DSH” in Edit host.';
+      'Managed KODA is running on the host, but its start command differs or its launch log is missing.\n\nIt wasn’t auto-restarted to protect shared use. Check settings, switch to “Attach only”, or choose “Restart managed KODA” in Edit host.';
 
   @override
-  String get remoteErrAttachSettings => 'Enter a valid remote DSH port and launch token';
+  String get remoteErrAttachSettings => 'Enter a valid remote KODA port and launch token';
 
   @override
-  String get remoteDshAttached => 'Connected to existing DSH';
+  String get remoteDshAttached => 'Connected to existing KODA';
 
   @override
   String get remoteConnectionSettings => 'Connection settings';
@@ -22608,7 +22607,7 @@ class L10nEn extends L10n {
   String get remoteStepVerifyHostKey => 'Verify host fingerprint';
 
   @override
-  String get remoteStepStartDsh => 'Start DSH';
+  String get remoteStepStartDsh => 'Start KODA';
 
   @override
   String get remoteStepTunnel => 'Create tunnel';
@@ -22644,11 +22643,11 @@ class L10nEn extends L10n {
 
   @override
   String remoteErrHostRemoved(String name) {
-    return '$name is no longer in your DSH Remote account';
+    return '$name is no longer in your KODA Remote account';
   }
 
   @override
-  String get remoteErrRelaySignInExpired => 'DSH Remote sign-in expired';
+  String get remoteErrRelaySignInExpired => 'KODA Remote sign-in expired';
 
   @override
   String get remoteErrIdentityKeyChanged => 'Host identity key has changed';
@@ -22663,13 +22662,13 @@ class L10nEn extends L10n {
   String get remoteErrHostRejected => 'Host declined the connection';
 
   @override
-  String get remoteErrHostNotOwned => 'Host isn’t in your DSH Remote account';
+  String get remoteErrHostNotOwned => 'Host isn’t in your KODA Remote account';
 
   @override
   String get remoteErrUpdateNeeded => 'Version mismatch. Update KODA and the host’s remote plugin';
 
   @override
-  String get remoteErrVersionIncompatible => 'Update DSH or the remote plugin on the host';
+  String get remoteErrVersionIncompatible => 'Update KODA or the remote plugin on the host';
 
   @override
   String get remoteErrSignInTimeout => 'Sign-in timed out';
@@ -22706,11 +22705,11 @@ class L10nEn extends L10n {
 
   @override
   String remoteBootstrapReusePort(int port) {
-    return 'Using running DSH (port $port)';
+    return 'Using running KODA (port $port)';
   }
 
   @override
-  String get remoteBootstrapStarting => 'Starting remote DSH…';
+  String get remoteBootstrapStarting => 'Starting remote KODA…';
 
   @override
   String remoteErrCommandNotFound(String command) {
@@ -22725,13 +22724,13 @@ class L10nEn extends L10n {
   String get remoteStartCommandExample => 'Example start command: ~/.nvm/versions/node/v22.0.0/bin/dsh web';
 
   @override
-  String get remoteErrDshStartTimeout => 'Remote DSH took too long to start';
+  String get remoteErrDshStartTimeout => 'Remote KODA took too long to start';
 
   @override
-  String get remoteErrDshExited => 'Remote DSH exited right after starting';
+  String get remoteErrDshExited => 'Remote KODA exited right after starting';
 
   @override
-  String get remoteErrDshStart => 'Couldn’t start remote DSH';
+  String get remoteErrDshStart => 'Couldn’t start remote KODA';
 
   @override
   String remoteExitCode(int code) {
@@ -22751,32 +22750,32 @@ class L10nEn extends L10n {
   String get remoteHostTrustCancelled => 'Host trust cancelled';
 
   @override
-  String get remoteCheckingDsh => 'Checking remote DSH…';
+  String get remoteCheckingDsh => 'Checking remote KODA…';
 
   @override
-  String get remoteErrDshPort => 'Can’t reach the remote DSH port';
+  String get remoteErrDshPort => 'Can’t reach the remote KODA port';
 
   @override
-  String get remoteDshReused => 'Using DSH already running on the host';
+  String get remoteDshReused => 'Using KODA already running on the host';
 
   @override
-  String get remoteDshStarted => 'Started DSH on the host';
+  String get remoteDshStarted => 'Started KODA on the host';
 
   @override
   String get remoteErrDshTokenRejected =>
-      'Remote DSH rejected the token and wasn’t auto-restarted. Check the token, or manually restart the managed instance in Edit host.';
+      'Remote KODA rejected the token and wasn’t auto-restarted. Check the token, or manually restart the managed instance in Edit host.';
 
   @override
-  String get remoteErrDshSignIn => 'Couldn’t sign in to remote DSH';
+  String get remoteErrDshSignIn => 'Couldn’t sign in to remote KODA';
 
   @override
-  String get remoteErrDshTunnel => 'Couldn’t connect to DSH through the tunnel';
+  String get remoteErrDshTunnel => 'Couldn’t connect to KODA through the tunnel';
 
   @override
-  String get remoteErrDshSignInExpired => 'Remote DSH sign-in expired';
+  String get remoteErrDshSignInExpired => 'Remote KODA sign-in expired';
 
   @override
-  String get remoteErrDshStopped => 'Remote DSH stopped running';
+  String get remoteErrDshStopped => 'Remote KODA stopped running';
 
   @override
   String get remoteErrSshDisconnected => 'SSH disconnected';
@@ -23346,7 +23345,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get remoteHostKeyChangeWarning => 'DSH will refuse to connect if the fingerprint changes.';
+  String get remoteHostKeyChangeWarning => 'KODA will refuse to connect if the fingerprint changes.';
 
   @override
   String get remoteHostKeyTrustAgain => 'Trust again';
@@ -23363,7 +23362,7 @@ class L10nEn extends L10n {
   String get remoteSwitchHost => 'Switch host';
 
   @override
-  String get remoteThisPhoneDsh => 'DSH on this phone';
+  String get remoteThisPhoneDsh => 'KODA on this phone';
 
   @override
   String get remoteRemoteLabel => 'Remote';
@@ -23375,7 +23374,7 @@ class L10nEn extends L10n {
 
   @override
   String get remoteRelaySwitchWarning =>
-      'DSH Remote connects to one host at a time. Switching disconnects the previous host.';
+      'KODA Remote connects to one host at a time. Switching disconnects the previous host.';
 
   @override
   String get remoteConnectComputer => 'Connect a computer or server';
@@ -23384,7 +23383,7 @@ class L10nEn extends L10n {
   String get remoteManageHosts => 'Manage remote hosts';
 
   @override
-  String get remoteConnectionMethods => 'Via SSH or DSH Remote';
+  String get remoteConnectionMethods => 'Via SSH or KODA Remote';
 
   @override
   String get remoteRelayLoginRequired => 'Enter the server address, email and password';
@@ -23412,19 +23411,19 @@ class L10nEn extends L10n {
   String get remotePassword => 'Password';
 
   @override
-  String get remoteRestoreServer => 'Restore default server dsh.r2049.cn';
+  String get remoteRestoreServer => 'Restore default relay server';
 
   @override
   String get remoteConsole => 'Remote console';
 
   @override
-  String get remoteHostsIntro => 'Keep using DSH from your computer or server on your phone';
+  String get remoteHostsIntro => 'Keep using KODA from your computer or server on your phone';
 
   @override
   String get remoteSshHosts => 'SSH hosts';
 
   @override
-  String get remoteSshRequirements => 'Host needs SSH enabled and DSH installed';
+  String get remoteSshRequirements => 'Host needs SSH enabled and KODA installed';
 
   @override
   String get remoteAddSshHost => 'Add SSH host';
@@ -23436,7 +23435,7 @@ class L10nEn extends L10n {
   String get remoteWebConsole => 'Web remote console';
 
   @override
-  String get remoteWebConsoleProvider => 'dsh.r2049.cn · Third-party page';
+  String get remoteWebConsoleProvider => 'Remote relay · Third-party page';
 
   @override
   String remoteActiveHost(String name) {
@@ -23493,7 +23492,7 @@ class L10nEn extends L10n {
 
   @override
   String remoteHostOfflineHint(String name) {
-    return '“$name” is offline. Start DSH on that computer and try again.';
+    return '“$name” is offline. Start KODA on that computer and try again.';
   }
 
   @override
@@ -23509,17 +23508,17 @@ class L10nEn extends L10n {
   String get remoteNoHosts => 'No hosts yet';
 
   @override
-  String get remoteRelaySetupHelp => 'Install the remote plugin in the host’s DSH and sign in';
+  String get remoteRelaySetupHelp => 'Install the remote plugin in the host’s KODA and sign in';
 
   @override
-  String get remoteRelaySignOutTitle => 'Sign out of DSH Remote?';
+  String get remoteRelaySignOutTitle => 'Sign out of KODA Remote?';
 
   @override
   String get remoteRelaySignOutBody =>
-      'Removes this phone from your account. DSH and chats on your hosts stay intact, and you can sign in again anytime.';
+      'Removes this phone from your account. KODA and chats on your hosts stay intact, and you can sign in again anytime.';
 
   @override
-  String get remoteRelaySignInTitle => 'Sign in to DSH Remote';
+  String get remoteRelaySignInTitle => 'Sign in to KODA Remote';
 
   @override
   String get remoteRelaySignInHelp => 'No network setup. End-to-end encrypted connection.';
@@ -23573,7 +23572,7 @@ class L10nEn extends L10n {
 
   @override
   String get remoteDeleteHostBody =>
-      'Deletes this host’s settings, saved password, and private key from this phone. DSH and chats on the host stay intact.';
+      'Deletes this host’s settings, saved password, and private key from this phone. KODA and chats on the host stay intact.';
 
   @override
   String remoteErrReadKey(String error) {
@@ -23590,7 +23589,7 @@ class L10nEn extends L10n {
   String get remoteEditHost => 'Edit host';
 
   @override
-  String get remoteSshHostIntro => 'Connect to DSH on your computer or server';
+  String get remoteSshHostIntro => 'Connect to KODA on your computer or server';
 
   @override
   String get remoteHostBasicInfo => 'Basic information';
@@ -23670,7 +23669,7 @@ class L10nEn extends L10n {
   String get remoteTestConnection => 'Test';
 
   @override
-  String get remoteHostedUpdateRequired => 'Update DSH to open this link';
+  String get remoteHostedUpdateRequired => 'Update KODA to open this link';
 
   @override
   String get remoteHostedCannotOpen => 'Can’t open this link';
@@ -24022,12 +24021,12 @@ class L10nEn extends L10n {
 
   @override
   String remoteHostKeyVerifyCommand(String command) {
-    return 'Run $command on the host to verify this fingerprint. DSH will block connections if it ever changes.';
+    return 'Run $command on the host to verify this fingerprint. KODA will block connections if it ever changes.';
   }
 
   @override
   String remoteSshInstallCommand(String command) {
-    return 'DSH not installed? Run $command on the host.';
+    return 'KODA not installed? Run $command on the host.';
   }
 
   @override
@@ -24380,7 +24379,7 @@ class L10nEn extends L10n {
   String get execHostLocal => 'This host';
 
   @override
-  String get execHostLocalHint => 'Commands and files stay on the machine DSH runs on';
+  String get execHostLocalHint => 'Commands and files stay on the machine KODA runs on';
 
   @override
   String get execHostHint =>
@@ -24419,7 +24418,7 @@ class L10nEn extends L10n {
   String get execHostEmptyTitle => 'No computers to run on yet';
 
   @override
-  String get execHostEmptyRemote => 'Add a Host to ~/.ssh/config on the computer DSH runs on, and it shows up here.';
+  String get execHostEmptyRemote => 'Add a Host to ~/.ssh/config on the computer KODA runs on, and it shows up here.';
 
   @override
   String get execHostEmptyLocal =>
@@ -24690,13 +24689,13 @@ class L10nEn extends L10n {
   String get stateRemoteUploadTooLarge => 'The file exceeds the remote upload protocol\'s size limit';
 
   @override
-  String get remoteWebTitle => 'DSH Web';
+  String get remoteWebTitle => 'KODA Web';
 
   @override
-  String get remoteWebOpening => 'Opening DSH Web…';
+  String get remoteWebOpening => 'Opening KODA Web…';
 
   @override
-  String get remoteWebFailed => 'Couldn’t open DSH Web';
+  String get remoteWebFailed => 'Couldn’t open KODA Web';
 
   @override
   String get remoteWebRefresh => 'Refresh home page';
@@ -24709,7 +24708,7 @@ class L10nEn extends L10n {
 
   @override
   String get remoteWebHostNotReady =>
-      'The Host web page is not ready. Start DSH Web and update the Remote plugin to 0.6.6 or later.';
+      'The Host web page is not ready. Start KODA Web and update the Remote plugin to 0.6.6 or later.';
 
   @override
   String get remoteWebReconnect => 'Disconnected. Reconnect to the Host before reopening.';
@@ -24889,7 +24888,7 @@ class L10nEn extends L10n {
   String get searchKwTheme => 'appearance,colors,colours,accent,icons';
 
   @override
-  String get searchKwPets => 'pet,pets,companion,whale,overlay';
+  String get searchKwPets => 'pet,pets,companion,panda,overlay';
 
   @override
   String get searchKwPerformance => 'battery,smooth,lag,lite,full,speed';
@@ -24919,7 +24918,7 @@ class L10nEn extends L10n {
   String get searchKwDnd => 'dnd,shizuku,sui,root,adb,background';
 
   @override
-  String get searchKwEngine => 'engine,runtime,start,stop,restart,DSH';
+  String get searchKwEngine => 'engine,runtime,start,stop,restart,KODA';
 
   @override
   String get searchKwBackground => 'keep alive,background activity,battery optimization,autostart,killed';
@@ -24965,7 +24964,7 @@ class L10nEn extends L10n {
   String get searchKwAccount => 'account,balance,top up,sign in,sign out,api key,usage,DeepSeek';
 
   @override
-  String get searchKwRemote => 'remote,ssh,computer,server,DSH Remote,connect';
+  String get searchKwRemote => 'remote,ssh,computer,server,KODA Remote,connect';
 
   @override
   String get searchKwPermission => 'permissions,approval,don\'t ask,read only,full access,auto-run commands';
@@ -25631,19 +25630,20 @@ class L10nEn extends L10n {
   String get shellGetApiKey => 'Get API key';
 
   @override
-  String get shellConnectDeepSeek => 'Connect DeepSeek';
+  String get shellConnectDeepSeek => 'Connect your AI';
 
   @override
-  String get shellConnectDeepSeekMessage => 'Sign in to DeepSeek to start. No API key needed.';
+  String get shellConnectDeepSeekMessage =>
+      'Add a free Gemini, Groq, or OpenRouter key to start chatting. You can also connect CLI agents later in Agents.';
 
   @override
   String get shellAccountSignInUnsupported => 'This engine doesn’t support account sign-in';
 
   @override
-  String get shellSignInDeepSeek => 'Sign in with DeepSeek';
+  String get shellSignInDeepSeek => 'Add free Gemini key';
 
   @override
-  String get shellUseApiKey => 'Use API key';
+  String get shellUseApiKey => 'Add free Groq key';
 
   @override
   String get shellOtherProviders => 'Other providers';
@@ -25718,7 +25718,7 @@ class L10nEn extends L10n {
   String get shellEngineLogs => 'Engine logs';
 
   @override
-  String get shellWelcomeMessage => 'The DeepSeek agent,\nin your pocket';
+  String get shellWelcomeMessage => 'Your AI coding & phone agent,\nin your pocket';
 
   @override
   String get shellGetStarted => 'Start';
@@ -26152,7 +26152,7 @@ class L10nEn extends L10n {
   String get shellHideActivityStrip => 'Activity strip';
 
   @override
-  String get shellHideWhaleTail => 'Whale tail';
+  String get shellHideWhaleTail => 'Panda tail';
 
   @override
   String get shellHideTodoPill => 'To-do bar';
@@ -26176,7 +26176,7 @@ class L10nEn extends L10n {
   String get shellSeatIsland => 'Embedded Web';
 
   @override
-  String get shellSeatWeb => 'Open in DSH Web';
+  String get shellSeatWeb => 'Open in KODA Web';
 
   @override
   String get shellPlugins => 'Plugins';
@@ -26388,7 +26388,7 @@ class L10nEn extends L10n {
   String get shellConfigSlotName => 'Invalid slot name format';
 
   @override
-  String get shellConfigUnknownSlot => 'This slot isn’t in DSH yet, kept for later';
+  String get shellConfigUnknownSlot => 'This slot isn’t in KODA yet, kept for later';
 
   @override
   String get shellConfigUnseatableSlot => 'Plugins aren’t supported here';
@@ -26654,7 +26654,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get autoResumeWaitingBody => 'Pick them up and DSH carries on where it stopped';
+  String get autoResumeWaitingBody => 'Pick them up and KODA carries on where it stopped';
 
   @override
   String autoResumeMoving(int count) {
@@ -26753,7 +26753,7 @@ class L10nEn extends L10n {
   String get slimPets => 'Pet';
 
   @override
-  String get slimWhaleIsland => 'Whale Island card';
+  String get slimWhaleIsland => 'Panda Island card';
 
   @override
   String get slimCompanionDetail => 'Someone to talk to who remembers you';
@@ -27327,14 +27327,13 @@ class L10nEn extends L10n {
   String get speechNotSetUp => 'No reading voice set—check Settings › Voice';
 
   @override
-  String get speechNoCredential => 'Sign in to DeepSeek or add an API key in Settings first';
+  String get speechNoCredential => 'Add a free Gemini or Groq key in Settings first';
 
   @override
   String get speechAccountUnusable => 'Your DeepSeek account can\'t use voice directly.\nAdd an API key in Settings.';
 
   @override
-  String get speechSignIn =>
-      'DeepSeek account can\'t use speech (sign-in expired or API key required). Sign in again or add an API key';
+  String get speechSignIn => 'Speech needs a key. Add a free Gemini or Groq key in Settings';
 
   @override
   String get speechUnauthorized => 'The DeepSeek API key was refused. Check it in Settings';
@@ -27509,7 +27508,7 @@ class L10nEn extends L10n {
 
   @override
   String get speechCallEndNoRecognizerSignedIn =>
-      'Can\'t recognize call audio: your signed-in account can\'t pay for DeepSeek speech on this connection (older DSH or via DSH Remote).\n\nAdd a DeepSeek API key in Settings, or download the voice model in Settings › Voice.';
+      'Can\'t recognize call audio: your signed-in account can\'t pay for DeepSeek speech on this connection (older KODA or via KODA Remote).\n\nAdd a DeepSeek API key in Settings, or download the voice model in Settings › Voice.';
 
   @override
   String get speechCallEndNoRecognizer =>
@@ -27642,21 +27641,21 @@ class L10nEn extends L10n {
 
   @override
   String get starPromptBody =>
-      'KODA is free and open source. If it’s made your phone a little nicer to use, please give it a Star — it means so much to this little whale!';
+      'KODA is free and open source. If it’s made your phone a little nicer to use, please give it a Star — it means so much to this little panda!';
 
   @override
   String get starPromptPlea => 'Pretty please~ It really matters!!';
 
   @override
   String get starPromptBody2 =>
-      'Looks like you like it here! A Star takes a few seconds, helps more people find KODA, and keeps this little whale going!';
+      'Looks like you like it here! A Star takes a few seconds, helps more people find KODA, and keeps this little panda going!';
 
   @override
   String get starPromptPlea2 => 'Just one star from you~';
 
   @override
   String get starPromptBody3 =>
-      'KODA is free, with no ads — Stars are how more people get to see it. If it’s helped you, would you give this little whale a star?';
+      'KODA is free, with no ads — Stars are how more people get to see it. If it’s helped you, would you give this little panda a star?';
 
   @override
   String get starPromptPlea3 => 'Waiting here with hopeful eyes~';
@@ -27670,7 +27669,7 @@ class L10nEn extends L10n {
 
   @override
   String get starPromptBody5 =>
-      'This is the last time I’ll ask. Star or not, I’ll keep you company all the same. But if you’d like, a Star would make this little whale very happy!';
+      'This is the last time I’ll ask. Star or not, I’ll keep you company all the same. But if you’d like, a Star would make this little panda very happy!';
 
   @override
   String get starPromptPlea5 => 'Last time, pretty please!';
@@ -27957,7 +27956,7 @@ class L10nEn extends L10n {
   String get stateIconInk => 'Ink';
 
   @override
-  String get stateAppDisclaimer => 'Built on DeepSeek Harness · Unofficial DeepSeek app';
+  String get stateAppDisclaimer => 'KODA by Mazhar Ansari · Built on open-source DSH (AGPL-3.0)';
 
   @override
   String get stateWallpaper => 'Wallpaper';
@@ -28008,7 +28007,7 @@ class L10nEn extends L10n {
   String get statePrivateKeyTooLarge => 'File is too large to be a private key';
 
   @override
-  String get stateBotTeamBusy => 'Another DSH is using this team';
+  String get stateBotTeamBusy => 'Another KODA is using this team';
 
   @override
   String get stateBotOperationFailed => 'Couldn’t finish. Try again.';
@@ -28153,7 +28152,7 @@ class L10nEn extends L10n {
   String get stateAllFeatures => 'All features';
 
   @override
-  String get stateCommandFeaturesDescription => 'Access every feature in DSH Web';
+  String get stateCommandFeaturesDescription => 'Access every feature in KODA Web';
 
   @override
   String get stateCompactLabel => 'Compact';
@@ -28307,7 +28306,7 @@ class L10nEn extends L10n {
   String get stateInventoryConditional => 'Conditional';
 
   @override
-  String get stateBundleBuiltIn => 'Built into DSH';
+  String get stateBundleBuiltIn => 'Built into KODA';
 
   @override
   String get stateBundleHeadless => 'Headless';
@@ -28379,7 +28378,7 @@ class L10nEn extends L10n {
   String get stateRegistryMirror => 'npmmirror mirror';
 
   @override
-  String get statePluginIncompatible => 'This plugin doesn’t support the current DSH version.';
+  String get statePluginIncompatible => 'This plugin doesn’t support the current KODA version.';
 
   @override
   String get statePluginInstallCancelled => 'Installation cancelled';
@@ -28388,7 +28387,7 @@ class L10nEn extends L10n {
   String get statePluginNoChanges => 'Nothing was changed';
 
   @override
-  String get statePluginIncompatibleTitle => 'Incompatible with this DSH';
+  String get statePluginIncompatibleTitle => 'Incompatible with this KODA';
 
   @override
   String get statePluginNetworkFailed => 'Can’t connect';
@@ -28457,7 +28456,7 @@ class L10nEn extends L10n {
   String get statePluginUninstallFirst => 'Uninstall before switching versions';
 
   @override
-  String get statePluginInvalid => 'Not a DSH plugin';
+  String get statePluginInvalid => 'Not a KODA plugin';
 
   @override
   String get statePluginNoEntry => 'This package has no plugin entry. Installation rolled back.';
@@ -28932,12 +28931,12 @@ class L10nEn extends L10n {
 
   @override
   String statePluginRuntimeIncompatible(String version) {
-    return 'This plugin doesn’t support the current DSH version ($version).';
+    return 'This plugin doesn’t support the current KODA version ($version).';
   }
 
   @override
   String statePluginRequiredVersion(String wanted, String current) {
-    return 'This plugin requires DSH $wanted. Current version: $current.';
+    return 'This plugin requires KODA $wanted. Current version: $current.';
   }
 
   @override
@@ -28988,7 +28987,7 @@ class L10nEn extends L10n {
 
   @override
   String stateSafeRepairPrompt(String what) {
-    return 'My DSH has a problem in normal mode ($what). Follow the Safe mode instructions to find the cause. Fix the web configuration using reversible changes, verify startup with dsh-app-plugins trial, then tell me what changed.';
+    return 'My KODA has a problem in normal mode ($what). Follow the Safe mode instructions to find the cause. Fix the web configuration using reversible changes, verify startup with dsh-app-plugins trial, then tell me what changed.';
   }
 
   @override
@@ -29038,7 +29037,7 @@ class L10nEn extends L10n {
   String get stateProviderTokenCountInvalid => 'Enter a number, like 128K';
 
   @override
-  String get appSlogan => 'Anytime, anywhere. Just Go!';
+  String get appSlogan => 'Your AI coding & phone agent, in your pocket';
 
   @override
   String get statePasteEmpty => 'No text on the clipboard to paste';
@@ -33391,7 +33390,7 @@ class L10nEn extends L10n {
       'The installed version has a different signature (likely a test build), so uninstall it before installing this update.\n\nNote: uninstalling erases chats, Linux, and settings.';
 
   @override
-  String get updateWrongPackage => 'This isn’t a DSH package';
+  String get updateWrongPackage => 'This isn’t a KODA package';
 
   @override
   String get updateWrongPackageMessage => 'The wrong file was downloaded and deleted. Try again later.';
@@ -33400,7 +33399,7 @@ class L10nEn extends L10n {
   String get updateDowngradeBlocked => 'Can’t install an older version';
 
   @override
-  String get updateDowngradeBlockedMessage => 'The DSH on your phone is newer than this package.';
+  String get updateDowngradeBlockedMessage => 'The KODA on your phone is newer than this package.';
 
   @override
   String get updateIncompatible => 'Incompatible with this phone';
@@ -33517,7 +33516,7 @@ class L10nEn extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      'Copies the verified package to Downloads/DSH-Go so you can re-sign and install it (e.g., with MT Manager).\n\nNote: self-signed builds won\'t match our official signature, so future in-app updates will always fail with a signature mismatch and need manual re-signing.\n\nIf the system just blocks installs (e.g., Xiaomi), try Shizuku or on-device ADB under “Installation route” first—no re-signing needed.';
+      'Copies the verified package to Downloads/KODA so you can re-sign and install it (e.g., with MT Manager).\n\nNote: self-signed builds won\'t match our official signature, so future in-app updates will always fail with a signature mismatch and need manual re-signing.\n\nIf the system just blocks installs (e.g., Xiaomi), try Shizuku or on-device ADB under “Installation route” first—no re-signing needed.';
 
   @override
   String updateExportApkDone(String path) {
@@ -33566,7 +33565,7 @@ class L10nEn extends L10n {
 
   @override
   String get usageStatsFooter =>
-      'Covers only koda feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.';
+      'Covers only dsh-go feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.';
 
   @override
   String get usageNoticeBody => 'No chats or personal info.\nTurn off anytime.';
@@ -34293,7 +34292,7 @@ class L10nEn extends L10n {
   String get viewTipFolderNewChat => 'Long-press a folder in the sidebar to start a chat inside it';
 
   @override
-  String get viewTipSwitchHost => 'Tap the host name at the sidebar\'s foot to switch to DSH on your computer';
+  String get viewTipSwitchHost => 'Tap the host name at the sidebar\'s foot to switch to KODA on your computer';
 
   @override
   String get viewTipPasteImage => 'Screenshots and stickers from your keyboard can go straight into the composer';
@@ -34533,7 +34532,7 @@ class L10nEn extends L10n {
   String get viewModelKeyRequired => 'API key needed';
 
   @override
-  String get viewModelProvidersHint => 'Supports DeepSeek and other model providers';
+  String get viewModelProvidersHint => 'Add a free Gemini, Groq or OpenRouter key';
 
   @override
   String get viewModelEnterKey => 'Enter API key';
@@ -34763,10 +34762,10 @@ class L10nEn extends L10n {
   String get viewShareProjectQr => 'Project QR code';
 
   @override
-  String get viewShareBrandLine => 'DSH on your phone · Scan to get it';
+  String get viewShareBrandLine => 'KODA on your phone · Scan to get it';
 
   @override
-  String get viewShareBrandLineNoQr => 'DSH on your phone';
+  String get viewShareBrandLineNoQr => 'KODA on your phone';
 
   @override
   String viewShareSteps(int count) {
@@ -34809,7 +34808,7 @@ class L10nEn extends L10n {
 
   @override
   String viewSharePluginTitle(String value) {
-    return 'DSH plugin “$value”';
+    return 'KODA plugin “$value”';
   }
 
   @override
@@ -35071,7 +35070,7 @@ class L10nEn extends L10n {
 
   @override
   String viewUiDialectWebOnly(String kind) {
-    return '$kind · View in DSH Web';
+    return '$kind · View in KODA Web';
   }
 
   @override
@@ -35105,10 +35104,10 @@ class L10nEn extends L10n {
   String get viewUiDialectKindOther => 'This part';
 
   @override
-  String get viewUiDialectInvalid => 'This block shows in DSH Web';
+  String get viewUiDialectInvalid => 'This block shows in KODA Web';
 
   @override
-  String get viewUiDialectNote => 'Shown in DSH Web';
+  String get viewUiDialectNote => 'Shown in KODA Web';
 
   @override
   String get viewShowSource => 'View source';
@@ -36382,13 +36381,13 @@ class L10nEn extends L10n {
       'background,background image,chat background,custom background,backdrop,blur,photo,animated,gif,live wallpaper,video wallpaper,mp4,wallpaper sound';
 
   @override
-  String get webTitle => 'DSH Web';
+  String get webTitle => 'KODA Web';
 
   @override
   String get webSshAppOnly => 'SSH tunnel links only open in the app';
 
   @override
-  String get webRelayUnavailable => 'DSH Web isn’t available through DSH Remote. Open it on that computer.';
+  String get webRelayUnavailable => 'KODA Web isn’t available through KODA Remote. Open it on that computer.';
 
   @override
   String get webSshHost => 'SSH host';
@@ -36412,10 +36411,10 @@ class L10nEn extends L10n {
   String get webEngineProblem => 'The engine ran into a problem';
 
   @override
-  String get webStartingSoon => 'DSH Web will be ready in a moment';
+  String get webStartingSoon => 'KODA Web will be ready in a moment';
 
   @override
-  String get webStartToOpen => 'Start this phone’s engine to open DSH Web';
+  String get webStartToOpen => 'Start this phone’s engine to open KODA Web';
 
   @override
   String get webRestart => 'Restart';
@@ -36439,16 +36438,16 @@ class L10nEn extends L10n {
   String get webSwitchHost => 'Switch host';
 
   @override
-  String get webAttachmentTooLarge => 'Attachment is too large for DSH Web';
+  String get webAttachmentTooLarge => 'Attachment is too large for KODA Web';
 
   @override
   String get webTextCopied => 'Text copied. Paste it into the input box.';
 
   @override
-  String get webAttachmentFailed => 'Couldn’t add attachments to DSH Web';
+  String get webAttachmentFailed => 'Couldn’t add attachments to KODA Web';
 
   @override
-  String get webHostUnavailable => 'DSH Web isn’t available on this host';
+  String get webHostUnavailable => 'KODA Web isn’t available on this host';
 
   @override
   String get webChatGone => 'This chat is gone';
@@ -36478,10 +36477,10 @@ class L10nEn extends L10n {
   String get webCheckConnection => 'Check your network or engine status and try again';
 
   @override
-  String get webTargetSessionMissing => 'Couldn’t find this chat in DSH Web. You’re on the home page.';
+  String get webTargetSessionMissing => 'Couldn’t find this chat in KODA Web. You’re on the home page.';
 
   @override
-  String get webTargetNotLoaded => 'DSH Web hasn’t finished loading';
+  String get webTargetNotLoaded => 'KODA Web hasn’t finished loading';
 
   @override
   String get webTargetSettingsMissing => 'Couldn’t find these settings. You may need to sign in or enable the plugin.';
@@ -36490,20 +36489,20 @@ class L10nEn extends L10n {
   String get webTargetPluginMissing => 'Couldn’t find this plugin. It may be missing from this profile.';
 
   @override
-  String get webTargetSidebarFailed => 'Couldn’t open the sidebar. Open this chat in DSH Web and try again.';
+  String get webTargetSidebarFailed => 'Couldn’t open the sidebar. Open this chat in KODA Web and try again.';
 
   @override
   String get webTargetCordisMissing => 'Couldn’t find the Cordis panel. The plugin may have been removed.';
 
   @override
-  String get webTargetNewChatFailed => 'Couldn’t start a chat. You’re on the DSH Web home page.';
+  String get webTargetNewChatFailed => 'Couldn’t start a chat. You’re on the KODA Web home page.';
 
   @override
-  String get webTargetPageFailed => 'Couldn’t open this page. You’re on the DSH Web home page.';
+  String get webTargetPageFailed => 'Couldn’t open this page. You’re on the KODA Web home page.';
 
   @override
   String webConnectHostFirst(String name) {
-    return 'Connect to “$name” to open DSH Web';
+    return 'Connect to “$name” to open KODA Web';
   }
 
   @override
@@ -36555,7 +36554,7 @@ class L10nEn extends L10n {
   String get workshopCategoryAnime => 'Anime';
 
   @override
-  String get workshopCategoryDsh => 'DSH';
+  String get workshopCategoryDsh => 'KODA';
 
   @override
   String get workshopCategoryFandom => 'Fandom';

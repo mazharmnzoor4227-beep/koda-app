@@ -36,14 +36,11 @@ Uri githubLatestAsset(String name) => Uri.parse('https://github.com/$updateRepo/
 Uri githubReleaseAsset(String tag, String name) =>
     Uri.parse('https://github.com/$updateRepo/releases/download/$tag/$name');
 
-/// The share host (services/share-worker). It serves the beta channel under
-/// `/beta/`; public files come from [updateDownloadOrigin].
-const updateMirrorOrigin = 'https://go.chimneys.ai';
+/// The share host. Unused unless overridden via `--dart-define`.
+const updateMirrorOrigin = '';
 
-/// Our public copy of the release files (an R2 bucket): `/update.json`, the
-/// latest public manifest with absolute asset URLs, and
-/// `/download/<version>/<file>` for every file of every release.
-const updateDownloadOrigin = 'https://dl.chimneys.ai';
+/// Public mirror origin (empty by default so updates come cleanly from GitHub Releases).
+const updateDownloadOrigin = '';
 
 /// Standalone preview track (`DSH Run`, package `...dsh_app.run`): serves its
 /// own manifest at `/run/update.json` and files under `/run/<version>/`.
@@ -110,7 +107,7 @@ class UpdateMirror {
   /// The app's own mirror at [origin] (default [updateDownloadOrigin]).
   static UpdateMirror selfHosted([String origin = updateDownloadOrigin]) {
     final base = origin.endsWith('/') ? origin.substring(0, origin.length - 1) : origin;
-    return UpdateMirror(id: 'dshgo', label: Uri.tryParse(base)?.host ?? base, releases: '$base/download/');
+    return UpdateMirror(id: 'koda', label: Uri.tryParse(base)?.host ?? base, releases: '$base/download/');
   }
 
   /// Rewrites a github.com URL to go through this mirror. URLs on other hosts
@@ -137,15 +134,8 @@ class UpdateMirror {
   }
 }
 
-/// Public GitHub accelerators, tried in order after our copy and GitHub
-/// itself. They come and go (domains change every few months, and some answer
-/// 403 to whole networks); everything they serve is checked against the
-/// release's SHA-256 and, at install time, against the installed app's
-/// signing key.
-const publicMirrors = [
-  UpdateMirror(id: 'ghfast', label: 'ghfast.top', prefix: 'https://ghfast.top/'),
-  UpdateMirror(id: 'gh-proxy', label: 'gh-proxy.com', prefix: 'https://gh-proxy.com/'),
-];
+/// Additional accelerators, empty by default so updates go straight to GitHub Releases.
+const publicMirrors = <UpdateMirror>[];
 
 const _unset = '\u0000';
 const _mirrorDefine = String.fromEnvironment('DSH_UPDATE_MIRROR', defaultValue: updateDownloadOrigin);

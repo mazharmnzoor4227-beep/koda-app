@@ -12,6 +12,7 @@ import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../common/overview_card.dart';
 import '../onboarding/api_key_page.dart';
+import '../providers/providers_page.dart';
 import '../settings/credential_recovery_dialog.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
@@ -379,14 +380,28 @@ class _SignedOutView extends StatelessWidget {
                 const SizedBox(height: 12),
                 const AccountFacts(),
                 const SizedBox(height: 16),
-                if (unsupported)
+                if (unsupported) ...[
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const ProvidersPage()),
+                    ),
+                    child: const Text('Add Free Gemini / Groq / OpenRouter Key'),
+                  ),
+                  const SizedBox(height: 10),
                   Text(
                     l10n.engineAccountUnsupported,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(color: colors.warning),
-                  )
-                else ...[
-                  FilledButton(onPressed: onSignIn, child: Text(l10n.engineAccountSignInDeepSeek)),
+                  ),
+                ] else ...[
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const ProvidersPage()),
+                    ),
+                    child: const Text('Add Free Gemini / Groq / OpenRouter Key'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(onPressed: onSignIn, child: Text(l10n.engineAccountSignInDeepSeek)),
                   if (!state.connected) ...[
                     const SizedBox(height: 10),
                     Text(

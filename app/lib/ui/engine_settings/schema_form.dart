@@ -30,8 +30,6 @@ import '../settings/settings_widgets.dart' show SettingsMetrics;
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../web/dsh_web_launcher.dart';
-import '../web/web_target.dart';
 import 'field_row.dart';
 import 'field_sheets.dart';
 import 'schema_fields.dart';
@@ -586,9 +584,9 @@ class SchemaUnsupportedField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => EngineFieldRow(
     title: title,
-    subtitle: context.l10n.engineFieldEditOnWeb,
-    opensExternally: true,
-    onTap: () => openDshWeb(context, ref, target: DshWebTarget(pluginItem: [ns])),
+    subtitle: 'Configured on host',
+    opensExternally: false,
+    onTap: null,
   );
 }
 

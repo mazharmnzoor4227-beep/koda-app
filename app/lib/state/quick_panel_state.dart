@@ -48,7 +48,10 @@ class QuickPanelController extends Notifier<QuickPanelPrefs> {
         // An id no destination answers to (one that was removed) is dropped.
         items: stored == null
             ? QuickPanelPrefs.defaultItems
-            : {for (final id in stored) ?DrawerDestination.values.asNameMap()[id]}.toList(),
+            : {
+                for (final id in stored)
+                  if (DrawerDestination.values.asNameMap()[id] case final d? when d != DrawerDestination.web) d,
+              }.toList(),
       );
     } catch (_) {
       // No preferences backend: the defaults, for this run.

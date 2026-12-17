@@ -21,7 +21,7 @@
   "androidShellPaired": "ADB paired",
   "androidShellConnected": "ADB connected",
   "androidShellAuthorize": "Request Shizuku authorization",
-  "androidShellAuthorizeHint": "Install and start Shizuku first, then tap here to authorize dsh-Go. Opening or refreshing this page won't prompt.",
+  "androidShellAuthorizeHint": "Install and start Shizuku first, then tap here to authorize KODA. Opening or refreshing this page won't prompt.",
   "androidShellStatus": "Execution status",
   "androidShellUid": "Actual UID",
   "androidShellUidUnknown": "Not reported yet",

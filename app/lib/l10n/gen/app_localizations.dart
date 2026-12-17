@@ -8819,7 +8819,7 @@ abstract class L10n {
   /// No description provided for @botsPetDeepy.
   ///
   /// In zh, this message translates to:
-  /// **'Deepy 小鲸鱼'**
+  /// **'KODA Panda'**
   String get botsPetDeepy;
 
   /// No description provided for @botsPetWhaleGirl.
@@ -44847,13 +44847,13 @@ abstract class L10n {
   /// No description provided for @shellConnectDeepSeek.
   ///
   /// In zh, this message translates to:
-  /// **'连接 DeepSeek'**
+  /// **'连接你的 AI'**
   String get shellConnectDeepSeek;
 
   /// No description provided for @shellConnectDeepSeekMessage.
   ///
   /// In zh, this message translates to:
-  /// **'登录 DeepSeek 账号即可开始，无需 API Key'**
+  /// **'添加免费 Gemini 或 Groq Key，或使用 Antigravity CLI。无需 DeepSeek API。'**
   String get shellConnectDeepSeekMessage;
 
   /// No description provided for @shellAccountSignInUnsupported.
@@ -44865,13 +44865,13 @@ abstract class L10n {
   /// No description provided for @shellSignInDeepSeek.
   ///
   /// In zh, this message translates to:
-  /// **'用 DeepSeek 账号登录'**
+  /// **'添加免费 Gemini / Groq Key'**
   String get shellSignInDeepSeek;
 
   /// No description provided for @shellUseApiKey.
   ///
   /// In zh, this message translates to:
-  /// **'使用 API Key'**
+  /// **'Antigravity CLI / 其他渠道'**
   String get shellUseApiKey;
 
   /// No description provided for @shellOtherProviders.
@@ -44985,7 +44985,7 @@ abstract class L10n {
   /// No description provided for @shellWelcomeMessage.
   ///
   /// In zh, this message translates to:
-  /// **'把 DeepSeek 智能体\n装进口袋'**
+  /// **'你的 AI 编程与手机智能体\n装进口袋'**
   String get shellWelcomeMessage;
 
   /// No description provided for @shellGetStarted.
@@ -48849,7 +48849,7 @@ abstract class L10n {
   /// No description provided for @stateAppDisclaimer.
   ///
   /// In zh, this message translates to:
-  /// **'基于 DeepSeek Harness 构建 · 非 DeepSeek 官方应用'**
+  /// **'KODA by Mazhar Ansari · 基于开源 DSH 构建 (AGPL-3.0)'**
   String get stateAppDisclaimer;
 
   /// No description provided for @stateWallpaper.
@@ -50661,7 +50661,7 @@ abstract class L10n {
   /// No description provided for @appSlogan.
   ///
   /// In zh, this message translates to:
-  /// **'随时随刻，想go就Go！'**
+  /// **'你的 AI 编程与手机智能体，装进口袋'**
   String get appSlogan;
 
   /// No description provided for @statePasteEmpty.

@@ -4791,7 +4791,7 @@ class L10nZh extends L10n {
   String get botsPetSettings => '宠物设置';
 
   @override
-  String get botsPetDeepy => 'Deepy 小鲸鱼';
+  String get botsPetDeepy => 'KODA Panda';
 
   @override
   String get botsPetWhaleGirl => '鲸娘';
@@ -24400,19 +24400,19 @@ class L10nZh extends L10n {
   String get shellGetApiKey => '获取 API Key';
 
   @override
-  String get shellConnectDeepSeek => '连接 DeepSeek';
+  String get shellConnectDeepSeek => '连接你的 AI';
 
   @override
-  String get shellConnectDeepSeekMessage => '登录 DeepSeek 账号即可开始，无需 API Key';
+  String get shellConnectDeepSeekMessage => '添加免费 Gemini 或 Groq Key，或使用 Antigravity CLI。无需 DeepSeek API。';
 
   @override
   String get shellAccountSignInUnsupported => '当前引擎不支持账号登录';
 
   @override
-  String get shellSignInDeepSeek => '用 DeepSeek 账号登录';
+  String get shellSignInDeepSeek => '添加免费 Gemini / Groq Key';
 
   @override
-  String get shellUseApiKey => '使用 API Key';
+  String get shellUseApiKey => 'Antigravity CLI / 其他渠道';
 
   @override
   String get shellOtherProviders => '其他模型渠道';
@@ -24475,7 +24475,7 @@ class L10nZh extends L10n {
   String get shellEngineLogs => '引擎日志';
 
   @override
-  String get shellWelcomeMessage => '把 DeepSeek 智能体\n装进口袋';
+  String get shellWelcomeMessage => '你的 AI 编程与手机智能体\n装进口袋';
 
   @override
   String get shellGetStarted => '开始';
@@ -26587,7 +26587,7 @@ class L10nZh extends L10n {
   String get stateIconInk => '墨';
 
   @override
-  String get stateAppDisclaimer => '基于 DeepSeek Harness 构建 · 非 DeepSeek 官方应用';
+  String get stateAppDisclaimer => 'KODA by Mazhar Ansari · 基于开源 DSH 构建 (AGPL-3.0)';
 
   @override
   String get stateWallpaper => '壁纸';
@@ -27601,7 +27601,7 @@ class L10nZh extends L10n {
   String get stateProviderTokenCountInvalid => '填写数字，如 128K';
 
   @override
-  String get appSlogan => '随时随刻，想go就Go！';
+  String get appSlogan => '你的 AI 编程与手机智能体，装进口袋';
 
   @override
   String get statePasteEmpty => '剪贴板里没有可粘贴的文字';

@@ -217,7 +217,7 @@ flutter:
     - assets/whale_island/cutouts/
     - assets/skills/dsh-go-ui/
     - assets/skills/dsh-go-plugin/
-    - assets/skills/dsh-go-guide/
+    - assets/skills/koda-guide/
     - assets/skills/dsh-go-support/
     - assets/skills/companion-adapt/
     - assets/skills/pet-theme/

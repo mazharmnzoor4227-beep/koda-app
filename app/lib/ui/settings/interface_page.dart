@@ -13,25 +13,19 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/android_features.dart';
 import '../../state/app_mode_state.dart';
-import '../../state/engine_settings_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/slim_mode_state.dart';
 import '../../state/table_tint_state.dart';
 import '../../state/ui_mode_state.dart';
-import '../engine_settings/namespace_copy.dart';
 import '../modes/mode_switch.dart';
-import '../engine_settings/schema_form.dart';
 import '../shell/page_frame.dart';
 import '../shell/quick_panel.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../web/dsh_web_launcher.dart';
 import 'quick_panel_items_sheet.dart';
 import 'settings_widgets.dart';
 import 'slim_mode_section.dart';
-
-SchemaFieldSpec _field(String ns, String key) => SchemaFieldSpec(ns, [key], copy: copyOf(ns, [key]));
 
 class InterfacePage extends ConsumerWidget {
   const InterfacePage({super.key});
@@ -50,10 +44,8 @@ class InterfacePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final mode = ref.watch(uiModeProvider.select((s) => s.mode));
     final settings = ref.watch(settingsProvider);
     final tableTint = ref.watch(tableTintProvider);
-    final engine = ref.watch(engineSettingsProvider).value;
     final quickPanel = ref.watch(quickPanelProvider);
     final startup = ref.watch(appModeProvider.select((s) => s.startup));
     final modes = ref.watch(slimModeProvider.select((s) => s.modes));
@@ -89,25 +81,6 @@ class InterfacePage extends ConsumerWidget {
               subtitle: l10n.hubChatSuggestionsHint,
               value: settings.chatSuggestions,
               onChanged: (v) => unawaited(ref.read(settingsProvider.notifier).setChatSuggestions(v)),
-            ),
-          ],
-        ),
-        SettingsSection(
-          title: l10n.commonWeb,
-          spot: Spots.webApp,
-          children: [
-            SettingsTile(
-              spot: Spots.openWeb,
-              // The active host's DSH Web; in 网页模式 it is the home underneath.
-              onTap: () => mode == UiMode.web
-                  ? Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst)
-                  : openDshWeb(context, ref),
-            ),
-            SettingsSwitchTile(
-              spot: Spots.webPhoneLayout,
-              subtitle: l10n.hubSettingsWebPhoneLayoutHint,
-              value: settings.webPhoneLayout,
-              onChanged: (v) => unawaited(ref.read(settingsProvider.notifier).setWebPhoneLayout(v)),
             ),
           ],
         ),
@@ -229,30 +202,6 @@ class InterfacePage extends ConsumerWidget {
               ),
           ],
         ),
-        // The host's own: only once it has said what it keeps.
-        if (engine != null && namespaces.any(engine.served))
-          ...schemaFormGroups([
-            SchemaFormSection(
-              title: l10n.engineGeneralWebDisplay,
-              footer: l10n.engineGeneralWebOnlyHint,
-              fields: [
-                _field('ui-settings', 'enabled'),
-                _field('ui-chat', 'transcriptView'),
-                _field('ui-chat', 'collapseTiming'),
-                _field('ui-chat', 'foldedReplies'),
-                _field('ui-chat', 'performanceUsage'),
-              ],
-            ),
-            SchemaFormSection(
-              title: l10n.engineGeneralWebSending,
-              footer: l10n.engineGeneralWebOnlyHint,
-              fields: [
-                _field('ui-conversation', 'busyEnter'),
-                _field('ui-chat', 'linkOpening'),
-                _field('ui-conversation', 'maxConcurrentFileUploads'),
-              ],
-            ),
-          ], settings: engine),
       ],
     );
   }

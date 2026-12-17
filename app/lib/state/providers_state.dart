@@ -13,7 +13,9 @@ import 'read_list_epoch.dart';
 import 'engine_error_text.dart';
 import 'models_state.dart';
 import 'provider_backend.dart';
+import 'provider_keys.dart';
 import 'settings_state.dart';
+import 'shared_gemini_key.dart';
 
 export 'package:dsh_client/dsh_client.dart'
     show
@@ -652,10 +654,25 @@ class ProviderActions {
             // On other platforms this local copy is only a best-effort self-heal.
           }
         }
+      } else if (backend.isLocal && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          final storedKey = (await _ref.read(providerKeyVaultProvider).readAll())[id];
+          if (storedKey != null && storedKey.isNotEmpty) {
+            await _bindingStore.save(
+              id,
+              api: draft.api,
+              baseUrl: draft.baseUrl,
+              keyRef: keyRef,
+              key: storedKey,
+              headers: draft.headers ?? before?.byId(id)?.headers ?? existing?.headers ?? const {},
+            );
+          }
+        } catch (_) {}
       }
     } finally {
       _ref
         ..invalidate(customProvidersProvider)
+        ..invalidate(sharedGeminiKeyProvider)
         // Model edits keep the route set as it was, so the engine announces no
         // adapter change; the picker re-reads its thinking levels now.
         ..invalidate(modelCatalogProvider);

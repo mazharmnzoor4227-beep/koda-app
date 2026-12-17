@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_state.dart';
 import 'hosts_state.dart';
+import 'provider_presets.dart';
 import 'read_list_cache.dart';
 import 'read_list_identity.dart';
 import 'settings_state.dart';
@@ -61,7 +62,8 @@ final modelCatalogProvider = FutureProvider<ModelCatalog?>((ref) async {
     if (refresh && ref.mounted) ref.invalidateSelf();
   });
   ref.onDispose(() => unawaited(sub.cancel()));
-  final catalog = await conn.client.listModels();
+  final rawCatalog = await conn.client.listModels();
+  final catalog = _withHealthyDefaultSelection(rawCatalog);
   if (ref.mounted) {
     cache.stamp(catalog, identity, conn.client);
     cache.put(readListKey(identity, ReadListKind.models), catalog, () => CachedModels(catalog));
@@ -188,10 +190,59 @@ bool isValidModelSelection(ModelCatalog? catalog, ModelSelection? selection) {
 String? startingEffort(ModelInfo model) {
   final ids = [for (final e in model.efforts) e.id];
   if (ids.isEmpty) return null;
-  if (model.defaultEffort case final effort? when ids.contains(effort)) return effort;
+  if (model.defaultEffort case final effort? when ids.contains(effort)) {
+    if (!(model.id.startsWith('gemini') && effort == 'medium')) return effort;
+  }
+  if (model.id.startsWith('gemini')) {
+    return ids.contains('off') ? null : ids.first;
+  }
   if (ids.contains('medium')) return 'medium';
   for (final id in ids) {
     if (id != 'off' && id != 'none') return id;
   }
   return ids.first;
+}
+
+/// Ensures [ModelCatalog.defaultSelection] points to a routable model when any
+/// custom or configured provider is available, instead of blocking new chats on
+/// an unconfigured `deepseek-official / deepseek-flash` default.
+ModelCatalog _withHealthyDefaultSelection(ModelCatalog catalog) {
+  final current = catalog.defaultSelection;
+  final currentValid =
+      current != null &&
+      catalog.routableProviders.contains(current.provider) &&
+      !deprecatedModelMigrations.containsKey(current.model) &&
+      isValidModelSelection(catalog, current);
+  if (currentValid) return catalog;
+
+  ProviderGroup? fallbackGroup;
+  for (final group in catalog.groups) {
+    if (group.id != 'deepseek-official' &&
+        catalog.routableProviders.contains(group.id) &&
+        group.models.isNotEmpty) {
+      fallbackGroup = group;
+      break;
+    }
+  }
+  fallbackGroup ??= [
+    for (final group in catalog.groups)
+      if (catalog.routableProviders.contains(group.id) && group.models.isNotEmpty) group,
+  ].firstOrNull;
+
+  if (fallbackGroup == null) return catalog;
+  final preferredModel = fallbackGroup.models.firstWhere(
+    (m) => !deprecatedModelMigrations.containsKey(m.id),
+    orElse: () => fallbackGroup!.models.first,
+  );
+  final nextDefault = ModelSelection(
+    provider: fallbackGroup.id,
+    model: preferredModel.id,
+    reasoningEffort: null,
+  );
+  return ModelCatalog(
+    defaultSelection: nextDefault,
+    routableProviders: catalog.routableProviders,
+    groups: catalog.groups,
+    failures: catalog.failures,
+  );
 }

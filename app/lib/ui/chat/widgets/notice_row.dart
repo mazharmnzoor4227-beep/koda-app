@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import '../../providers/providers_page.dart';
 import '../../providers/subscription_sheet.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
+import 'message_actions.dart' show copyMessage;
 import 'stream_row.dart';
 import 'turn_failure_text.dart';
 
@@ -177,7 +180,28 @@ class _NoticeRowState extends State<NoticeRow> {
           open: _expanded,
           child: Padding(
             padding: const EdgeInsets.only(left: StreamRow.indent, bottom: 8),
-            child: SelectableText(details ?? '', style: StreamRow.detail(context)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SelectableText(details ?? '', style: StreamRow.detail(context)),
+                if (details != null && details.isNotEmpty)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: dsh.textTertiary,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () => unawaited(copyMessage(context, details)),
+                      icon: const Icon(AppIcons.copy, size: 14),
+                      label: Text(l10n.commonCopy),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -241,7 +265,7 @@ class ErrorBanner extends StatefulWidget {
 }
 
 class _ErrorBannerState extends State<ErrorBanner> with WidgetsBindingObserver {
-  bool _open = false;
+  late bool _open = widget.details != null;
 
   @override
   void initState() {
@@ -273,8 +297,7 @@ class _ErrorBannerState extends State<ErrorBanner> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(ErrorBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Another error folds back up: its details are not the ones opened.
-    if (widget.details != oldWidget.details) _open = false;
+    if (widget.details != oldWidget.details) _open = widget.details != null;
   }
 
   void _toggle() {

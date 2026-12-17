@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/account_state.dart';
 import '../../state/onboarding_state.dart';
+import '../../state/provider_presets.dart';
 import '../account/account_widgets.dart';
 import '../common/progress_halo.dart';
 import '../providers/provider_form_page.dart';
@@ -161,9 +162,11 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
   }
 
   /// The add-provider form over this step; the engine is already starting.
-  Future<void> _otherProvider() async {
+  Future<void> _otherProvider([FreeProviderPreset? preset]) async {
     ref.read(accountProvider.notifier).dismissFailure();
-    final id = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ProviderFormPage()));
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ProviderFormPage(initialPreset: preset)),
+    );
     if (id == null || !mounted) return;
     await ref.read(onboardingPrefsProvider.notifier).setKeySkipped(true);
     widget.onDone();
@@ -235,7 +238,7 @@ class _Choose extends StatelessWidget {
   final AccountState state;
   final VoidCallback onSignIn;
   final VoidCallback onApiKey;
-  final VoidCallback onOther;
+  final void Function([FreeProviderPreset? preset]) onOther;
   final VoidCallback onSkip;
 
   @override
@@ -243,8 +246,6 @@ class _Choose extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final colors = DshColors.of(context);
-    final unsupported = state.phase == AccountPhase.unsupported;
     return OnboardingScaffold(
       children: [
         const Spacer(),
@@ -257,14 +258,14 @@ class _Choose extends StatelessWidget {
         if (state.failure case final failure?) ...[const SizedBox(height: 16), SignInFailureCard(failure: failure)],
         const Spacer(flex: 2),
         const SizedBox(height: 24),
-        FilledButton(onPressed: onOther, child: Text(l10n.shellSignInDeepSeek)),
+        FilledButton(onPressed: () => onOther(FreeProviderPreset.gemini), child: Text(l10n.shellSignInDeepSeek)),
         const SizedBox(height: 10),
-        OutlinedButton(onPressed: onOther, child: Text(l10n.shellUseApiKey)),
+        OutlinedButton(onPressed: () => onOther(FreeProviderPreset.groq), child: Text(l10n.shellUseApiKey)),
         const SizedBox(height: 6),
         // Two equal halves: the quieter ways on.
         Row(
           children: [
-            for (final (label, onTap) in [(l10n.shellOtherProviders, onOther), (l10n.shellSetUpLater, onSkip)])
+            for (final (label, onTap) in [(l10n.shellOtherProviders, () => onOther()), (l10n.shellSetUpLater, onSkip)])
               Expanded(
                 child: TextButton(
                   onPressed: onTap,

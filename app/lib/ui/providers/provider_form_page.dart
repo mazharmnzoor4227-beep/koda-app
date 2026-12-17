@@ -15,6 +15,8 @@ import '../../l10n/l10n.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/model_defaults_state.dart';
 import '../../state/models_state.dart';
+import '../../state/provider_keys.dart';
+import '../../state/provider_presets.dart';
 import '../../state/providers_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -30,24 +32,6 @@ import '../theme/theme.dart';
 import 'provider_model_page.dart';
 import 'provider_widgets.dart';
 
-/// What a model added here starts as: most current models take images and
-/// think. 模型设置 keeps both editable per model.
-const List<String> _newModelInput = ['text', 'image'];
-const Map<String, String?> _newModelEfforts = {'off': null, 'low': 'low', 'medium': 'medium', 'high': 'high'};
-
-/// [spec] with the defaults above for what it leaves unsaid (an endpoint's
-/// own input list wins).
-ProviderModelSpec _withModelDefaults(ProviderModelSpec spec) => ProviderModelSpec(
-  id: spec.id,
-  name: spec.name,
-  contextWindow: spec.contextWindow,
-  maxTokens: spec.maxTokens,
-  input: (spec.input?.isEmpty ?? true) ? _newModelInput : spec.input!,
-  extra: spec.extra.containsKey('reasoningEfforts')
-      ? spec.extra
-      : {...spec.extra, 'reasoningEfforts': _newModelEfforts},
-);
-
 /// Protocol choices, in the adapter's order. 「兼容」 lives in the field label
 /// so all three labels fit one capsule without shrinking.
 const _protocols = [
@@ -59,57 +43,41 @@ const _protocols = [
 /// One-tap presets, grouped as the Models & Providers screen shows them.
 /// [defaultModel] is attached as soon as the preset is picked (and again if
 /// it was removed and a key is pasted), so Save never stops at
-/// "Add at least one model" for a known service. The CLI bridge has no
-/// flagship model of its own: whichever CLI sits behind it names the models,
-/// so they come from Fetch models / manual add, never invented here.
-typedef _Preset = ({String label, String name, String baseUrl, String? defaultModel, int? contextWindow, int? maxTokens});
+/// "Add at least one model" for a known service.
+typedef _Preset = ({
+  FreeProviderPreset id,
+  String label,
+  String name,
+  String baseUrl,
+  String? defaultModel,
+  int? contextWindow,
+  int? maxTokens,
+  List<String> input,
+});
 
-const _freePresets = <_Preset>[
-  (
-    label: 'Gemini',
-    name: 'Google Gemini (Free)',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    defaultModel: 'gemini-3.8-flash',
-    contextWindow: 1048576,
-    maxTokens: 32768,
-  ),
-  (
-    label: 'Groq',
-    name: 'Groq (Free & Fast)',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
-    contextWindow: 131072,
-    maxTokens: 32768,
-  ),
-  (
-    label: 'OpenRouter',
-    name: 'OpenRouter (Free)',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
-    contextWindow: 131072,
-    maxTokens: 16384,
-  ),
-  (label: 'DeepSeek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-chat', contextWindow: 131072, maxTokens: 8192),
-  (label: 'OpenAI', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini', contextWindow: 131072, maxTokens: 16384),
-];
-
-const _cliPresets = <_Preset>[
-  (
-    label: 'CLI Bridge (Antigravity / Gemini CLI)',
-    name: 'Local CLI Bridge',
-    baseUrl: 'http://127.0.0.1:8317/v1',
-    defaultModel: null,
-    contextWindow: null,
-    maxTokens: null,
-  ),
+final _freePresets = <_Preset>[
+  for (final p in FreeProviderPreset.values)
+    (
+      id: p,
+      label: p.label,
+      name: p.displayName,
+      baseUrl: p.baseUrl,
+      defaultModel: p.defaultModel,
+      contextWindow: p.contextWindow,
+      maxTokens: p.maxTokens,
+      input: p.input,
+    ),
 ];
 
 /// Pops with the provider id once saved.
 class ProviderFormPage extends ConsumerStatefulWidget {
-  const ProviderFormPage({super.key, this.existing});
+  const ProviderFormPage({super.key, this.existing, this.initialPreset});
 
   /// Null to add a new provider.
   final CustomProvider? existing;
+
+  /// Preset to preselect when adding a provider from a shortcut row.
+  final FreeProviderPreset? initialPreset;
 
   @override
   ConsumerState<ProviderFormPage> createState() => _ProviderFormPageState();
@@ -236,6 +204,21 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   @override
   void initState() {
     super.initState();
+    if (widget.existing case final existing?) {
+      _models = [
+        for (final m in existing.models)
+          normalizeModelSpecForEndpoint(m, baseUrl: existing.baseUrl),
+      ];
+    } else if (widget.initialPreset case final initial?) {
+      final preset = _freePresets.where((p) => p.id == initial).firstOrNull;
+      if (preset != null) {
+        _preset = preset;
+        _name.text = preset.name;
+        _baseUrl.text = preset.baseUrl;
+        _api = ProviderApi.openaiCompletions;
+        _attachDefaultModel();
+      }
+    }
     _clean = _signature();
   }
 
@@ -298,23 +281,36 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     _keyChanged();
   }
 
+  ProviderModelSpec _withModelDefaults(ProviderModelSpec spec, {bool preserveUser = false}) =>
+      normalizeModelSpecForEndpoint(
+        spec,
+        baseUrl: _baseUrlForRequest(_baseUrl.text, _api),
+        preserveUserNonReasoningEfforts: preserveUser,
+      );
+
   /// Attaches the preset's flagship model if it is not already listed.
   /// Mutates only; callers wrap in setState.
   void _attachDefaultModel() {
     final model = _preset?.defaultModel;
     if (model == null) return;
-    // Migrate a saved deprecated Gemini model and backfill caps in place.
+    final endpointUrl = _baseUrlForRequest(_baseUrl.text, _api);
+    // Migrate saved deprecated models and normalize caps/compat in place.
     _models = [
-      for (final m in _models)
-        if (m.id == 'gemini-2.5-flash')
-          _withModelDefaults(ProviderModelSpec(id: 'gemini-3.8-flash', name: m.name, contextWindow: 1048576, maxTokens: 32768, input: m.input, extra: m.extra))
-        else if (m.id == model && (m.maxTokens == null || (_preset?.maxTokens != null && m.maxTokens! > _preset!.maxTokens!)))
-          _withModelDefaults(ProviderModelSpec(id: m.id, name: m.name, contextWindow: _preset?.contextWindow ?? m.contextWindow, maxTokens: _preset?.maxTokens ?? m.maxTokens, input: m.input, extra: m.extra))
-        else
-          m,
+      for (final m in _models) normalizeModelSpecForEndpoint(m, baseUrl: endpointUrl),
     ];
     if (_models.any((m) => m.id == model)) return;
-    _models = [_withModelDefaults(ProviderModelSpec(id: model, contextWindow: _preset?.contextWindow, maxTokens: _preset?.maxTokens)), ..._models];
+    _models = [
+      normalizeModelSpecForEndpoint(
+        ProviderModelSpec(
+          id: model,
+          contextWindow: _preset?.contextWindow,
+          maxTokens: _preset?.maxTokens,
+          input: _preset?.input,
+        ),
+        baseUrl: endpointUrl,
+      ),
+      ..._models,
+    ];
     _errors = {..._errors}..remove(_F.models);
   }
 
@@ -478,7 +474,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       final picked = await showModelPicker(context, candidates: result.models, added: {for (final m in _models) m.id});
       if (picked == null || picked.isEmpty || !isCurrent()) return;
       setState(() {
-        _models = [..._models, for (final m in picked) _withModelDefaults(m.toSpec())];
+        _models = [..._models, for (final m in picked) _withModelDefaults(m.toSpec(), preserveUser: true)];
         _errors = {..._errors}..remove(_F.models);
       });
     } catch (error) {
@@ -495,7 +491,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     );
     if (id == null || !mounted) return;
     setState(() {
-      _models = [..._models, _withModelDefaults(ProviderModelSpec(id: id))];
+      _models = [..._models, _withModelDefaults(ProviderModelSpec(id: id), preserveUser: true)];
       _errors = {..._errors}..remove(_F.models);
     });
   }
@@ -531,16 +527,50 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     setState(() => _formError = null);
     _showErrors(errors);
     if (errors.isNotEmpty) return;
+    final normalizedUrl = _baseUrlForRequest(_baseUrl.text, _api);
+    final normalizedModels = [
+      for (final m in _models) normalizeModelSpecForEndpoint(m, baseUrl: normalizedUrl),
+    ];
+    setState(() {
+      _models = normalizedModels;
+      _saving = true;
+    });
     final draft = ProviderDraft(
       name: _name.text,
       api: _api,
-      baseUrl: _baseUrlForRequest(_baseUrl.text, _api),
+      baseUrl: normalizedUrl,
       apiKey: key,
-      models: _models,
+      models: normalizedModels,
       headers: _headersForRequest(),
     );
-    setState(() => _saving = true);
     try {
+      var probeKey = key;
+      if (probeKey.isEmpty && _editing != null && ref.read(providerBackendProvider)?.isLocal == true) {
+        final stored = await ref.read(providerKeyVaultProvider).readAll();
+        probeKey = stored[_editing!.id] ?? '';
+      }
+      if (probeKey.isNotEmpty) {
+        final probeHeaders = <String, String>{
+          ...?_editing?.headers,
+          ...?draft.headers,
+        };
+        final probe = await probeProviderCompletion(
+          api: draft.api,
+          baseUrl: draft.baseUrl,
+          apiKey: probeKey,
+          modelId: draft.models.first.id,
+          headers: probeHeaders,
+        );
+        if (!mounted) return;
+        if (!probe.ok) {
+          final hint = probe.hint;
+          final raw = probe.rawError ?? 'Verification request failed.';
+          setState(() {
+            _formError = hint == null ? raw : '$hint\n\nProvider response: $raw';
+          });
+          return;
+        }
+      }
       final id = await ref.read(providerActionsProvider).save(draft, existing: _editing);
       await _selectActive(id);
       if (mounted) Navigator.of(context).pop(id);
@@ -575,13 +605,13 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   Future<void> _selectActive(String id) async {
     if (_models.isEmpty) return;
     final model = _models.first;
-    final efforts = model.extra['reasoningEfforts'];
     final selection = ModelSelection(
       provider: id,
       model: model.id,
-      reasoningEffort: model.id.startsWith('gemini') ? null : (efforts is Map && efforts.containsKey('medium') ? 'medium' : null),
+      reasoningEffort: defaultEffortForModel(model),
     );
     ref.read(pendingModelProvider.notifier).select(selection);
+    ref.invalidate(modelCatalogProvider);
     try {
       final catalog = await ref.read(modelCatalogProvider.future).timeout(const Duration(seconds: 6));
       if (!isValidModelSelection(catalog, selection)) return;
@@ -890,8 +920,43 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
               child: _formError == null
                   ? const SizedBox(width: double.infinity)
                   : Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                      child: Text(_formError!, style: theme.textTheme.bodySmall?.copyWith(color: colors.danger)),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: colors.dangerContainer,
+                          shape: Squircle.border(AppShape.md),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SelectableText(
+                                _formError!,
+                                style: theme.textTheme.bodySmall?.copyWith(color: colors.onDangerContainer),
+                              ),
+                              Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: colors.onDangerContainer,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  onPressed: () {
+                                    Clipboard.setData(ClipboardData(text: _formError!));
+                                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                      SnackBar(content: Text(l10n.commonCopied)),
+                                    );
+                                  },
+                                  icon: const Icon(AppIcons.copy, size: 16),
+                                  label: Text(l10n.commonCopy),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
             ),
             const SizedBox(height: FormBottomBar.height),

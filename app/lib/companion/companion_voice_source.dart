@@ -23,8 +23,8 @@ import '../speech/deepseek_speech.dart';
 /// API, paid by the signed-in account or the API key (deepseek_speech.dart).
 enum CompanionVoiceSource { deepseek, system, preset, openai, custom }
 
-/// Her style, for services that take one, when the person hasn't written their own.
-const companionVoiceStyleDefault = '用自然、温柔、带一点俏皮的少女语气说，像在陪朋友聊天。';
+/// Style prompt for voice presets that accept instructions when none is set.
+const companionVoiceStyleDefault = 'Speak naturally, clearly, and warmly in a helpful conversational tone.';
 
 /// A voice a preset offers: its id at the service, and what kind it is.
 typedef CompanionPresetVoice = ({String id, String? kind});
@@ -102,42 +102,6 @@ final companionVoicePresets = <CompanionVoicePreset>[
     ),
   ),
   CompanionVoicePreset(
-    id: 'mimo',
-    name: '小米 MiMo',
-    site: 'platform.xiaomimimo.com',
-    styled: true,
-    clones: true,
-    voices: const [
-      (id: '冰糖', kind: 'f'),
-      (id: '茉莉', kind: 'f'),
-      (id: '苏打', kind: 'm'),
-      (id: '白桦', kind: 'm'),
-      (id: 'mimo_default', kind: null),
-      (id: 'Mia', kind: 'f'),
-      (id: 'Chloe', kind: 'f'),
-      (id: 'Milo', kind: 'm'),
-      (id: 'Dean', kind: 'm'),
-    ],
-    // Chat completions, not /audio/speech: the line is the assistant's message,
-    // the style the user's; the audio comes back as base64 WAV (24 kHz PCM16).
-    // A recording in place of the voice id means the cloning model.
-    build: (base, key, voice, style) => base.copyWith(
-      source: CompanionVoiceSource.custom,
-      customUrl: 'https://api.xiaomimimo.com/v1/chat/completions',
-      customPost: true,
-      customHeaders: 'api-key: $key\nAuthorization: Bearer $key',
-      customBody: _jsonText({
-        'model': voice.startsWith('data:') ? 'mimo-v2.5-tts-voiceclone' : 'mimo-v2.5-tts',
-        'messages': [
-          {'role': 'user', 'content': style},
-          {'role': 'assistant', 'content': '{text}'},
-        ],
-        'audio': {'format': 'wav', 'voice': voice},
-      }),
-      customField: 'choices.0.message.audio.data',
-    ),
-  ),
-  CompanionVoicePreset(
     id: 'openai',
     name: 'OpenAI',
     site: 'platform.openai.com',
@@ -164,53 +128,6 @@ final companionVoicePresets = <CompanionVoicePreset>[
       openaiInstructions: style,
     ),
   ),
-  CompanionVoicePreset(
-    id: 'siliconflow',
-    name: '硅基流动',
-    site: 'cloud.siliconflow.cn',
-    voices: const [
-      (id: 'claire', kind: 'f'),
-      (id: 'diana', kind: 'f'),
-      (id: 'anna', kind: 'f'),
-      (id: 'bella', kind: 'f'),
-      (id: 'alex', kind: 'm'),
-      (id: 'benjamin', kind: 'm'),
-      (id: 'charles', kind: 'm'),
-      (id: 'david', kind: 'm'),
-    ],
-    build: (base, key, voice, style) => base.copyWith(
-      source: CompanionVoiceSource.openai,
-      openaiBase: 'https://api.siliconflow.cn/v1',
-      openaiKey: key,
-      openaiModel: 'FunAudioLLM/CosyVoice2-0.5B',
-      // A voice of its own (speech:…) is sent as it is.
-      openaiVoice: voice.contains(':') ? voice : 'FunAudioLLM/CosyVoice2-0.5B:$voice',
-      openaiInstructions: '',
-    ),
-  ),
-  CompanionVoicePreset(
-    id: 'bailian',
-    name: '阿里云百炼',
-    site: 'bailian.console.aliyun.com',
-    voices: const [
-      (id: 'Cherry', kind: 'f'),
-      (id: 'Ethan', kind: 'm'),
-      (id: 'Jennifer', kind: 'f'),
-      (id: 'Ryan', kind: 'm'),
-    ],
-    // Qwen-TTS (Beijing region): the reply links to a WAV for 24 hours.
-    build: (base, key, voice, style) => base.copyWith(
-      source: CompanionVoiceSource.custom,
-      customUrl: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
-      customPost: true,
-      customHeaders: 'Authorization: Bearer $key',
-      customBody: _jsonText({
-        'model': 'qwen3-tts-flash',
-        'input': {'text': '{text}', 'voice': voice},
-      }),
-      customField: 'output.audio.url',
-    ),
-  ),
 ];
 
 CompanionVoicePreset companionVoicePreset(String id) =>
@@ -223,7 +140,7 @@ class CompanionVoiceSettings {
     this.follow = false,
     this.source = CompanionVoiceSource.system,
     this.deepseekVoice = 'stella',
-    this.preset = 'mimo',
+    this.preset = 'gemini',
     this.presetKeys = const {},
     this.presetVoices = const {},
     this.presetStyle = '',
@@ -609,13 +526,47 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
   var bytes = response.bodyBytes;
   final field = settings.source == CompanionVoiceSource.custom ? settings.customField.trim() : '';
   if (field.isNotEmpty) bytes = await _fromJson(bytes, field, client, timeout);
-  final kind = companionAudioKind(bytes);
+  var kind = companionAudioKind(bytes);
   // A JSON or HTML error page that came back as 200.
   if (kind == 'bin' && bytes.isNotEmpty && (bytes.first == 0x7B || bytes.first == 0x3C)) {
     throw const CompanionVoiceError('not audio');
   }
   if (bytes.isEmpty) throw const CompanionVoiceError('empty reply');
+  // Gemini TTS returns raw 24 kHz 16-bit mono linear PCM without a RIFF container.
+  if (kind == 'bin' &&
+      settings.source == CompanionVoiceSource.custom &&
+      settings.customUrl.contains('generativelanguage.googleapis.com')) {
+    bytes = _wrapPcm24kMonoWav(bytes);
+    kind = 'wav';
+  }
   return CompanionVoiceAudio(bytes, kind);
+}
+
+Uint8List _wrapPcm24kMonoWav(Uint8List pcm) {
+  const sampleRate = 24000;
+  const channels = 1;
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * channels * bitsPerSample ~/ 8;
+  const blockAlign = channels * bitsPerSample ~/ 8;
+  final dataLen = pcm.length;
+  final header = ByteData(44);
+  header.setUint32(0, 0x52494646, Endian.big); // "RIFF"
+  header.setUint32(4, 36 + dataLen, Endian.little);
+  header.setUint32(8, 0x57415645, Endian.big); // "WAVE"
+  header.setUint32(12, 0x666d7420, Endian.big); // "fmt "
+  header.setUint32(16, 16, Endian.little); // PCM fmt chunk size
+  header.setUint16(20, 1, Endian.little); // AudioFormat = PCM
+  header.setUint16(22, channels, Endian.little);
+  header.setUint32(24, sampleRate, Endian.little);
+  header.setUint32(28, byteRate, Endian.little);
+  header.setUint16(32, blockAlign, Endian.little);
+  header.setUint16(34, bitsPerSample, Endian.little);
+  header.setUint32(36, 0x64617461, Endian.big); // "data"
+  header.setUint32(40, dataLen, Endian.little);
+  final out = Uint8List(44 + dataLen);
+  out.setRange(0, 44, header.buffer.asUint8List());
+  out.setRange(44, 44 + dataLen, pcm);
+  return out;
 }
 
 /// One sentence from DeepSeek, as a WAV (her mouth reads its loudness).

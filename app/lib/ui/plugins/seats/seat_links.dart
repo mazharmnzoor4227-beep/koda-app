@@ -17,7 +17,6 @@ import '../../theme/app_icons.dart';
 import '../../web/dsh_web_launcher.dart';
 import '../../web/web_target.dart';
 import 'plugin_seat_page.dart';
-import 'seat_island.dart' show seatIslandLabels;
 
 /// Opens DSH Web on a target (in 网页模式 the web home itself goes there);
 /// tests swap it for a recorder.
@@ -128,15 +127,10 @@ SeatRowEntry seatRowEntry(WidgetRef ref, SeatContext seat, SeatItem item, {requi
       open: (context) => Navigator.of(context).push(PluginSeatPage.route(title: title, request: page)),
     );
   }
-  final bundle = seatBundleOf(ref.watch(installedPluginsProvider.select((s) => s.value)), o.package);
-  final target = seatWebTarget(
-    o,
-    sessionId: seat.sessionId,
-    bundle: bundle,
-    labels: seatIslandLabels([item], ref.watch(bridgeInventoryProvider.select((s) => s.value))),
-  );
-  return SeatRowEntry(web: true, open: (context) => ref.read(seatWebOpenerProvider)(context, ref, target));
+  return const SeatRowEntry(web: false, open: _noOpSeatOpen);
 }
+
+void _noOpSeatOpen(BuildContext _) {}
 
 /// The seats' "open in DSH Web" entry (`SeatRenderers.webLink`).
 ///
@@ -152,7 +146,6 @@ class SeatWebLink extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
     final o = item.occupant;
     final bundle = seatBundleOf(ref.watch(installedPluginsProvider.select((s) => s.value)), o.package);
     if (item.configNamespace case final ns?) {
@@ -162,34 +155,27 @@ class SeatWebLink extends ConsumerWidget {
     }
     final name = seatEntryTitle(o, inventory: ref.watch(seatInventoryProvider), bundle: bundle);
     if (seat.placement == SeatPlacement.page || seat.placement == SeatPlacement.overlay) {
-      final target = seatWebTarget(
-        o,
-        sessionId: seat.sessionId,
-        bundle: bundle,
-        labels: seatIslandLabels([item], ref.watch(bridgeInventoryProvider.select((s) => s.value))),
-      );
       // Like the pages' empty states: centred, a little high.
       return Align(
         alignment: const Alignment(0, -0.5),
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: EmptyView(
-            icon: AppIcons.webApp,
+            icon: AppIcons.plugin,
             title: name,
-            actionLabel: l10n.commonOpenInWeb,
-            onAction: () => ref.read(seatWebOpenerProvider)(context, ref, target),
+            message: 'This plugin panel runs inside its host configuration.',
           ),
         ),
       );
     }
     final config = o.slot == Slots.bundleConfig || o.slot == Slots.rowConfig;
     final entry = seatRowEntry(ref, seat, item, title: config ? (bundle?.title() ?? name) : name);
+    final playable = entry.open != _noOpSeatOpen;
     return ListPageRow(
       icon: config ? AppIcons.configure : AppIcons.plugin,
       title: config ? seatConfigTitle(o, bundle: bundle) : name,
-      meta: entry.web ? l10n.commonWeb : null,
-      chevron: true,
-      onTap: () => entry.open(context),
+      chevron: playable,
+      onTap: playable ? () => entry.open(context) : null,
     );
   }
 }

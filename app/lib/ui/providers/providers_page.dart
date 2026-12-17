@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../state/account_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/models_state.dart';
+import '../../state/provider_presets.dart';
 import '../../state/providers_state.dart';
 import '../../state/read_list_cache.dart';
 import '../../state/read_list_identity.dart';
@@ -170,24 +171,26 @@ class _FreeProviders extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProviderFormPage()));
+    void open(FreeProviderPreset preset) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ProviderFormPage(initialPreset: preset)),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: ListPageCard(
         title: 'Free & Fast',
         children: [
-          for (final (name, sub) in const [
-            ('Gemini', 'Free key · live call + chat'),
-            ('Groq', 'Free & fast key'),
-            ('OpenRouter', 'Free models key'),
-            ('OpenAI', 'API key'),
+          for (final (name, sub, preset) in const [
+            ('Gemini', 'Free key · live call + chat', FreeProviderPreset.gemini),
+            ('Groq', 'Free & fast key', FreeProviderPreset.groq),
+            ('OpenRouter', 'Free models key', FreeProviderPreset.openrouter),
+            ('OpenAI', 'API key', FreeProviderPreset.openai),
           ])
             ListPageRow(
               leading: Monogram(name),
               title: name,
               subtitle: sub,
               chevron: true,
-              onTap: open,
+              onTap: () => open(preset),
             ),
         ],
       ),

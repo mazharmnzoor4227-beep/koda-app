@@ -21,6 +21,9 @@ import '../../speech/deepseek_speech.dart';
 import '../../speech/speech_settings.dart';
 import '../../state/account_state.dart';
 import '../../state/android_features.dart' show operatingSystemProvider;
+import '../../state/provider_presets.dart';
+import '../../state/shared_gemini_key.dart';
+import '../providers/provider_form_page.dart';
 import '../providers/provider_widgets.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
@@ -65,15 +68,27 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
 
   CompanionSpeaker get _speaker => ref.read(widget.shared ? speechSpeakerProvider : companionSpeakerProvider);
 
-  /// What actually speaks: hers may be 朗读's.
+  /// What actually speaks: hers may be 朗读's, reusing the saved Gemini key.
   CompanionVoiceSettings _speaking(CompanionVoiceSettings s) {
-    if (widget.shared) return s;
-    if (ref.read(operatingSystemProvider) == 'ohos') {
-      return s.copyWith(source: CompanionVoiceSource.system, follow: false, cloneOn: false);
+    var effective = s;
+    if (!widget.shared) {
+      if (ref.read(operatingSystemProvider) == 'ohos') {
+        return s.copyWith(source: CompanionVoiceSource.system, follow: false, cloneOn: false);
+      }
+      if (s.follow) {
+        final shared = ref.read(speechVoiceSettingsProvider);
+        effective = (shared ?? const CompanionVoiceSettings(source: CompanionVoiceSource.system)).copyWith(on: s.on);
+      }
     }
-    if (!s.follow) return s;
-    final shared = ref.read(speechVoiceSettingsProvider);
-    return (shared ?? const CompanionVoiceSettings(source: CompanionVoiceSource.deepseek)).copyWith(on: s.on);
+    if (effective.source == CompanionVoiceSource.preset &&
+        effective.preset == 'gemini' &&
+        effective.presetKey.trim().isEmpty) {
+      final sharedKey = ref.read(sharedGeminiKeyProvider).value;
+      if (sharedKey != null && sharedKey.isNotEmpty) {
+        effective = effective.copyWith(presetKeys: {...effective.presetKeys, 'gemini': sharedKey});
+      }
+    }
+    return effective;
   }
 
   CompanionVoiceSettings? _seen;
@@ -452,13 +467,37 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
           SettingsSection(
             footer: Text(l10n.companionVoicePrivacy),
             children: [
+              if (s.presetInfo.id == 'gemini')
+                Builder(
+                  builder: (context) {
+                    final sharedKey = ref.watch(sharedGeminiKeyProvider).value;
+                    final hasKey = sharedKey != null && sharedKey.isNotEmpty;
+                    return SettingsTile(
+                      title: hasKey ? 'Using saved Gemini key from Models' : 'Gemini key required',
+                      subtitle: hasKey
+                          ? 'One Gemini key powers Chat, Live Call, and Read-Aloud.'
+                          : 'Tap to add a free Gemini key in Models > Gemini',
+                      chevron: true,
+                      onTap: () => unawaited(
+                        Navigator.of(context)
+                            .push(
+                              MaterialPageRoute<String>(
+                                builder: (_) => const ProviderFormPage(initialPreset: FreeProviderPreset.gemini),
+                              ),
+                            )
+                            .then((_) => ref.invalidate(sharedGeminiKeyProvider)),
+                      ),
+                    );
+                  },
+                ),
               FormFieldGroup(
                 children: [
-                  FormFieldBlock(
-                    label: 'API Key',
-                    helper: l10n.companionVoiceKeyWhere(s.presetInfo.site),
-                    child: _text(_presetKey, hint: 'sk-…', secret: true),
-                  ),
+                  if (s.presetInfo.id != 'gemini')
+                    FormFieldBlock(
+                      label: 'API Key',
+                      helper: l10n.companionVoiceKeyWhere(s.presetInfo.site),
+                      child: _text(_presetKey, hint: 'sk-…', secret: true),
+                    ),
                   if (s.presetInfo.clones && !widget.shared)
                     FormFieldBlock(
                       label: l10n.companionVoiceVoice,

@@ -8,8 +8,6 @@
 // (assets/web/dsh_web_state.js). Switching therefore lands on the same
 // conversation on the same host.
 
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,36 +34,21 @@ class UiModeState {
   final UiMode mode;
   final bool loaded;
 
-  bool get web => mode == UiMode.web;
+  bool get web => false;
 }
 
 class UiModeController extends Notifier<UiModeState> {
   static const key = 'ui.mode';
 
   @override
-  UiModeState build() {
-    unawaited(_load());
-    return const UiModeState();
-  }
+  UiModeState build() => const UiModeState(mode: UiMode.native, loaded: true);
 
-  Future<void> _load() async {
-    var mode = UiMode.native;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      mode = UiMode.values.asNameMap()[prefs.getString(key)] ?? UiMode.native;
-    } catch (_) {
-      // No preferences backend (tests) or an unreadable store: native.
-    }
-    // A switch made while reading back wins over the stored value.
-    if (!state.loaded) state = UiModeState(mode: mode, loaded: true);
-  }
-
-  /// Switches and remembers it for the next launch.
+  /// Switches and remembers it for the next launch (native-only in KODA).
   Future<void> set(UiMode mode) async {
-    state = UiModeState(mode: mode, loaded: true);
+    state = const UiModeState(mode: UiMode.native, loaded: true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, mode.name);
+      await prefs.setString(key, UiMode.native.name);
     } catch (_) {}
   }
 }

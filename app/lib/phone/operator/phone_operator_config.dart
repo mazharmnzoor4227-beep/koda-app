@@ -111,7 +111,8 @@ Map<String, Object?> _knownCompatibility(Uri endpoint) {
       'supportsReasoningEffort': false,
       'supportsStore': false,
     },
-    'openrouter.ai' => {'thinkingFormat': 'openrouter'},
+    'openrouter.ai' => {'thinkingFormat': 'openrouter', 'supportsStore': false, 'maxTokensField': 'max_tokens'},
+    'api.groq.com' => {'supportsStore': false, 'maxTokensField': 'max_tokens'},
     'api.moonshot.ai' || 'api.moonshot.cn' || 'integrate.api.nvidia.com' || 'gateway.ai.cloudflare.com' => {
       'maxTokensField': 'max_tokens',
       'supportsReasoningEffort': false,

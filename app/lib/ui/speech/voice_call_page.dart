@@ -57,6 +57,7 @@ import 'call/call_backdrop.dart';
 import 'call/call_parts.dart';
 import 'call/call_transcript.dart';
 import 'call/call_visuals.dart';
+import '../../state/shared_gemini_key.dart';
 import 'gemini_live_call_page.dart';
 import 'speech_ui.dart';
 
@@ -69,10 +70,12 @@ Future<void> openChatCall(
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   container.read(readAloudProvider.notifier).stop();
+  final sharedKey = await container.read(sharedGeminiKeyProvider.future);
+  if (!context.mounted) return;
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => const GeminiLiveCallPage(),
+      builder: (_) => GeminiLiveCallPage(initialApiKey: sharedKey),
     ),
   );
 }

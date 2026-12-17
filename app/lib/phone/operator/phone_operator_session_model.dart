@@ -19,23 +19,65 @@ Future<PhoneOperatorModel?> loadPhoneOperatorModel(Ref ref, String sessionId) as
   if (connection == null) return null;
   final client = connection.client;
   final preferred = await ref.read(phoneOperatorModelPreferenceProvider.future);
-  if (!ref.mounted || preferred == null) return null;
+  if (!ref.mounted) return null;
   final officialKey = ref.read(settingsProvider).apiKey;
   final vault = ref.read(providerKeyVaultProvider);
-  final (projections, catalog) = await (client.projections(sessionId), client.listModels()).wait;
-  if (projections == null) return null;
-  final model = findModel(catalog, preferred);
-  if (model == null) return null;
-  if (model.provider == 'deepseek-official') {
-    if (officialKey.trim().isEmpty) return null;
-    final section = await client.settingsSection('llm-deepseek');
-    return officialPhoneOperatorModel(model, officialKey, verified: await _officialEndpoint(client, section?.value));
+  final (projections, catalog, section) = await (
+    client.projections(sessionId),
+    client.listModels(),
+    client.settingsSection(piAiSettingsNs),
+  ).wait;
+  if (!ref.mounted || projections == null) return null;
+
+  final providerSettings = section == null ? null : ProviderSettings.fromSection(section);
+  final storedKeys = await vault.readAll();
+  final lookupCache = <String, PhoneOperatorModelLookup?>{};
+  bool? officialVerified;
+
+  Future<PhoneOperatorModel?> tryModel(ModelInfo? model) async {
+    if (model == null) return null;
+    if (model.provider == 'deepseek-official') {
+      if (officialKey.trim().isEmpty) return null;
+      officialVerified ??= await _officialEndpoint(client, (await client.settingsSection('llm-deepseek'))?.value);
+      return officialPhoneOperatorModel(model, officialKey, verified: officialVerified!);
+    }
+    final profile = providerSettings?.byRoute(model.provider);
+    if (profile == null || !keyedPhoneOperatorRoute(profile)) return null;
+    final lookup = lookupCache.containsKey(profile.route)
+        ? lookupCache[profile.route]
+        : (lookupCache[profile.route] = await _localRoute(profile, Future.value(storedKeys), section));
+    return lookup?.call(model);
   }
-  final section = await client.settingsSection(piAiSettingsNs);
-  final profile = section == null ? null : ProviderSettings.fromSection(section).byRoute(model.provider);
-  if (profile == null || !keyedPhoneOperatorRoute(profile)) return null;
-  final lookup = await _localRoute(profile, vault.readAll(), section);
-  return lookup?.call(model);
+
+  final candidates = <ModelSelection>[
+    ?preferred,
+    ?projections.nextModel,
+    ?catalog.defaultSelection,
+  ];
+  for (final selection in candidates) {
+    final resolved = await tryModel(findModel(catalog, selection));
+    if (resolved != null) return resolved;
+  }
+
+  // Fallback when no operator preference is saved yet: prefer Gemini custom
+  // routes first, then any other bound local custom route, then DeepSeek.
+  final geminiRoutes = <String>{
+    for (final p in providerSettings?.profiles ?? const <ProviderProfile>[])
+      if ((p.baseUrl ?? '').toLowerCase().contains('generativelanguage.googleapis.com')) p.route,
+  };
+  final orderedModels = <ModelInfo>[
+    for (final m in catalog.models)
+      if (geminiRoutes.contains(m.provider)) m,
+    for (final m in catalog.models)
+      if (!geminiRoutes.contains(m.provider) && m.provider != 'deepseek-official') m,
+    for (final m in catalog.models)
+      if (m.provider == 'deepseek-official') m,
+  ];
+  for (final model in orderedModels) {
+    final resolved = await tryModel(model);
+    if (resolved != null) return resolved;
+  }
+  return null;
 }
 
 Future<bool> _officialEndpoint(DshClient client, Map<String, Object?>? settings) async {
@@ -52,8 +94,36 @@ Future<PhoneOperatorModelLookup?> _localRoute(
   Future<Map<String, String>> keys,
   SettingsSection? section,
 ) async {
-  final (stored, binding) = await (keys, const PhoneOperatorCredentialStore().read(profile.route)).wait;
-  return bindPhoneOperatorRoute(profile, stored[profile.route], binding, _providerCompat(section, profile.route));
+  const store = PhoneOperatorCredentialStore();
+  var (stored, binding) = await (keys, store.read(profile.route)).wait;
+  final key = stored[profile.route];
+  final baseUrl = profile.baseUrl ?? '';
+  if (binding == null && key != null && key.isNotEmpty && baseUrl.isNotEmpty) {
+    final api = ProviderApi.fromWire(profile.api);
+    final keyRef = profile.apiKeyEnv;
+    if (api != null && keyRef != null && keyRef.isNotEmpty) {
+      binding = PhoneOperatorCredentialBinding.saved(
+        api: api,
+        baseUrl: baseUrl,
+        keyRef: keyRef,
+        key: key,
+        headers: profile.headers,
+      );
+      if (binding != null) {
+        try {
+          await store.save(
+            profile.route,
+            api: api,
+            baseUrl: baseUrl,
+            keyRef: keyRef,
+            key: key,
+            headers: profile.headers,
+          );
+        } catch (_) {}
+      }
+    }
+  }
+  return bindPhoneOperatorRoute(profile, key, binding, _providerCompat(section, profile.route));
 }
 
 /// Lists models the phone can call directly using this device's configuration.

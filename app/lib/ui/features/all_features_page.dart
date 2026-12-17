@@ -61,18 +61,21 @@ class AllFeaturesPage extends ConsumerWidget {
         ? null
         : ref.watch(sessionsProvider).value?.where((s) => s.sessionId == sessionId).firstOrNull?.projections.title;
 
-    void openWeb(FeatureItem item) => ref.read(dshWebOpenerProvider)(context, ref, item.webFor(sessionId)!);
     void open(FeatureItem item) {
       if (item.native case final page?) {
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page(sessionId)));
       } else if (item.action case final action?) {
         unawaited(Future.sync(() => action(context, ref, sessionId)));
-      } else {
-        openWeb(item);
       }
     }
 
-    final List<FeatureSection> all = sections ?? ref.watch(featureSectionsProvider);
+    final List<FeatureSection> rawSections = sections ?? ref.watch(featureSectionsProvider);
+    final all = <FeatureSection>[
+      for (final section in rawSections)
+        if ([for (final item in section.items) if (item.native != null || item.action != null) item] case final items
+            when items.isNotEmpty || section.id == settingsFeatureSection)
+          FeatureSection(section.title, items, id: section.id, note: section.note),
+    ];
     final page = AppPage.list(
       title: l10n.catalogAllFeatures,
       subtitle: Text(l10n.catalogAllFeaturesSubtitle),
@@ -87,7 +90,6 @@ class AllFeaturesPage extends ConsumerWidget {
                   item: item,
                   enabled: !item.needsSession || sessionId != null,
                   onOpen: () => open(item),
-                  onOpenWeb: item.hasNative && item.web != null ? () => openWeb(item) : null,
                 ),
             ],
           ),

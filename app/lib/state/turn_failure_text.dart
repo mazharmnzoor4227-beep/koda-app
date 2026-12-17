@@ -11,6 +11,8 @@ const modelRefusalCodes = {'CLIENT_UPGRADE_REQUIRED', 'MODEL_UNSUPPORTED', 'UNSU
 /// A 403 is a key that may well be fine but isn't allowed this.
 final _forbidden = RegExp(r'\b403\b|permission[_ ](denied|error)', caseSensitive: false);
 
+final _notFound = RegExp(r'\b404\b|not[_ ]found|unknown[_ ]model|model.*does not exist', caseSensitive: false);
+
 /// 一轮出错时说明行上的短句,按错误码给;后端原文放在点开的详情里。
 String turnFailureText(String? code, {String? message}) => switch (code) {
   'AUTH' when message != null && _forbidden.hasMatch(message) => appL10n.chatErrForbidden,
@@ -28,7 +30,10 @@ String turnFailureText(String? code, {String? message}) => switch (code) {
   'EMPTY_RESPONSE' => appL10n.chatErrModelEmpty,
   // The engine is on the phone (updated with the app) or on the remote host.
   'CLIENT_UPGRADE_REQUIRED' => appL10n.chatErrEngineOutdated,
-  'MODEL_UNSUPPORTED' => appL10n.chatErrModelUnsupported,
+  'MODEL_UNSUPPORTED' || 'UNKNOWN_MODEL' => appL10n.chatErrModelUnsupported,
   'UNSUPPORTED_REASONING_EFFORT' => appL10n.chatErrReasoningEffortUnsupported,
+  'INVALID_REQUEST' || 'INVALID_CONFIG' || 'PI_AI_ERROR' when message != null && _notFound.hasMatch(message) =>
+    appL10n.chatErrModelUnsupported,
+  'INVALID_REQUEST' || 'INVALID_CONFIG' => 'Provider rejected the request (check model, token limit, or key settings)',
   _ => appL10n.chatErrTurn,
 };

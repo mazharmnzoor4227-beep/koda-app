@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../companion/companion_voice.dart';
 import '../companion/companion_voice_source.dart';
+import '../state/provider_keys.dart';
+import '../state/providers_state.dart';
+import '../state/shared_gemini_key.dart';
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
 import 'speech_out.dart';
@@ -47,6 +50,7 @@ class ReadAloudController extends Notifier<ReadAloudState> {
     final reading = state.id;
     stop();
     if (reading == messageId) return;
+    if (ref.read(liveCallActiveProvider)) return;
     // Keys and tokens were masked by the caller (readAloudReply).
     final text = speakable(markdown);
     if (text.isEmpty) {
@@ -56,14 +60,53 @@ class ReadAloudController extends Notifier<ReadAloudState> {
     state = ReadAloudState(id: messageId, phase: ReadAloudPhase.loading);
     final run = ++_run;
     // The chosen voice, once the settings have been read (never a guess).
-    final settings = await ref.read(speechVoiceSettingsProvider.notifier).ready();
-    if (run != _run || !ref.mounted) return;
+    var settings = await ref.read(speechVoiceSettingsProvider.notifier).ready();
+    if (run != _run || !ref.mounted || ref.read(liveCallActiveProvider)) return;
+
+    // Never default Read-Aloud to DeepSeek. Reuse the shared Gemini key from
+    // Models > Gemini automatically for Gemini TTS, or fall back to phone TTS.
+    final wantsAutoGemini =
+        settings.source == CompanionVoiceSource.system ||
+        settings.source == CompanionVoiceSource.deepseek ||
+        (settings.source == CompanionVoiceSource.preset &&
+            settings.preset == 'gemini' &&
+            settings.presetKey.trim().isEmpty);
+    if (wantsAutoGemini) {
+      final sharedKey = await resolveSharedGeminiKey(
+        backend: ref.read(providerBackendProvider),
+        vault: ref.read(providerKeyVaultProvider),
+      );
+      if (run != _run || !ref.mounted || ref.read(liveCallActiveProvider)) return;
+      if (sharedKey != null && sharedKey.isNotEmpty) {
+        final voice = settings.presetVoices['gemini']?.trim();
+        final style = settings.presetStyle.trim().isEmpty ? companionVoiceStyleDefault : settings.presetStyle.trim();
+        settings = companionVoicePreset('gemini').build(
+          settings,
+          sharedKey,
+          (voice != null && voice.isNotEmpty) ? voice : 'Kore',
+          style,
+        );
+      } else {
+        settings = settings.copyWith(source: CompanionVoiceSource.system);
+      }
+    }
+
     final speaker = ref.read(speechSpeakerProvider);
     if (settings.source != CompanionVoiceSource.deepseek && !await speaker.ready(settings)) {
-      if (run != _run || !ref.mounted) return;
-      state = const ReadAloudState();
-      onError?.call(const ReadAloudNotSetUp());
-      return;
+      if (settings.source != CompanionVoiceSource.system) {
+        settings = settings.copyWith(source: CompanionVoiceSource.system);
+        if (!await speaker.ready(settings)) {
+          if (run != _run || !ref.mounted) return;
+          state = const ReadAloudState();
+          onError?.call(const ReadAloudNotSetUp());
+          return;
+        }
+      } else {
+        if (run != _run || !ref.mounted) return;
+        state = const ReadAloudState();
+        onError?.call(const ReadAloudNotSetUp());
+        return;
+      }
     }
     if (run != _run || !ref.mounted) return;
     final out = speechOutFor(

@@ -20,6 +20,7 @@ import 'hosts_state.dart';
 import 'permission_default_repair.dart';
 import 'provider_backend.dart';
 import 'provider_keys.dart';
+import 'provider_presets.dart';
 import 'settings_state.dart';
 
 /// A connected DSH host: the on-device engine, an SSH host or a relay device.
@@ -146,11 +147,12 @@ class LocalConnectionController extends AsyncNotifier<HostConnection?> {
     if (!r.mounted) return null;
     // Custom providers' keys kept on the phone go back in where the engine
     // lost them; never awaited (the catalog refreshes when they land).
+    final localBackend = ClientProviderBackend(client, isLocal: true, hostLabel: appL10n.commonThisPhone);
+    final vault = r.read(providerKeyVaultProvider);
     unawaited(
-      healProviderKeys(
-        ClientProviderBackend(client, isLocal: true, hostLabel: appL10n.commonThisPhone),
-        r.read(providerKeyVaultProvider),
-      ).catchError((_) => const <String>[]),
+      healProviderKeys(localBackend, vault)
+          .then((_) => migrateSavedProviders(localBackend, vault))
+          .catchError((_) => false),
     );
     // An Auto default an older app saved keeps DSH's permission presets from
     // starting; it comes out once, with a restart.
