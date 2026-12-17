@@ -1257,6 +1257,9 @@ class AgentChatController extends Notifier<AgentChatView> {
     _Problem.tooMany => appL10n.agentOpenTooMany,
     _Problem.notInstalled => appL10n.agentOpenNotInstalled(_label),
     _Problem.signIn => appL10n.agentOpenSignIn(_label),
+    _Problem.rateLimit => _backend == 'acp:opencode'
+        ? 'OpenCode daily free limit reached for this model. Switch to another free model in Agents > OpenCode, wait for the daily reset, or use your saved Gemini API key.'
+        : 'Rate limit or daily quota reached. Switch models, wait a moment, or check your API key.',
     _Problem.timeout => appL10n.agentOpenTimeout,
     _Problem.offline => appL10n.agentBackendOffline,
     _Problem.gone => appL10n.agentOpenGone,
@@ -1279,7 +1282,7 @@ class _Superseded implements Exception {
   const _Superseded();
 }
 
-enum _Problem { tooMany, notInstalled, signIn, timeout, offline, gone, ended, unsure, other }
+enum _Problem { tooMany, notInstalled, signIn, rateLimit, timeout, offline, gone, ended, unsure, other }
 
 final _saysGone = RegExp(
   r'(找不到|未找到).*(会话|转录)|(session|thread|conversation|transcript)[^.]* not found|no conversation found',
@@ -1288,6 +1291,10 @@ final _saysGone = RegExp(
 final _saysNotInstalled = RegExp(r'未安装|未找到|not installed|was not found|command not found|ENOENT', caseSensitive: false);
 final _saysSignIn = RegExp(
   r'未登录|请先登录|not (logged|signed) in|log ?in required|sign in to|unauthori[sz]ed|authentication (failed|required)',
+  caseSensitive: false,
+);
+final _saysRateLimit = RegExp(
+  r'429|rate[ _-]?limit|daily[ _-]?(free )?limit|quota[ _-]?(exceeded|reached|exhausted)|too many requests|free tier limit',
   caseSensitive: false,
 );
 
@@ -1313,6 +1320,7 @@ _Problem _problemOf(Object error) {
         if (_saysGone.hasMatch(message)) return _Problem.gone;
         if (_saysNotInstalled.hasMatch(message)) return _Problem.notInstalled;
         if (_saysSignIn.hasMatch(message)) return _Problem.signIn;
+        if (_saysRateLimit.hasMatch(message)) return _Problem.rateLimit;
     }
     return _Problem.other;
   }

@@ -54,6 +54,8 @@ TALLOC_VERSION="2.5.0"
 SHMEM_VERSION="0.7"
 UBUNTU_EXTRA="${UBUNTU_EXTRA:-tzdata ca-certificates git}"   # extra noble debs (+ dependency closure)
 PYTHON_VERSION="${PYTHON_VERSION:-3.12.15}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-1.19.6}"
+OPENCODE_REGISTRY="${OPENCODE_REGISTRY:-https://registry.npmjs.org}"
 PBS_RELEASE="${PBS_RELEASE:-20261021}"    # astral-sh/python-build-standalone release tag
 COMPRESS="${COMPRESS:-xz}"          # xz | gz
 XZ_PRESET="${XZ_PRESET:-6}"         # 8 MiB dictionary: modest memory for xz-java on phones
@@ -88,6 +90,9 @@ declare -A PIN=(
   [cpython-3.12.15+20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz]=6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772
   # GPL-2.0 source of the proot binary (same archive Termux's build recipe pins); used for COPYING.
   [proot-v5.1.107.105.zip]=d41ccba799f2998b19f13b89cf1bcc756cdd1f264f8d74f41fbf6bcf77990971
+  # MIT standalone OpenCode binary package from npm
+  [opencode-linux-arm64-1.19.6.tgz]=a5931cbf47a2ddd72b966e2e46b7752902026f54d088736337a524ee198232e3
+  [opencode-linux-x64-1.19.6.tgz]=378f7ba827c63e61390e35b9b26336c56b202bfe71a531cd10b488da771321ff
 )
 
 log() { printf '\033[1;34m[runtime %s]\033[0m %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
@@ -254,6 +259,14 @@ python_dist() {  # $1 = aarch64|x86_64; echoes path
   printf '%s' "$dir/$name"
 }
 
+opencode_dist() {  # $1 = node arch (arm64|x64); echoes path
+  local pkg="opencode-linux-$1"
+  local name="${pkg}-${OPENCODE_VERSION}.tgz"
+  local dir="$CACHE/opencode" pin; pin="$(pin_of "$name")"
+  fetch "${OPENCODE_REGISTRY}/${pkg}/-/${name}" "$dir/$name" "$pin"
+  printf '%s' "$dir/$name"
+}
+
 # Node used to run npm on the build host (the official x64 build; never the foreign one).
 host_npm() {
   if [[ "$(uname -m)" == "x86_64" ]]; then
@@ -398,6 +411,7 @@ build_abi() {
   local -a extra_debs=(); mapfile -t extra_debs < "$work/extra-debs.txt"
   [[ ${#extra_debs[@]} -gt 0 ]] || die "Ubuntu package resolution produced nothing"
   local python; python="$(python_dist "$termux_arch")"
+  local opencode; opencode="$(opencode_dist "$node_arch")"
   proot_deb="$(termux_deb proot "$PROOT_VERSION" "$termux_arch")"
   talloc_deb="$(termux_deb libtalloc "$TALLOC_VERSION" "$termux_arch")"
   shmem_deb="$(termux_deb libandroid-shmem "$SHMEM_VERSION" "$termux_arch")"
@@ -475,8 +489,8 @@ PYEOF
   local pnpm_lockfile="$LOCKS/pnpm-$PNPM_VERSION/package-lock.json"
   local inputs_sha
   inputs_sha="$( {
-      echo "$RUNTIME_REVISION $abi $DSH_VERSION $NODE_VERSION $PNPM_VERSION $UBUNTU_VERSION $COMPRESS $XZ_PRESET $XZ_THREADS $PRUNE_DEV_METADATA $SOURCE_DATE_EPOCH $RUNTIME_LAYERS"
-      sha256 "$base"; sha256 "$node"; sha256 "$python"; sha256sum "${extra_debs[@]}" | cut -d' ' -f1
+      echo "$RUNTIME_REVISION $abi $DSH_VERSION $NODE_VERSION $PNPM_VERSION $UBUNTU_VERSION $OPENCODE_VERSION $COMPRESS $XZ_PRESET $XZ_THREADS $PRUNE_DEV_METADATA $SOURCE_DATE_EPOCH $RUNTIME_LAYERS"
+      sha256 "$base"; sha256 "$node"; sha256 "$python"; sha256 "$opencode"; sha256sum "${extra_debs[@]}" | cut -d' ' -f1
       sha256 "$proot_deb"; sha256 "$talloc_deb"; sha256 "$shmem_deb"
       sha256 "$lockfile"; sha256 "$pnpm_lockfile"; sha256 "$HERE/lib/bridge_dependencies.py"
       # Preserve the reviewed pre-OHOS Android identity; changed Android inputs still invalidate it.
@@ -500,7 +514,7 @@ PYEOF
   "${PY[@]}" assemble --abi "$abi" --base "$base" --node "$node" --dsh-prefix "$prefix" --pnpm-prefix "$pnpm_prefix" \
     "${archive_args[@]}" --report "$out/build-report.json" --runtime-info "$runtime_info" \
     --compress "$COMPRESS" --xz-preset "$XZ_PRESET" --threads "$XZ_THREADS" --epoch "$SOURCE_DATE_EPOCH" "${prune[@]}" \
-    "${extra_debs[@]/#/--deb=}" --python "$python" --bridge "$bridge"
+    "${extra_debs[@]/#/--deb=}" --python "$python" --bridge "$bridge" --opencode "$opencode"
 
   local versions
   versions="$(printf '{"runtimeVersion":"%s","dshVersion":"%s","nodeVersion":"%s","pnpmVersion":"%s","ubuntuVersion":"%s","prootVersion":"%s","tallocVersion":"%s","androidShmemVersion":"%s","dshPatches":%s,"dshGoBridge":"%s","build":{"inputsSha256_12":"%s","ubuntuBaseSha256":"%s","nodeSha256":"%s","dshLockSha256":"%s","pnpmIntegrity":"%s","sourceDateEpoch":%s}}' \

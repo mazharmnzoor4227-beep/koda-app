@@ -93,7 +93,7 @@ class DshService : Service() {
                 // 「停止操作」 on the notification: stop the task it was shown for, keep the engine.
                 val taskId = intent.data?.takeIf { it.scheme == PHONE_TASK_SCHEME }?.schemeSpecificPart?.toLongOrNull()
                 // l10n:keep agent stop reason
-                if (taskId != null) PhoneControl.get(this).stopShownTask("用户在通知里停止", taskId)
+                if (taskId != null) PhoneControl.get(this).stopShownTask("Stopped from notification", taskId)
             }
             ACTION_PHONE_PAUSE -> {
                 // 暂停 / 继续 on the live activity (the phone's own island): only the task it was shown for.

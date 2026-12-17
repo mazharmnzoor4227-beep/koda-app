@@ -257,6 +257,23 @@ object GuestSetup {
         throw IOException("Too many instructions links")
     }
 
+    /**
+     * Seeds default OpenCode config with a verified free OpenCode Zen model when no user config exists yet,
+     * so OpenCode works on first run without API keys or terminal login. Never overwrites existing user config.
+     */
+    fun ensureOpenCodeDefaults(rootfs: File) {
+        try {
+            val file = File(rootfs, "root/.config/opencode/opencode.json")
+            if (file.isFile && file.length() > 0L) return
+            file.parentFile?.mkdirs()
+            SafeMode.writeAtomic(
+                file.canonicalFile,
+                """{"\$schema":"https://opencode.ai/config.json","model":"opencode/mimo-v2.6-flash-free","small_model":"opencode/big-pickle"}""" + "\n",
+            )
+        } catch (_: Exception) {
+        }
+    }
+
     /** glibc in the guest reads /etc/resolv.conf; Android has none, so mirror the active network's DNS. */
     fun writeResolvConf(context: Context, rootfs: File): DnsConfigReport =
         writeResolvConfFromNetwork(rootfs, {

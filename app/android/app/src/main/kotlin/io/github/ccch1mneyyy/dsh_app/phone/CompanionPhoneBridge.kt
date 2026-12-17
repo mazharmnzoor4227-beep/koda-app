@@ -35,15 +35,10 @@ internal class CompanionPhoneBridge(
 
     private fun current(run: Run) = attached() && !run.retired && run.epoch == control.companionPhoneEpoch()
 
-    // The native diagnostics tool explicitly requires an engine caller. This
-    // text-only model cannot consume the image required by coordinate actions.
+    // Expose the full single-step Skydive toolset to live voice & wake-word mode
+    // (including tap_xy and screen(image:true) when the accessibility tree alone is insufficient).
     private val tools = PhoneToolCatalog.tools.filter {
-        it.name != PhoneToolCatalog.DIAGNOSTICS && it.name != PhoneToolCatalog.TAP_XY
-    }.map {
-        if (it.name == PhoneToolCatalog.SCREEN) PhoneToolCatalog.Tool(it.name,
-            "读当前屏幕的文字和元素。编号只在本屏有效，background:true 读后台屏。无法核对目标就 handoff。", // l10n:keep agent tool catalog
-            it.properties - "image", it.required)
-        else it
+        it.name != PhoneToolCatalog.DIAGNOSTICS
     }
     private val names = tools.map { it.name }.toSet()
 
@@ -102,24 +97,23 @@ internal class CompanionPhoneBridge(
         if (args == null || key == null || callId == null || name !in names || input == null ||
             (args.keys != setOf("sessionId", "runId", "callId", "name", "arguments") &&
                 args.keys != setOf("sessionId", "runId", "callId", "name", "arguments", "voiceConfirmed"))) {
-            result.success(failure(callId, "手机工具参数不完整，没有执行。")); return // l10n:keep agent error
+            result.success(failure(callId, "Incomplete phone tool arguments; action was not executed.")); return
         }
         if (run == null || !current(run) || key in ended) {
-            result.success(failure(callId, "这一轮已经结束，没有执行手机操作。")); return // l10n:keep agent error
+            result.success(failure(callId, "This voice turn has ended; phone action was not executed.")); return
         }
         if (!run.callIds.add(callId)) {
-            result.success(failure(callId, "此调用已经提交过，不能自动重复操作。")); return // l10n:keep agent error
+            result.success(failure(callId, "Duplicate tool call ignored; not retried automatically.")); return
         }
         val step = AtomicReference<Step?>(null)
         val work = try {
             // Match the JSON numeric/map types used by the original MCP parser.
             @Suppress("UNCHECKED_CAST")
             val normalized = Json.parse(Json.write(input)) as Map<String, Any?>
-            val arguments = if (name == PhoneToolCatalog.SCREEN) normalized + ("image" to false) else normalized
-            control.companionPhoneCall(PhoneCaller(key.session, key.run, callId, 1), name!!, arguments, run.epoch, domain,
+            control.companionPhoneCall(PhoneCaller(key.session, key.run, callId, 1), name!!, normalized, run.epoch, domain,
                 { current(run) }, { reply, publish -> step.set(Step(reply, publish)) }, voiceConfirmed)
         } catch (_: Exception) {
-            result.success(failure(callId, "手机暂时无法接纳这一条，没有重新排队。")); return // l10n:keep agent error
+            result.success(failure(callId, "Could not prepare phone action.")); return
         }
         run.pending++
         val answered = AtomicBoolean(false)
@@ -139,7 +133,7 @@ internal class CompanionPhoneBridge(
             try {
                 work.run()?.let(::deliver)
             } catch (_: Throwable) {
-                deliver(failure(callId, "手机操作结果未知，不能自动重试。")) // l10n:keep agent error
+                deliver(failure(callId, "Phone action outcome unknown; not retried automatically."))
             } finally {
                 main.post { run.pending--; finish(run) }
             }

@@ -21,6 +21,8 @@
 // ```
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -28,11 +30,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
+import '../../share_code/guest_fs.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_install_state.dart';
 import '../../state/agent_settings_state.dart';
 import '../../state/model_channels_state.dart';
 import '../../state/connection_state.dart';
+import '../../state/provider_presets.dart';
+import '../../state/shared_gemini_key.dart';
+import '../providers/provider_form_page.dart';
 import '../bots/bots_page.dart' show BotTag;
 import '../chat/agent/agent_mark.dart';
 import '../chat/agent/agent_mode_sheet.dart' show agentModeHint;
@@ -68,9 +74,27 @@ import 'model_channels_page.dart';
     ? (StatusTone.warn, l10n.agentBackendNeedsLogin)
     : (StatusTone.ok, l10n.agentBackendReady);
 
-/// The agents the Host can install (again) itself; agy only on Linux, which
-/// the Host says when asked.
-const _installable = {'claude', 'codex', 'acp:pi', 'acp:agy'};
+/// ACP agent rows shown directly in the main Agents list (not hidden behind "More").
+const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:gemini', 'acp:qwen'};
+
+/// The agents the Host can install/update itself using bundled/shared runtimes.
+const installableAgentIds = {
+  'claude',
+  'codex',
+  'acp:pi',
+  'acp:opencode',
+  'acp:gemini',
+  'acp:qwen',
+  'acp:agy',
+};
+
+/// Curated OpenCode Zen free models (zero API key or account needed).
+const openCodeFreeModels = <(String id, String label, String note)>[
+  ('opencode/mimo-v2.6-flash-free', 'MiMo v2.6 Flash Free', 'Fast default free coding model'),
+  ('opencode/big-pickle', 'Big Pickle Free', 'OpenCode Zen free reasoning model'),
+  ('opencode/deepseek-v4.1-flash-free', 'DeepSeek v4.1 Flash Free', 'Free fast coding fallback'),
+  ('opencode/nemotron-3.5-lightning-free', 'Nemotron 3.5 Lightning Free', 'Lightweight fast fallback'),
+];
 
 /// Installs [backend] on the active Host and says how it went, if whoever
 /// asked is still on screen (the install itself carries on either way).
@@ -103,7 +127,7 @@ class AgentSettingsPage extends ConsumerWidget {
   /// still has to sign in does that first.
   Future<void> _use(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
     final navigator = Navigator.of(context);
-    if (backend.signInMissing) {
+    if (backend.signInMissing && _id != 'acp:opencode') {
       unawaited(navigator.push(AgentSignInPage.route(_id, choose: true)));
       return;
     }
@@ -149,7 +173,7 @@ class AgentSettingsPage extends ConsumerWidget {
     final keyHint = agentApiKeyHint(l10n, _id);
     final channels = ref.watch(modelChannelsProvider).value;
     final current = ref.watch(agentBackendChoiceProvider) == _id;
-    final canInstall = _installable.contains(_id) || backend.installVersion != null;
+    final canInstall = installableAgentIds.contains(_id) || backend.installVersion != null;
     const gap = SizedBox(height: 24);
 
     return AppPage(
@@ -208,59 +232,65 @@ class AgentSettingsPage extends ConsumerWidget {
               ],
               FeatureNote(l10n.agentsAfterInstall),
             ] else ...[
-              ListPageCard(
-                title: l10n.agentSettingsSignInGroup,
-                children: [
-                  ListPageRow(
-                    icon: AppIcons.account,
-                    title: l10n.agentSettingsSignIn,
-                    subtitle: signIn.text,
-                    trailing: ProviderDot(signIn.tone),
-                    chevron: true,
-                    onTap: () => push(AgentSignInPage.route(_id)),
-                  ),
-                  // The Host's shared channels, where it has them; else the agent's own keys.
-                  if (channels?.targets.any((target) => target.backend == _id) ?? false)
+              if (_id == 'acp:opencode') ...[
+                const _OpenCodeFreeCard(),
+                gap,
+              ] else if (_id == 'acp:gemini' || _id == 'acp:qwen') ...[
+                _EnvApiKeyCard(backendId: _id),
+                gap,
+              ] else ...[
+                ListPageCard(
+                  title: l10n.agentSettingsSignInGroup,
+                  children: [
                     ListPageRow(
-                      icon: AppIcons.apiKey,
-                      title: l10n.agentSettingsChannels,
-                      subtitle: switch ([
-                        for (final channel in channels!.channels)
-                          if (channel.uses.contains(_id)) channel.name,
-                      ]) {
-                        [] => keyHint,
-                        final used => used.join('、'),
-                      },
-                      onTap: () => push(ModelChannelsPage.route(_id)),
-                    )
-                  else if (agentTakesKeys(_id))
-                    ListPageRow(
-                      icon: AppIcons.apiKey,
-                      title: l10n.agentSettingsApi,
-                      subtitle: keys == null || keys.keys.isEmpty
-                          ? keyHint
-                          : l10n.agentSettingsKeysSaved(keys.keys.length),
-                      onTap: () => push(AgentApiKeysPage.route(_id)),
-                    )
-                  else if (agentSignsInPerService(_id))
-                    ListPageRow(
-                      icon: AppIcons.link,
-                      title: l10n.agentProvidersCustom,
-                      subtitle: l10n.agentProvidersCustomHint,
-                      subtitleMaxLines: 2,
-                      onTap: () => push(AgentApiKeysPage.route(_id)),
+                      icon: AppIcons.account,
+                      title: l10n.agentSettingsSignIn,
+                      subtitle: signIn.text,
+                      trailing: ProviderDot(signIn.tone),
+                      chevron: true,
+                      onTap: () => push(AgentSignInPage.route(_id)),
                     ),
-                ],
-              ),
+                    // The Host's shared channels, where it has them; else the agent's own keys.
+                    if (channels?.targets.any((target) => target.backend == _id) ?? false)
+                      ListPageRow(
+                        icon: AppIcons.apiKey,
+                        title: l10n.agentSettingsChannels,
+                        subtitle: switch ([
+                          for (final channel in channels!.channels)
+                            if (channel.uses.contains(_id)) channel.name,
+                        ]) {
+                          [] => keyHint,
+                          final used => used.join(', '),
+                        },
+                        onTap: () => push(ModelChannelsPage.route(_id)),
+                      )
+                    else if (agentTakesKeys(_id))
+                      ListPageRow(
+                        icon: AppIcons.apiKey,
+                        title: l10n.agentSettingsApi,
+                        subtitle: keys == null || keys.keys.isEmpty
+                            ? keyHint
+                            : l10n.agentSettingsKeysSaved(keys.keys.length),
+                        onTap: () => push(AgentApiKeysPage.route(_id)),
+                      )
+                    else if (agentSignsInPerService(_id))
+                      ListPageRow(
+                        icon: AppIcons.link,
+                        title: l10n.agentProvidersCustom,
+                        subtitle: l10n.agentProvidersCustomHint,
+                        subtitleMaxLines: 2,
+                        onTap: () => push(AgentApiKeysPage.route(_id)),
+                      ),
+                  ],
+                ),
+              ],
               gap,
               _NewChatDefaults(backendId: _id, label: backend.label),
               AgentInventoryCard(backendId: _id),
               ListPageCard(
                 children: [
                   ListPageRow(icon: AppIcons.info, title: l10n.commonVersion, value: backend.version ?? '—'),
-                  // Only a missing or too-old agent: installing pins DSH Go's version, which
-                  // would take a newer one the host already has back down.
-                  if (_installable.contains(_id) && (installing || backend.stale))
+                  if (installableAgentIds.contains(_id) && (installing || backend.stale))
                     ListPageRow(
                       icon: AppIcons.refresh,
                       title: installing ? l10n.agentSettingsUpdating : l10n.agentSettingsUpdate,
@@ -407,6 +437,282 @@ class _NewChatDefaults extends ConsumerWidget {
           FeatureNote(l10n.agentSettingsDefaultsHint(label)),
         ],
       ),
+    );
+  }
+}
+
+class _OpenCodeFreeCard extends ConsumerStatefulWidget {
+  const _OpenCodeFreeCard();
+
+  @override
+  ConsumerState<_OpenCodeFreeCard> createState() => _OpenCodeFreeCardState();
+}
+
+class _OpenCodeFreeCardState extends ConsumerState<_OpenCodeFreeCard> {
+  String _activeModel = openCodeFreeModels.first.$1;
+  bool _busy = false;
+  String? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final fs = await GuestFs.local();
+      if (fs == null || !mounted) return;
+      final f = fs.file('/root/.config/opencode/opencode.json');
+      if (f.existsSync()) {
+        final raw = jsonDecode(f.readAsStringSync());
+        if (raw is Map && raw['model'] is String) {
+          setState(() => _activeModel = raw['model'] as String);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _selectModel(String model, {String? geminiKey}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _status = null;
+    });
+    try {
+      final fs = await GuestFs.local();
+      if (fs == null) {
+        if (mounted) setState(() => _status = 'Start or install the local engine first.');
+        return;
+      }
+      final f = fs.file('/root/.config/opencode/opencode.json');
+      f.parent.createSync(recursive: true);
+      Map<String, Object?> data = <String, Object?>{r'$schema': 'https://opencode.ai/config.json'};
+      if (f.existsSync()) {
+        try {
+          final existing = jsonDecode(f.readAsStringSync());
+          if (existing is Map) data = Map<String, Object?>.from(existing);
+        } catch (_) {}
+      }
+      data['model'] = model;
+      final tmp = File('${f.path}.tmp');
+      tmp.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(data)}\n');
+      tmp.renameSync(f.path);
+
+      if (geminiKey != null && geminiKey.trim().isNotEmpty) {
+        final envFile = fs.file('/root/.config/opencode/.env');
+        envFile.parent.createSync(recursive: true);
+        envFile.writeAsStringSync('GEMINI_API_KEY=${geminiKey.trim()}\n');
+      }
+      if (!mounted) return;
+      setState(() {
+        _activeModel = model;
+        _status = geminiKey != null
+            ? 'Switched OpenCode fallback to Gemini using your saved key.'
+            : 'Active OpenCode model set to $model.';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _status = 'Could not update OpenCode config: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _useSavedGeminiFallback() async {
+    final savedKey = await ref.read(sharedGeminiKeyProvider.future);
+    if (!mounted) return;
+    if (savedKey != null && savedKey.trim().isNotEmpty) {
+      await _selectModel('google/gemini-3.8-flash', geminiKey: savedKey);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<String>(builder: (_) => const ProviderFormPage(initialPreset: FreeProviderPreset.gemini)),
+    );
+    if (!mounted) return;
+    ref.invalidate(sharedGeminiKeyProvider);
+    final refreshed = await ref.read(sharedGeminiKeyProvider.future);
+    if (mounted && refreshed != null && refreshed.trim().isNotEmpty) {
+      await _selectModel('google/gemini-3.8-flash', geminiKey: refreshed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListPageCard(
+          title: 'Free OpenCode models (pre-configured)',
+          children: [
+            for (final (id, label, note) in openCodeFreeModels)
+              ListPageRow(
+                icon: AppIcons.model,
+                title: label,
+                subtitle: '$id · $note',
+                chevron: false,
+                trailing: _activeModel == id ? const SelectedMark() : null,
+                onTap: _busy ? null : () => unawaited(_selectModel(id)),
+              ),
+            ListPageRow(
+              icon: AppIcons.apiKey,
+              title: 'Fallback: Use saved Gemini key',
+              subtitle: _activeModel == 'google/gemini-3.8-flash'
+                  ? 'Active fallback: google/gemini-3.8-flash'
+                  : 'Switch to your Gemini key when free daily limits run out',
+              onTap: _busy ? null : () => unawaited(_useSavedGeminiFallback()),
+            ),
+          ],
+        ),
+        if (_status != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(_status!, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        const FeatureNote(
+          'OpenCode Zen free models work immediately without login or an API key. '
+          'Free tiers enforce shared daily usage caps and requests are handled by the free provider; '
+          'if you hit a daily limit, switch to another free model above, wait for reset, or tap the Gemini fallback.',
+        ),
+      ],
+    );
+  }
+}
+
+class _EnvApiKeyCard extends ConsumerStatefulWidget {
+  const _EnvApiKeyCard({required this.backendId});
+
+  final String backendId;
+
+  @override
+  ConsumerState<_EnvApiKeyCard> createState() => _EnvApiKeyCardState();
+}
+
+class _EnvApiKeyCardState extends ConsumerState<_EnvApiKeyCard> {
+  final _ctrl = TextEditingController();
+  bool _hasKey = false;
+  bool _busy = false;
+  String? _status;
+
+  bool get _isGemini => widget.backendId == 'acp:gemini';
+  String get _envPath => _isGemini ? '/root/.gemini/.env' : '/root/.qwen/.env';
+  String get _envVar => _isGemini ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final fs = await GuestFs.local();
+      if (fs == null || !mounted) return;
+      final f = fs.file(_envPath);
+      if (f.existsSync()) {
+        final content = f.readAsStringSync();
+        if (content.contains('$_envVar=') && !content.contains('$_envVar=\n')) {
+          setState(() => _hasKey = true);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveKey(String raw) async {
+    final key = raw.trim();
+    if (key.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _status = null;
+    });
+    try {
+      final fs = await GuestFs.local();
+      if (fs == null) {
+        if (mounted) setState(() => _status = 'Install or start the local engine first.');
+        return;
+      }
+      final f = fs.file(_envPath);
+      f.parent.createSync(recursive: true);
+      final body = _isGemini
+          ? 'GEMINI_API_KEY=$key\n'
+          : 'OPENAI_API_KEY=$key\nDASHSCOPE_API_KEY=$key\nOPENAI_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1\n';
+      f.writeAsStringSync(body);
+      if (!mounted) return;
+      _ctrl.clear();
+      setState(() {
+        _hasKey = true;
+        _status = 'Saved API key cleanly for ${_isGemini ? 'Gemini CLI' : 'Qwen Code'}.';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _status = 'Could not save key: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListPageCard(
+      title: 'Needs your API key',
+      children: [
+        ListPageRow(
+          icon: AppIcons.apiKey,
+          title: _hasKey ? 'API key configured' : 'API key required',
+          subtitle: _isGemini
+              ? 'Uses GEMINI_API_KEY in $_envPath (or reuse your saved Models > Gemini key).'
+              : 'Uses your own Qwen / DashScope API key in $_envPath.',
+          trailing: ProviderDot(_hasKey ? StatusTone.ok : StatusTone.warn),
+        ),
+        if (_isGemini)
+          ListPageRow(
+            icon: AppIcons.selected,
+            title: 'Use saved Gemini key from Models > Gemini',
+            subtitle: 'Copies your saved Gemini key here in one tap',
+            onTap: _busy
+                ? null
+                : () async {
+                    final k = await ref.read(sharedGeminiKeyProvider.future);
+                    if (!mounted) return;
+                    if (k != null && k.trim().isNotEmpty) {
+                      await _saveKey(k);
+                    } else {
+                      setState(() => _status = 'No Gemini key saved yet in Models > Gemini.');
+                    }
+                  },
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ctrl,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: _isGemini ? 'Paste Gemini API key' : 'Paste Qwen / DashScope API key',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : () => unawaited(_saveKey(_ctrl.text)),
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        ),
+        if (_status != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(_status!, style: Theme.of(context).textTheme.bodySmall),
+          ),
+      ],
     );
   }
 }

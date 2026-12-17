@@ -196,6 +196,6 @@ class PhoneTaskJournal(
             ?.let { listOfNotNull(it.scheme, it.host).joinToString("://") }.orEmpty()
 
         // l10n:keep agent storage result
-        const val STORAGE_MESSAGE = "无法保存或读取手机任务记录，本次未执行。请打开 KODA，在「设置 → 手机操控」页顶部的任务记录卡片上点按钮修复（不是系统的无障碍设置页）。"
+        const val STORAGE_MESSAGE = "Could not save or read the phone task journal; action did not run. Open KODA and tap the fix button on the task journal card at the top of Settings > Phone control."
     }
 }

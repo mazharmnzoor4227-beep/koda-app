@@ -721,5 +721,19 @@
   "phoneIosServiceHint": "Starts on demand after approval and stops when done, clearing the system “Automation Running” banner.",
   "phoneIosSetupHint": "Keep LocalDevVPN connected. On first use, allow control for 30 minutes.",
   "phoneIosReturnHint": "Return to this conversation when the task finishes, then stop the phone-control service.",
-  "phoneIosNeedsSetup": "Runner not ready. Verify the local engine and developer setup."
+  "phoneIosNeedsSetup": "Runner not ready. Verify the local engine and developer setup.",
+  "phoneWakeWordTitle": "Hi Koda wake word",
+  "phoneWakeWordSubtitle": "On-device offline — no audio leaves your phone before the wake word (~1–2% battery/hr)",
+  "phoneWakeWordSensitivity": "Wake sensitivity",
+  "phoneWakeWordTest": "Test wake word",
+  "phoneWakeWordStopTest": "Stop test",
+  "phoneWakeWordReadinessTitle": "Device readiness & background survival",
+  "phoneWakeWordBatteryTitle": "Unrestricted battery",
+  "phoneWakeWordOverlayTitle": "Floating control bar overlay",
+  "phoneWakeWordShizukuTitle": "Shizuku fallback bridge",
+  "phoneWakeWordAutostartTitle": "Autostart & lock in Recents",
+  "phoneWakeWordInfinixGuide": "Infinix / XOS: open Phone Master -> Auto-start & App lock -> enable KODA so background voice & phone control survive Recents.",
+  "phoneWakeWordSelfTestTitle": "Run Settings round-trip test",
+  "phoneWakeWordSelfTestHint": "Opens Android Settings and checks that KODA returns with live status intact",
+  "phoneSafetyPakistaniNote": "Blocked automatically: Easypaisa, JazzCash, HBL, Meezan, UBL, MCB, SadaPay, NayaPay, all banks, and OTP/PIN/password fields."
 }

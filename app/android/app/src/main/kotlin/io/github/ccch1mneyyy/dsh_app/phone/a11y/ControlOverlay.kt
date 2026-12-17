@@ -1177,7 +1177,7 @@ internal class ControlOverlay(private val service: AccessibilityService) : UserG
         if (stoppedNote) return
         val controls = statusOwnership.controls ?: return
         // l10n:keep agent stop reason
-        if (!controls.stop("你在悬浮条上点了停止")) {
+        if (!controls.stop("Stopped from the floating bar")) {
             announce(s(R.string.overlay_control_rejected))
             return
         }

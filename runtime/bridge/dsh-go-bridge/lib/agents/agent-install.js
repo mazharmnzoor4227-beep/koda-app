@@ -16,6 +16,9 @@ import { installPackages, runManager } from './package-install.js';
 const CODEX_VERSION = '0.177.4';
 const PI_VERSION = '1.10.0';
 const PI_ACP_VERSION = '0.0.36';
+const OPENCODE_VERSION = '1.19.6';
+const GEMINI_CLI_VERSION = '0.74.0';
+const QWEN_CODE_VERSION = '0.30.6';
 const MB = 1 << 20;
 
 /** install.sh's Linux platform names. Its musl probes, with the musl loader standing in for `ldd /bin/ls`. */
@@ -41,6 +44,15 @@ export function installationOf(id, module) {
   if (id === 'acp:pi') {
     return { kind: 'npm-global', version: PI_VERSION,
       packages: [{ name: '@earendil-works/pi-coding-agent', version: PI_VERSION }, { name: 'pi-acp', version: PI_ACP_VERSION }] };
+  }
+  if (id === 'acp:opencode') {
+    return { kind: 'npm-global', version: OPENCODE_VERSION, packages: [{ name: 'opencode-ai', version: OPENCODE_VERSION }] };
+  }
+  if (id === 'acp:gemini') {
+    return { kind: 'npm-global', version: GEMINI_CLI_VERSION, packages: [{ name: '@google/gemini-cli', version: GEMINI_CLI_VERSION }] };
+  }
+  if (id === 'acp:qwen') {
+    return { kind: 'npm-global', version: QWEN_CODE_VERSION, packages: [{ name: '@qwen-code/qwen-code', version: QWEN_CODE_VERSION }] };
   }
   // The release manifest names the version, so there is none to pin.
   if (id === 'acp:agy' && agyRelease.platform) return { kind: 'agy-release', version: 'latest' };

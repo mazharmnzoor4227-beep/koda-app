@@ -9,11 +9,11 @@ class StreamPacer {
   StreamPacer({int shown = 0}) : _shown = shown.toDouble(), _arrived = shown;
 
   /// The longest the text shown may trail what arrived.
-  static const maxLag = 0.35;
+  static const maxLag = 0.10;
 
   /// Never slower than this while something is waiting, or a slow model's last
   /// few characters would crawl.
-  static const minRate = 24.0;
+  static const minRate = 64.0;
 
   /// How quickly the estimate follows the arrival rate.
   static const _rateSeconds = 0.8;

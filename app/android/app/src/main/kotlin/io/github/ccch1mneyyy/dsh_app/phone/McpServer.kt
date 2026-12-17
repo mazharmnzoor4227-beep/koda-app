@@ -176,7 +176,7 @@ class McpServer(
             else (handler ?: call)(name, args, caller)
         } catch (e: Throwable) {
             // l10n:keep agent tool error
-            ToolOutput("手机操控出错：${e.javaClass.simpleName}${e.message?.let { "：$it" } ?: ""}", isError = true)
+            ToolOutput("Phone control error: ${e.javaClass.simpleName}${e.message?.let { ": $it" } ?: ""}", isError = true)
         }
         val line = result(id, toolResult(out))
         // Only the exact, fully encoded original response can bind its displayed focus evidence.

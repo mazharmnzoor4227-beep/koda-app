@@ -218,7 +218,7 @@
   "companionMemoryEmpty": "Nothing saved yet",
   "companionMemoryEmptyHint": "She picks things up as you chat—or jot down anything you want her to remember.",
   "companionMemoryUnsupported": "This host can't keep her memories yet",
-  "companionMemoryUnsupportedHint": "Unavailable over KODA Remote relay, or this host’s dsh-go bridge needs an update.",
+  "companionMemoryUnsupportedHint": "Unavailable over KODA Remote relay, or this host’s KODA bridge needs an update.",
   "companionMemoryLoadFailed": "Couldn't load",
   "companionMemoryRetry": "Retry",
   "companionMemoryConflict": "It was just changed elsewhere, so it's been refreshed",

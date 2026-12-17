@@ -93,11 +93,10 @@ class AgentsPage extends ConsumerWidget {
 
     final choice = ref.watch(agentBackendChoiceProvider);
     final installs = ref.watch(agentInstallsProvider);
-    // The host sheet's split: the native adapters and agy first, other ACP
-    // agents with them once installed.
+    // Show OpenCode (pre-installed free), Antigravity, Gemini CLI, and Qwen Code upfront.
     final main = [
       for (final b in backends)
-        if (!b.acp || b.id == 'acp:agy' || b.installed || b.id == choice) b,
+        if (!b.acp || visibleAcpAgentIds.contains(b.id) || b.installed || b.id == choice) b,
     ];
     final more = [
       for (final b in backends)
@@ -113,6 +112,13 @@ class AgentsPage extends ConsumerWidget {
       final signIn = agentSignInSummary(l10n, backend);
       final about = installing
           ? (progress.isEmpty ? state : progress)
+          : backend.id == 'acp:opencode'
+          ? [?backend.version, 'Free models included · No key needed'].join(' · ')
+          : (backend.id == 'acp:gemini' || backend.id == 'acp:qwen')
+          ? [
+              if (backend.version != null) backend.version!,
+              backend.installed ? 'Needs your API key' : 'Needs your API key · Tap Install (shared Node)',
+            ].join(' · ')
           : !backend.installed
           ? state
           : [
@@ -158,7 +164,7 @@ class AgentsPage extends ConsumerWidget {
                 title: l10n.modelChannelsTitle,
                 subtitle: channels.channels.isEmpty
                     ? l10n.modelChannelsSubtitle
-                    : channels.channels.map((channel) => channel.name).join('、'),
+                    : channels.channels.map((channel) => channel.name).join(', '),
                 onTap: () => push(ModelChannelsPage.route()),
               ),
             ],

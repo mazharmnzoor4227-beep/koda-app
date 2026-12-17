@@ -1632,6 +1632,14 @@ def cmd_assemble(args):
                  "pnpm", pnpm_drop_reason)
     if args.bridge:
         add_tree(args.bridge, DSH_GO_BRIDGE.lstrip("/"), "bridge", lambda rel, abi, prune: None)
+    if args.opencode:
+        with tarfile.open(args.opencode, "r:gz") as ot:
+            for m in ot:
+                if m.isreg() and norm_member(m.name).endswith("bin/opencode"):
+                    entries["usr/local/bin/opencode"] = Entry("file", 0o755, data=ot.extractfile(m).read(), origin="overlay")
+                    break
+            else:
+                raise SystemExit("opencode binary not found in %s" % args.opencode)
 
     # 4. dsh-app overlay (wins over everything above)
     for p, e in overlay_entries(runtime_info, with_python=bool(args.python), with_pnpm=bool(args.pnpm_prefix),
@@ -1993,6 +2001,7 @@ def main():
     p.add_argument("--deb", action="append", help="extra .deb to unpack and register (no maintainer scripts)")
     p.add_argument("--python", help="python-build-standalone install_only tarball -> /opt/python")
     p.add_argument("--bridge", help="dsh-go-bridge package dir -> " + DSH_GO_BRIDGE + " (+ overlay row)")
+    p.add_argument("--opencode", help="opencode-linux-<arch>.tgz -> /usr/local/bin/opencode")
     p.set_defaults(fn=cmd_assemble)
 
     p = sub.add_parser("manifest")

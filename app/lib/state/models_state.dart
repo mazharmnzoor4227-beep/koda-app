@@ -190,11 +190,18 @@ bool isValidModelSelection(ModelCatalog? catalog, ModelSelection? selection) {
 String? startingEffort(ModelInfo model) {
   final ids = [for (final e in model.efforts) e.id];
   if (ids.isEmpty) return null;
-  if (model.defaultEffort case final effort? when ids.contains(effort)) {
-    if (!(model.id.startsWith('gemini') && effort == 'medium')) return effort;
+  final lower = model.id.toLowerCase();
+  final isReasoningModel =
+      lower.contains('reasoner') ||
+      lower.contains('thinking') ||
+      RegExp(r'(?:^|/)(?:o1|o3|o4|r1)(?:$|[-])').hasMatch(lower);
+  if (!isReasoningModel) {
+    // Fast chat models (Gemini Flash, Groq GPT-OSS, OpenRouter free, etc.)
+    // start with thinking off so simple messages reply in ~1-2s.
+    return ids.contains('off') ? null : (ids.contains('none') ? 'none' : null);
   }
-  if (model.id.startsWith('gemini')) {
-    return ids.contains('off') ? null : ids.first;
+  if (model.defaultEffort case final effort? when ids.contains(effort)) {
+    return effort;
   }
   if (ids.contains('medium')) return 'medium';
   for (final id in ids) {

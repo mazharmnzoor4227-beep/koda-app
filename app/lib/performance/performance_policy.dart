@@ -177,8 +177,10 @@ class PerformanceDefaults {
       textShimmer: !reduceMotion && (prefs.textShimmer ?? !light),
       textScramble: !reduceMotion && (prefs.textScramble ?? false),
       dynamicToolbar: !reduceMotion && (prefs.dynamicToolbar ?? !light),
-      petEnabled: !light,
-      autoStartLocal: !light,
+      // Keep the pet and pre-warmed local engine available even in Fast Mode;
+      // Fast Mode turns off animations/blur, not core readiness.
+      petEnabled: true,
+      autoStartLocal: true,
       recommendRemote: light || snapshot.tier == DeviceTier.low,
     );
   }

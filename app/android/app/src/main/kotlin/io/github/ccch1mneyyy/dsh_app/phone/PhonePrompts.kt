@@ -40,25 +40,30 @@ class PhonePrompts(
     private val voicePending = HashMap<String, Pair<String, Long>>()
     private val voiceApproved = HashMap<String, Long>()
 
-    private fun isLiveCall(sessionId: String?): Boolean = sessionId?.contains(":livecall-") == true
+    private fun isLiveCall(sessionId: String?): Boolean =
+        sessionId?.let { it.contains(":livecall-") || it.contains(":wake-") } == true
 
     fun approveVoiceConfirm(sessionId: String) {
         synchronized(voiceLock) { voiceApproved[sessionId] = SystemClock.elapsedRealtime() + VOICE_CONFIRM_MS }
     }
 
+    private fun normalizeVoiceSentence(s: String): String =
+        s.lowercase().replace(Regex("\\s+"), " ").trim()
+
     /** ALLOW_ONCE when this exact sentence was asked and approved by voice; VOICE_ASK otherwise. */
     private fun voiceConfirm(sessionId: String, sentence: String): Decision = synchronized(voiceLock) {
         val now = SystemClock.elapsedRealtime()
+        val norm = normalizeVoiceSentence(sentence)
         val pending = voicePending[sessionId]
         val approvedUntil = voiceApproved[sessionId] ?: 0L
-        if (pending != null && pending.first == sentence && pending.second > now && approvedUntil > now) {
+        if (pending != null && normalizeVoiceSentence(pending.first) == norm && pending.second > now && approvedUntil > now) {
             voicePending.remove(sessionId)
             voiceApproved.remove(sessionId)
             Decision.ALLOW_ONCE
         } else {
             voicePending[sessionId] = sentence to (now + VOICE_CONFIRM_MS)
             // A stale approval for a different action must not carry over.
-            if (pending?.first != sentence) voiceApproved.remove(sessionId)
+            if (pending == null || normalizeVoiceSentence(pending.first) != norm) voiceApproved.remove(sessionId)
             Decision.VOICE_ASK
         }
     }

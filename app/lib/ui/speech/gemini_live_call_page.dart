@@ -8,6 +8,7 @@ import '../../secrets/secure_storage.dart';
 import '../../speech/call/gemini_live_call.dart';
 import '../../speech/call/voice_call.dart' show CallPhase;
 import '../../speech/read_aloud.dart';
+import '../../state/chat_latency.dart';
 import '../../state/provider_presets.dart';
 import '../../state/shared_gemini_key.dart';
 import '../../voice/voice_bridge.dart';
@@ -108,8 +109,20 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     _call?.dispose();
     _triedFallbackModel = !allowFallbackRetry;
     final controller = GeminiLiveCallController(apiKey: key, model: model);
+    bool recordedConnect = false;
     controller.addListener(() {
       if (!mounted) return;
+      if (!recordedConnect && controller.phase == GeminiLivePhase.live && controller.connectMs != null) {
+        recordedConnect = true;
+        ref.read(chatLatencyProvider.notifier).record(
+          ChatLatencySample(
+            kind: 'live_call',
+            recordedAt: DateTime.now(),
+            route: model.replaceFirst('models/', ''),
+            completeMs: controller.connectMs,
+          ),
+        );
+      }
       if (controller.phase == GeminiLivePhase.error && !controller.setupDone && !_triedFallbackModel) {
         final nextIndex = (_liveModels.indexOf(model) + 1) % _liveModels.length;
         final nextModel = _liveModels[nextIndex];

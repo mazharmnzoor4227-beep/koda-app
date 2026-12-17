@@ -47,6 +47,7 @@ interface SystemApi {
     fun prepareLaunch(app: AppEntry): Either<String, SystemLaunch>
     fun prepareUrl(url: String): Either<String, SystemLaunch>
     fun prepareIntent(spec: IntentSpec, selectedApp: AppEntry?): Either<String, SystemLaunch>
+    fun directIntent(spec: IntentSpec): SysResult? = null
     fun launch(plan: SystemLaunch, dispatch: PhoneTasks.SystemDispatch): SysResult
     fun notify(title: String, text: String): SysResult
     fun clipboardSet(text: String): SysResult
@@ -108,98 +109,94 @@ sealed interface IntentSpec {
     data class Share(val text: String, val app: String?) : IntentSpec
     data class Navigate(val destination: String?, val lat: Double?, val lng: Double?, val mode: String, val map: String?) : IntentSpec
     data class Settings(val page: String, val app: String?) : IntentSpec
+    data class Torch(val enabled: Boolean) : IntentSpec
+    data object Screenshot : IntentSpec
+    data object Camera : IntentSpec
+    data class Brightness(val level: Int) : IntentSpec
+    data class Wifi(val enabled: Boolean?) : IntentSpec
+    data class Bluetooth(val enabled: Boolean?) : IntentSpec
+    data class Contacts(val query: String) : IntentSpec
 
     companion object {
         /** Parses `intent` arguments; [Either.Left] is the message for the model. */
         fun parse(a: Args, zone: ZoneId): Either<String, IntentSpec> {
             // l10n:keep agent tool validation
-            val kind = a.str("kind") ?: return Either.Left("intent 需要 kind：${PhoneToolCatalog.INTENT_KINDS.joinToString(" / ")}")
+            val kind = a.str("kind") ?: return Either.Left("intent requires kind: ${PhoneToolCatalog.INTENT_KINDS.joinToString(" / ")}")
             return when (kind) {
                 "alarm" -> {
-                    // l10n:keep agent tool validation
-                    val hour = a.int("hour") ?: return Either.Left("alarm 需要 hour（0–23）和 minute（0–59）")
+                    val hour = a.int("hour") ?: return Either.Left("alarm requires hour (0–23) and minute (0–59)")
                     val minute = a.int("minute") ?: 0
-                    // l10n:keep agent tool validation
-                    if (hour !in 0..23 || minute !in 0..59) return Either.Left("alarm 的时间不对：hour 0–23，minute 0–59")
+                    if (hour !in 0..23 || minute !in 0..59) return Either.Left("Invalid alarm time: hour 0–23, minute 0–59")
                     val days = a.intList("days") ?: emptyList()
-                    // l10n:keep agent tool validation
-                    if (days.any { it !in 1..7 }) return Either.Left("days 用 1–7 表示周一到周日")
+                    if (days.any { it !in 1..7 }) return Either.Left("days must be 1–7 (Monday to Sunday)")
                     Either.Right(Alarm(hour, minute, a.str("message"), days.distinct().sorted()))
                 }
                 "timer" -> {
-                    // l10n:keep agent tool validation
-                    val s = a.int("seconds") ?: return Either.Left("timer 需要 seconds（1–86400）")
-                    // l10n:keep agent tool validation
-                    if (s !in 1..86400) return Either.Left("timer 的 seconds 要在 1–86400 之间")
+                    val s = a.int("seconds") ?: return Either.Left("timer requires seconds (1–86400)")
+                    if (s !in 1..86400) return Either.Left("timer seconds must be between 1 and 86400")
                     Either.Right(Timer(s, a.str("message")))
                 }
                 "calendar" -> {
-                    // l10n:keep agent tool validation
-                    val title = a.str("title") ?: return Either.Left("calendar 需要 title 和 begin")
-                    // l10n:keep agent tool validation
-                    val beginText = a.str("begin") ?: return Either.Left("calendar 需要 begin，例如 2026-10-24T19:00")
-                    // l10n:keep agent tool validation
-                    val begin = parseTime(beginText, zone) ?: return Either.Left("begin 看不懂：写成 2026-10-24T19:00，或全天日程写 2026-10-24")
+                    val title = a.str("title") ?: return Either.Left("calendar requires title and begin")
+                    val beginText = a.str("begin") ?: return Either.Left("calendar requires begin, e.g. 2026-10-24T19:00")
+                    val begin = parseTime(beginText, zone) ?: return Either.Left("Invalid begin format: use 2026-10-24T19:00 or 2026-10-24")
                     val allDay = a.bool("all_day") ?: begin.dateOnly
-                    // l10n:keep agent tool validation
-                    val end = a.str("end")?.let { parseTime(it, zone) ?: return Either.Left("end 看不懂：写成 2026-10-24T20:00") }
+                    val end = a.str("end")?.let { parseTime(it, zone) ?: return Either.Left("Invalid end format: use 2026-10-24T20:00") }
                     val endMs = end?.ms ?: (begin.ms + if (allDay) 86_400_000L else 3_600_000L)
-                    // l10n:keep agent tool validation
-                    if (endMs < begin.ms) return Either.Left("end 早于 begin")
+                    if (endMs < begin.ms) return Either.Left("end cannot be earlier than begin")
                     Either.Right(Calendar(title, begin.ms, endMs, allDay, a.str("location"), a.str("description")))
                 }
                 "dial" -> {
-                    // l10n:keep agent tool validation
-                    val n = a.str("number") ?: return Either.Left("dial 需要 number")
-                    // l10n:keep agent tool validation
-                    phoneNumber(n)?.let { Either.Right(Dial(it)) } ?: Either.Left("号码只能含数字、+、-、空格和括号（不支持 * 和 # 这类服务码）")
+                    val n = a.str("number") ?: return Either.Left("dial requires number")
+                    phoneNumber(n)?.let { Either.Right(Dial(it)) } ?: Either.Left("Phone number may only contain digits, +, -, spaces, and parentheses")
                 }
                 "sms_draft" -> {
-                    // l10n:keep agent tool validation
-                    val text = a.str("text") ?: return Either.Left("sms_draft 需要 text")
+                    val text = a.str("text") ?: return Either.Left("sms_draft requires text")
                     val n = a.str("number")
-                    // l10n:keep agent tool validation
-                    val num = n?.let { phoneNumber(it) ?: return Either.Left("号码只能含数字、+、-、空格和括号") }
+                    val num = n?.let { phoneNumber(it) ?: return Either.Left("Phone number may only contain digits, +, -, spaces, and parentheses") }
                     Either.Right(SmsDraft(num, text))
                 }
                 "share" -> {
-                    // l10n:keep agent tool validation
-                    val text = a.str("text") ?: return Either.Left("share 需要 text")
+                    val text = a.str("text") ?: return Either.Left("share requires text")
                     Either.Right(Share(text, a.str("app")))
                 }
                 "navigate" -> {
                     val dest = a.str("destination")
                     val lat = a.double("lat")
                     val lng = a.double("lng")
-                    // l10n:keep agent tool validation
-                    if ((lat == null) != (lng == null)) return Either.Left("lat 和 lng 要一起给")
-                    // l10n:keep agent tool validation
-                    if (lat != null && (lat !in -90.0..90.0 || lng!! !in -180.0..180.0)) return Either.Left("坐标超出范围")
-                    // l10n:keep agent tool validation
-                    if (dest == null && lat == null) return Either.Left("navigate 需要 destination，或者 lat + lng")
+                    if ((lat == null) != (lng == null)) return Either.Left("lat and lng must be provided together")
+                    if (lat != null && (lat !in -90.0..90.0 || lng!! !in -180.0..180.0)) return Either.Left("Coordinates out of range")
+                    if (dest == null && lat == null) return Either.Left("navigate requires destination, or lat + lng")
                     val mode = a.str("mode") ?: "drive"
-                    // l10n:keep agent tool validation
-                    if (mode !in PhoneToolCatalog.NAV_MODES) return Either.Left("mode 只能是 ${PhoneToolCatalog.NAV_MODES.joinToString(" / ")}")
+                    if (mode !in PhoneToolCatalog.NAV_MODES) return Either.Left("mode must be one of ${PhoneToolCatalog.NAV_MODES.joinToString(" / ")}")
                     val map = a.str("map")
-                    // l10n:keep agent tool validation
-                    if (map != null && map != "amap" && map != "baidu") return Either.Left("map 只能是 amap 或 baidu")
+                    if (map != null && map !in listOf("google", "amap", "baidu")) return Either.Left("map must be google, amap, or baidu")
                     Either.Right(Navigate(dest, lat, lng, mode, map))
                 }
                 "settings" -> {
-                    // l10n:keep agent tool validation
-                    val page = a.str("page") ?: return Either.Left("settings 需要 page：${PhoneToolCatalog.SETTINGS_PAGES.joinToString(" / ")}")
+                    val page = a.str("page") ?: return Either.Left("settings requires page: ${PhoneToolCatalog.SETTINGS_PAGES.joinToString(" / ")}")
                     if (page !in PhoneToolCatalog.SETTINGS_PAGES) {
-                        // l10n:keep agent tool validation
-                        return Either.Left("没有这个设置页。可用：${PhoneToolCatalog.SETTINGS_PAGES.joinToString(" / ")}（无障碍、开发者选项、权限等页面不提供）")
+                        return Either.Left("Unknown settings page. Available: ${PhoneToolCatalog.SETTINGS_PAGES.joinToString(" / ")}")
                     }
                     val app = if (page == "app_notifications") {
-                        // l10n:keep agent tool validation
-                        a.str("app") ?: return Either.Left("app_notifications 需要 app（包名或应用名）")
+                        a.str("app") ?: return Either.Left("app_notifications requires app (package name or app name)")
                     } else null
                     Either.Right(Settings(page, app))
                 }
-                // l10n:keep agent tool validation
-                else -> Either.Left("不支持的 kind「$kind」，只能是 ${PhoneToolCatalog.INTENT_KINDS.joinToString(" / ")}")
+                "torch" -> Either.Right(Torch(a.bool("enabled") ?: true))
+                "screenshot" -> Either.Right(Screenshot)
+                "camera" -> Either.Right(Camera)
+                "brightness" -> {
+                    val lvl = a.int("level") ?: return Either.Left("brightness requires level (0–255)")
+                    Either.Right(Brightness(lvl.coerceIn(0, 255)))
+                }
+                "wifi" -> Either.Right(Wifi(a.bool("enabled")))
+                "bluetooth" -> Either.Right(Bluetooth(a.bool("enabled")))
+                "contacts" -> {
+                    val q = a.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return Either.Left("contacts requires query")
+                    Either.Right(Contacts(q))
+                }
+                else -> Either.Left("Unsupported kind '$kind'. Must be one of: ${PhoneToolCatalog.INTENT_KINDS.joinToString(" / ")}")
             }
         }
 

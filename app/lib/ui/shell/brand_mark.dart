@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
 import 'brand_glyph.g.dart';
-import 'koda_painter.dart';
 
 /// The dsh-go mark: a fish tail with its bubble.
 ///
@@ -80,39 +79,6 @@ class BrandMark extends StatelessWidget {
           : SizedBox(width: size * aspect, height: size, child: Center(child: panda)),
     );
   }
-}
-
-enum _Style { light, dark, mono, tile }
-
-class _BrandPainter extends CustomPainter {
-  const _BrandPainter(this.style, this.color);
-
-  final _Style style;
-  final Color? color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    KodaArt.drawMark(
-      canvas,
-      size,
-      dark: style == _Style.dark,
-      tile: style == _Style.tile,
-      monoColor: style == _Style.mono ? color : null,
-    );
-  }
-
-  /// The colour glyph: the tail's gradient over the whole silhouette, the fin (behind
-  /// the stem) and the belly (in front of it) over that, then the bubble.
-  static void _glass(Canvas canvas, {required bool dark}) {
-    canvas
-      ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-      ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-      ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-      ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
-  }
-
-  @override
-  bool shouldRepaint(_BrandPainter old) => old.style != style || old.color != color;
 }
 
 /// The glyph and a wordmark on one line.

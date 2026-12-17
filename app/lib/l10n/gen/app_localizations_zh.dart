@@ -16366,6 +16366,12 @@ class L10nZh extends L10n {
   String get performanceTitle => '性能';
 
   @override
+  String get performanceFastMode => 'Fast Mode';
+
+  @override
+  String get performanceFastModeHint => 'Turn off animations and effects for a faster app';
+
+  @override
   String get performanceAuto => '自动';
 
   @override
@@ -18452,6 +18458,51 @@ class L10nZh extends L10n {
 
   @override
   String get phoneIosNeedsSetup => '运行器未就绪，请检查本机引擎和开发者环境配置。';
+
+  @override
+  String get phoneWakeWordTitle => 'Hi Koda wake word';
+
+  @override
+  String get phoneWakeWordSubtitle =>
+      'On-device offline — no audio leaves your phone before the wake word (~1–2% battery/hr)';
+
+  @override
+  String get phoneWakeWordSensitivity => 'Wake sensitivity';
+
+  @override
+  String get phoneWakeWordTest => 'Test wake word';
+
+  @override
+  String get phoneWakeWordStopTest => 'Stop test';
+
+  @override
+  String get phoneWakeWordReadinessTitle => 'Device readiness & background survival';
+
+  @override
+  String get phoneWakeWordBatteryTitle => 'Unrestricted battery';
+
+  @override
+  String get phoneWakeWordOverlayTitle => 'Floating control bar overlay';
+
+  @override
+  String get phoneWakeWordShizukuTitle => 'Shizuku fallback bridge';
+
+  @override
+  String get phoneWakeWordAutostartTitle => 'Autostart & lock in Recents';
+
+  @override
+  String get phoneWakeWordInfinixGuide =>
+      'Infinix / XOS: open Phone Master -> Auto-start & App lock -> enable KODA so background voice & phone control survive Recents.';
+
+  @override
+  String get phoneWakeWordSelfTestTitle => 'Run Settings round-trip test';
+
+  @override
+  String get phoneWakeWordSelfTestHint => 'Opens Android Settings and checks that KODA returns with live status intact';
+
+  @override
+  String get phoneSafetyPakistaniNote =>
+      'Blocked automatically: Easypaisa, JazzCash, HBL, Meezan, UBL, MCB, SadaPay, NayaPay, all banks, and OTP/PIN/password fields.';
 
   @override
   String get phoneTaskResultReady => '任务完成 · 查看结果';
@@ -24690,6 +24741,9 @@ class L10nZh extends L10n {
 
   @override
   String get shellArchive => '归档';
+
+  @override
+  String get runningWorkNeedsYou => 'Needs you';
 
   @override
   String get shellCurrentlyRunning => '正在运行';

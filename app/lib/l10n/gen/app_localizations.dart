@@ -30348,6 +30348,18 @@ abstract class L10n {
   /// **'性能'**
   String get performanceTitle;
 
+  /// No description provided for @performanceFastMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'Fast Mode'**
+  String get performanceFastMode;
+
+  /// No description provided for @performanceFastModeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Turn off animations and effects for a faster app'**
+  String get performanceFastModeHint;
+
   /// No description provided for @performanceAuto.
   ///
   /// In zh, this message translates to:
@@ -34115,6 +34127,90 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'运行器未就绪，请检查本机引擎和开发者环境配置。'**
   String get phoneIosNeedsSetup;
+
+  /// No description provided for @phoneWakeWordTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Hi Koda wake word'**
+  String get phoneWakeWordTitle;
+
+  /// No description provided for @phoneWakeWordSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'On-device offline — no audio leaves your phone before the wake word (~1–2% battery/hr)'**
+  String get phoneWakeWordSubtitle;
+
+  /// No description provided for @phoneWakeWordSensitivity.
+  ///
+  /// In zh, this message translates to:
+  /// **'Wake sensitivity'**
+  String get phoneWakeWordSensitivity;
+
+  /// No description provided for @phoneWakeWordTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'Test wake word'**
+  String get phoneWakeWordTest;
+
+  /// No description provided for @phoneWakeWordStopTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'Stop test'**
+  String get phoneWakeWordStopTest;
+
+  /// No description provided for @phoneWakeWordReadinessTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Device readiness & background survival'**
+  String get phoneWakeWordReadinessTitle;
+
+  /// No description provided for @phoneWakeWordBatteryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Unrestricted battery'**
+  String get phoneWakeWordBatteryTitle;
+
+  /// No description provided for @phoneWakeWordOverlayTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Floating control bar overlay'**
+  String get phoneWakeWordOverlayTitle;
+
+  /// No description provided for @phoneWakeWordShizukuTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Shizuku fallback bridge'**
+  String get phoneWakeWordShizukuTitle;
+
+  /// No description provided for @phoneWakeWordAutostartTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Autostart & lock in Recents'**
+  String get phoneWakeWordAutostartTitle;
+
+  /// No description provided for @phoneWakeWordInfinixGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'Infinix / XOS: open Phone Master -> Auto-start & App lock -> enable KODA so background voice & phone control survive Recents.'**
+  String get phoneWakeWordInfinixGuide;
+
+  /// No description provided for @phoneWakeWordSelfTestTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Run Settings round-trip test'**
+  String get phoneWakeWordSelfTestTitle;
+
+  /// No description provided for @phoneWakeWordSelfTestHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Opens Android Settings and checks that KODA returns with live status intact'**
+  String get phoneWakeWordSelfTestHint;
+
+  /// No description provided for @phoneSafetyPakistaniNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'Blocked automatically: Easypaisa, JazzCash, HBL, Meezan, UBL, MCB, SadaPay, NayaPay, all banks, and OTP/PIN/password fields.'**
+  String get phoneSafetyPakistaniNote;
 
   /// No description provided for @phoneTaskResultReady.
   ///
@@ -45365,6 +45461,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'归档'**
   String get shellArchive;
+
+  /// No description provided for @runningWorkNeedsYou.
+  ///
+  /// In zh, this message translates to:
+  /// **'Needs you'**
+  String get runningWorkNeedsYou;
 
   /// No description provided for @shellCurrentlyRunning.
   ///

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../performance/performance_state.dart';
 import '../../state/android_features.dart';
+import '../../state/chat_latency.dart';
 import '../common/expand_reveal.dart';
 import '../common/row_marks.dart';
 import '../shell/page_frame.dart';
@@ -68,6 +69,7 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
     final thermal = ref.watch(performanceProvider.select((s) => s.thermalLightweight));
     final notifier = ref.read(performancePrefsProvider.notifier);
     final ohos = ref.watch(operatingSystemProvider) == 'ohos';
+    final samples = ref.watch(chatLatencyProvider);
     final detailCount = [
       defaults.progressiveBlur,
       defaults.textShimmer,
@@ -240,6 +242,24 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
           ],
         ),
         // 大字号下最后一行也要能整个滚进视野:滚动到底时留出一点余量。
+        SettingsSection(
+          title: 'Measured latency',
+          footer: const Text('Real timings measured on-device during recent chat turns, live calls, and wake triggers.'),
+          children: [
+            if (samples.isEmpty)
+              const SettingsTile(
+                title: 'No timings recorded yet',
+                subtitle: 'Send a chat message or start a live call to see token and total latency.',
+                chevron: false,
+              )
+            else
+              for (final s in samples.take(6))
+                SettingsTile(
+                  title: s.summaryLine(),
+                  chevron: false,
+                ),
+          ],
+        ),
         const SizedBox(height: 72),
       ],
     );

@@ -11,10 +11,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dsh_app/companion/companion_voice_source.dart';
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/performance/performance_policy.dart';
+import 'package:dsh_app/state/chat_latency.dart';
+import 'package:dsh_app/state/fast_cloud_chat.dart';
 import 'package:dsh_app/state/provider_presets.dart';
 import 'package:dsh_app/state/turn_failure_text.dart';
 import 'package:dsh_app/state/ui_mode_state.dart';
+import 'package:dsh_app/ui/remote/agent_settings_page.dart';
 import 'package:dsh_app/update/update_config.dart';
+import 'package:dsh_app/voice/wake_word_controller.dart';
 
 class _DirectHttpOverrides extends HttpOverrides {}
 
@@ -242,6 +247,83 @@ void main() {
       final after = container.read(uiModeProvider);
       expect(after.mode, UiMode.native);
       expect(after.web, isFalse);
+    });
+  });
+
+  group('KODA 2.3.0 improvements', () {
+    test('wake word sensitivity, keywords, RMS energy gate, and Infinix detection work', () {
+      expect(sensitivityToThreshold(0.0), closeTo(0.55, 0.001));
+      expect(sensitivityToThreshold(1.0), closeTo(0.15, 0.001));
+      expect(sensitivityToThreshold(0.5), closeTo(0.35, 0.001));
+
+      expect(parseWakeKeywordTag('@HI_KODA'), WakeKeywordMatch.hiKoda);
+      expect(parseWakeKeywordTag('@HEY_KODA'), WakeKeywordMatch.heyKoda);
+      expect(parseWakeKeywordTag('@KODA_STOP'), WakeKeywordMatch.kodaStop);
+      expect(parseWakeKeywordTag('  '), isNull);
+
+      final silence = Uint8List(320);
+      expect(pcmInt16Rms(silence), 0);
+
+      final loud = Uint8List(4);
+      final bd = ByteData.sublistView(loud);
+      bd.setInt16(0, 1000, Endian.little);
+      bd.setInt16(2, -1000, Endian.little);
+      expect(pcmInt16Rms(loud), closeTo(1000, 0.01));
+
+      final infinix = WakeNativeStatus.fromMap({'manufacturer': 'INFINIX', 'brand': 'Infinix', 'batteryExempt': true});
+      expect(infinix.isInfinixOrTranssion, isTrue);
+      expect(infinix.batteryExempt, isTrue);
+    });
+
+    test('fast chat prompt classifier, latency metrics, and autoStartLocal under lightweight mode', () {
+      expect(promptNeedsEngineTools('What is the capital of Pakistan?'), isFalse);
+      expect(promptNeedsEngineTools('Explain bubble sort in simple words'), isFalse);
+      expect(promptNeedsEngineTools('Open WhatsApp and send hello to Ali'), isTrue);
+      expect(promptNeedsEngineTools('Read /sdcard/Download/notes.txt and run git status'), isTrue);
+
+      final defaults = PerformanceDefaults.resolve(
+        const PerformanceSnapshot(device: {'tier': 'medium'}, thermal: {'lightweight': true}),
+        const PerformancePrefs(fastMode: true),
+      );
+      expect(defaults.lightweight, isTrue);
+      expect(defaults.blur, isFalse);
+      expect(defaults.reduceMotion, isTrue);
+      expect(defaults.autoStartLocal, isTrue);
+      expect(defaults.petEnabled, isTrue);
+
+      final sw = LatencyStopwatch(kind: 'fast_chat', route: 'gemini')
+        ..markEngineReady()
+        ..markRequestSent()
+        ..markFirstToken()
+        ..markFirstVisible()
+        ..markComplete();
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(chatLatencyProvider.notifier).commit(sw);
+      final recorded = container.read(chatLatencyProvider);
+      expect(recorded.length, 1);
+      expect(recorded.first.summaryLine(), contains('fast_chat(gemini)'));
+    });
+
+    test('agents list shows OpenCode, Gemini CLI, Qwen Code, and curates free OpenCode models', () {
+      expect(visibleAcpAgentIds, containsAll(['acp:opencode', 'acp:agy', 'acp:gemini', 'acp:qwen']));
+      expect(installableAgentIds, containsAll(['acp:opencode', 'acp:gemini', 'acp:qwen']));
+      expect(openCodeFreeModels, isNotEmpty);
+      expect(openCodeFreeModels.every((m) => m.$1.startsWith('opencode/')), isTrue);
+    });
+
+    test('English ARB contains zero CJK characters and zero DSH Go brand leakage', () {
+      final arbFile = File('lib/l10n/app_en.arb');
+      expect(arbFile.existsSync(), isTrue);
+      final map = jsonDecode(arbFile.readAsStringSync()) as Map<String, Object?>;
+      final cjk = RegExp(r'[\u4e00-\u9fff\u3400-\u4dbf]');
+      final dshBrand = RegExp(r'\b(DSH Go|dsh-go)\b', caseSensitive: false);
+      for (final entry in map.entries) {
+        if (entry.key.startsWith('@')) continue;
+        final v = '${entry.value}';
+        expect(cjk.hasMatch(v), isFalse, reason: 'CJK leaked in English key ${entry.key}: $v');
+        expect(dshBrand.hasMatch(v), isFalse, reason: 'DSH Go brand leaked in ${entry.key}: $v');
+      }
     });
   });
 }

@@ -1,7 +1,7 @@
 {
   "usageStatsTitle": "Send anonymous usage stats",
   "usageStatsSection": "Improve KODA",
-  "usageStatsFooter": "Covers only dsh-go feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.",
+  "usageStatsFooter": "Covers only KODA feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.",
   "usageNoticeBody": "No chats or personal info.\nTurn off anytime.",
   "usageUpgradeNotice": "New: anonymous usage stats to help improve KODA.\nNo chats or personal info.",
   "usageV4Welcome": "Daily feature and token summaries. No chats. Turn off anytime.",

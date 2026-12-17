@@ -91,7 +91,7 @@ class PhoneA11yService : AccessibilityService() {
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             // l10n:keep agent stop reason
-            if (intent.action == Intent.ACTION_SCREEN_OFF) stopAll("屏幕关闭了", PhoneTasks.StopSource.SCREEN_OFF)
+            if (intent.action == Intent.ACTION_SCREEN_OFF) stopAll("Screen turned off", PhoneTasks.StopSource.SCREEN_OFF)
         }
     }
 
@@ -100,8 +100,8 @@ class PhoneA11yService : AccessibilityService() {
         super.onServiceConnected()
         // Re-init can reuse this service object. Retire the old driver/handler before publishing
         // the new one; coordinate starts are on this same main queue and check exact publication.
-        instance?.takeIf { it !== this }?.teardown("无障碍连接已更换") // l10n:keep agent stop reason
-        if (driver != null) teardown("无障碍连接已更换") // l10n:keep agent stop reason
+        instance?.takeIf { it !== this }?.teardown("Accessibility service replaced") // l10n:keep agent stop reason
+        if (driver != null) teardown("Accessibility service replaced") // l10n:keep agent stop reason
         if (focusInputRetired) {
             if (Build.VERSION.SDK_INT >= 33) focusInputMethod?.reconnect()
             focusInputRetired = false
@@ -218,6 +218,12 @@ class PhoneA11yService : AccessibilityService() {
             private set
 
         fun isConnected(): Boolean = instance != null
+
+        fun takeSystemScreenshot(): Boolean {
+            val svc = instance ?: return false
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+            return runCatching { svc.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }.getOrDefault(false)
+        }
 
         fun component(context: Context) = ComponentName(context.packageName, PhoneA11yService::class.java.name)
 

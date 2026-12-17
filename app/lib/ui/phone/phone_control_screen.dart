@@ -17,6 +17,7 @@ import '../../state/phone_overlay_prefs.dart';
 import '../../state/phone_skills_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/phone_turn_end.dart';
+import '../../voice/wake_word_controller.dart';
 import '../common/app_sheet.dart';
 import '../common/app_dialog.dart';
 import '../common/ask_ai.dart';
@@ -95,6 +96,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
 
   /// Came back from there still off: point at the restricted-settings guide.
   bool _a11yAttemptFailed = false;
+  bool _awaitingSettingsRoundTrip = false;
+  String? _roundTripResult;
   bool _testing = false;
   bool _ocrSaving = false;
   bool _dismissSaving = false;
@@ -112,6 +115,10 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await _phone.refresh();
+      if (mounted) {
+        unawaited(ref.read(wakeWordProvider.notifier).restoreIfEnabled());
+        unawaited(ref.read(wakeWordProvider.notifier).refreshNativeStatus());
+      }
     });
   }
 
@@ -125,6 +132,22 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     unawaited(ref.read(phoneLinkProvider.notifier).refresh());
     // Notifications, 实时活动 or the vendor's permission may have changed in the system settings.
     ref.invalidate(phoneSystemIslandProvider);
+    final native = await ref.read(wakeWordProvider.notifier).refreshNativeStatus();
+    if (!mounted) return;
+    if (_awaitingSettingsRoundTrip) {
+      setState(() {
+        _awaitingSettingsRoundTrip = false;
+        final parts = <String>[
+          'Returned to KODA cleanly.',
+          if (native.accessibilityConnected)
+            'Accessibility is connected.'
+          else
+            'Accessibility is not connected yet.',
+          if (native.running || !ref.read(wakeWordProvider).enabled) 'Wake service intact.',
+        ];
+        _roundTripResult = parts.join(' ');
+      });
+    }
     final read = ++_resumeRead;
     await _phone.refreshStatus();
     if (!mounted || read != _resumeRead) return;
@@ -515,6 +538,10 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
           ),
         ],
         gap,
+        _wakeWordSection(),
+        gap,
+        _deviceReadinessSection(),
+        gap,
         if (!state.loaded)
           const QuietSpinner(padding: EdgeInsets.symmetric(vertical: 32))
         else if (ready) ...[
@@ -626,6 +653,7 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
           ),
           // Said only while it is true: lifted rules are named by the tag above.
           if (state.policies?.unlocks.isEmpty ?? true) PageFootnote(l10n.phoneSensitiveActionsNote),
+          PageFootnote(l10n.phoneSafetyPakistaniNote),
         ],
       ],
     );
@@ -985,6 +1013,195 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
         ],
       ),
     ];
+  }
+
+  Future<void> _runSettingsRoundTrip() async {
+    setState(() {
+      _awaitingSettingsRoundTrip = true;
+      _roundTripResult = null;
+    });
+    final opened = await ref.read(wakeWordProvider.notifier).openSettingsAppTest();
+    if (!opened && mounted) {
+      setState(() {
+        _awaitingSettingsRoundTrip = false;
+        _roundTripResult = 'Could not open Android Settings.';
+      });
+    }
+  }
+
+  Widget _wakeWordSection() {
+    final l10n = context.l10n;
+    final wake = ref.watch(wakeWordProvider);
+    final ctrl = ref.read(wakeWordProvider.notifier);
+    final pct = (wake.sensitivity * 100).round();
+    final String stateSummary;
+    if (wake.inLiveSession) {
+      stateSummary = wake.liveDetail ?? 'KODA Live voice active';
+    } else if (wake.listening) {
+      stateSummary = 'Listening offline for "Hi Koda" / "Hey Koda"';
+    } else if (wake.starting) {
+      stateSummary = 'Starting offline detector...';
+    } else {
+      stateSummary = l10n.phoneWakeWordSubtitle;
+    }
+
+    return ListPageCard(
+      title: l10n.phoneWakeWordTitle,
+      children: [
+        MergeSemantics(
+          child: ListPageRow(
+            key: const ValueKey('phone-wake-word-toggle'),
+            icon: AppIcons.voice,
+            iconColor: wake.listening ? Theme.of(context).colorScheme.primary : null,
+            title: l10n.phoneWakeWordTitle,
+            subtitle: stateSummary,
+            subtitleMaxLines: 3,
+            chevron: false,
+            trailing: wake.starting
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, strokeCap: StrokeCap.round),
+                  )
+                : Switch.adaptive(
+                    value: wake.enabled,
+                    onChanged: feelToggle((v) => unawaited(ctrl.setEnabled(v))),
+                  ),
+            onTap: wake.starting ? null : () => unawaited(ctrl.setEnabled(!wake.enabled)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(l10n.phoneWakeWordSensitivity, style: Theme.of(context).textTheme.bodyMedium),
+                  Text('$pct%', style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+              Slider(
+                key: const ValueKey('phone-wake-word-slider'),
+                value: wake.sensitivity,
+                min: 0.1,
+                max: 0.95,
+                divisions: 17,
+                onChanged: (v) => unawaited(ctrl.setSensitivity(v)),
+              ),
+            ],
+          ),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-wake-word-test'),
+          icon: AppIcons.voice,
+          title: wake.testActive ? l10n.phoneWakeWordStopTest : l10n.phoneWakeWordTest,
+          subtitle: wake.testFeedback ?? 'Check microphone & offline keyword detection without leaving this page',
+          subtitleMaxLines: 3,
+          trailing: FixButton(
+            label: wake.testActive ? l10n.phoneWakeWordStopTest : l10n.phoneWakeWordTest,
+            onPressed: wake.testActive ? () => unawaited(ctrl.stopTest()) : () => unawaited(ctrl.startTest()),
+          ),
+        ),
+        if (wake.lastError != null && wake.lastError!.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              wake.lastError!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).warning),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _deviceReadinessSection() {
+    final l10n = context.l10n;
+    final wake = ref.watch(wakeWordProvider);
+    final ctrl = ref.read(wakeWordProvider.notifier);
+    final phoneStatus = ref.watch(phoneProvider).status;
+    final native = wake.nativeStatus;
+    final a11yLive = native.accessibilityConnected || phoneStatus.a11y.ok;
+    final a11yEnabled = native.accessibilityEnabled || phoneStatus.a11y.enabled;
+    final isInfinix = native.isInfinixOrTranssion ||
+        (phoneStatus.device.manufacturer?.toLowerCase().contains('infinix') ?? false) ||
+        (phoneStatus.device.manufacturer?.toLowerCase().contains('tecno') ?? false);
+
+    return ListPageCard(
+      title: l10n.phoneWakeWordReadinessTitle,
+      children: [
+        ListPageRow(
+          key: const ValueKey('phone-live-a11y-row'),
+          icon: AppIcons.phoneControl,
+          title: l10n.phoneControlAccessibilityService,
+          subtitle: a11yLive
+              ? 'Connected right now — ready to observe and tap'
+              : a11yEnabled
+              ? l10n.phoneControlAccessibilityReconnect
+              : l10n.phoneControlAccessibilityHint,
+          trailing: a11yLive
+              ? const DoneMark()
+              : FixButton(label: l10n.phoneControlGoSettings, onPressed: _openA11y),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-live-overlay-row'),
+          icon: AppIcons.overlayBall,
+          title: l10n.phoneWakeWordOverlayTitle,
+          subtitle: native.overlayPermission
+              ? 'Overlay allowed — live Stop & status bar can show over apps'
+              : 'Required to display "KODA is controlling" + Stop over other apps',
+          trailing: native.overlayPermission
+              ? const DoneMark()
+              : FixButton(label: l10n.phoneControlGoEnable, onPressed: () => unawaited(ctrl.openOverlaySettings())),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-live-battery-row'),
+          icon: AppIcons.keepAlive,
+          title: l10n.phoneWakeWordBatteryTitle,
+          subtitle: native.batteryExempt
+              ? 'Battery unrestricted — survives background use'
+              : 'Allow unrestricted battery so KODA is not killed behind other apps',
+          trailing: native.batteryExempt
+              ? const DoneMark()
+              : FixButton(
+                  label: l10n.phoneControlGoEnable,
+                  onPressed: () => unawaited(ctrl.requestBatteryOptimization()),
+                ),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-live-shizuku-row'),
+          icon: AppIcons.dndMode,
+          title: l10n.phoneWakeWordShizukuTitle,
+          subtitle: native.shizukuGranted
+              ? 'Shizuku authorized for reliable fallback input'
+              : 'Optional fallback when Accessibility cannot see protected layouts',
+          trailing: native.shizukuGranted
+              ? const DoneMark()
+              : FixButton(label: l10n.phoneControlGoSettings, onPressed: () => _push(const PhoneDndPage())),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-live-autostart-row'),
+          icon: AppIcons.keepAlive,
+          title: l10n.phoneWakeWordAutostartTitle,
+          subtitle: isInfinix
+              ? l10n.phoneWakeWordInfinixGuide
+              : 'Enable auto-start and lock KODA in Recents so system cleanup does not stop it',
+          subtitleMaxLines: 4,
+          trailing: FixButton(label: l10n.phoneControlGoSettings, onPressed: () => unawaited(ctrl.openAutostartSettings())),
+        ),
+        ListPageRow(
+          key: const ValueKey('phone-live-selftest-row'),
+          icon: AppIcons.readScreen,
+          title: l10n.phoneWakeWordSelfTestTitle,
+          subtitle: _roundTripResult ?? l10n.phoneWakeWordSelfTestHint,
+          subtitleMaxLines: 3,
+          trailing: FixButton(
+            label: _awaitingSettingsRoundTrip ? 'Waiting…' : 'Test',
+            onPressed: _awaitingSettingsRoundTrip ? null : () => unawaited(_runSettingsRoundTrip()),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _recentActions(PhoneState state) {

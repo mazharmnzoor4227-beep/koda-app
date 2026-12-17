@@ -14,6 +14,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,9 +23,13 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.PhoneA11yService
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillScript
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
@@ -243,14 +249,114 @@ class SystemActions(private val app: Context) : SystemApi {
             }
             is IntentSpec.Navigate -> navigate(spec)
             is IntentSpec.Settings -> settings(spec, selectedApp)
+            is IntentSpec.Camera -> prepare(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Open Camera")
+            is IntentSpec.Wifi -> {
+                val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS
+                prepare(Intent(action), "Open Wi-Fi settings")
+            }
+            is IntentSpec.Bluetooth -> prepare(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Open Bluetooth settings")
+            is IntentSpec.Torch, is IntentSpec.Screenshot, is IntentSpec.Brightness, is IntentSpec.Contacts -> prepareFailed()
         }
     } catch (_: Exception) { prepareFailed() }
 
+    override fun directIntent(spec: IntentSpec): SysResult? = when (spec) {
+        is IntentSpec.Torch -> toggleTorch(spec.enabled)
+        is IntentSpec.Screenshot -> takeScreenshot()
+        is IntentSpec.Brightness -> setBrightness(spec.level)
+        is IntentSpec.Contacts -> searchContacts(spec.query)
+        else -> null
+    }
+
+    private fun toggleTorch(enabled: Boolean): SysResult = try {
+        val cm = app.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val cameraId = cm.cameraIdList.firstOrNull { id ->
+            cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+        if (cameraId == null) {
+            SysResult(false, "This device does not report a camera flashlight.")
+        } else {
+            cm.setTorchMode(cameraId, enabled)
+            SysResult(true, if (enabled) "Flashlight turned on." else "Flashlight turned off.")
+        }
+    } catch (e: Exception) {
+        SysResult(false, "Could not change flashlight: ${e.message ?: e.javaClass.simpleName}.")
+    }
+
+    private fun takeScreenshot(): SysResult {
+        if (!PhoneA11yService.isConnected()) {
+            return SysResult(false, "Accessibility service is off. Turn on KODA in Android Accessibility settings to take screenshots.")
+        }
+        val ok = PhoneA11yService.takeSystemScreenshot()
+        return if (ok) {
+            SysResult(true, "Screenshot triggered.")
+        } else {
+            SysResult(false, "Could not take screenshot on this Android version (requires Android 9+).")
+        }
+    }
+
+    private fun setBrightness(level: Int): SysResult {
+        val clamped = level.coerceIn(10, 255)
+        if (Settings.System.canWrite(app)) {
+            return try {
+                Settings.System.putInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                Settings.System.putInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, clamped)
+                SysResult(true, "Screen brightness set to ${(clamped * 100 / 255)}%.")
+            } catch (e: Exception) {
+                SysResult(false, "Could not set brightness: ${e.message ?: e.javaClass.simpleName}.")
+            }
+        }
+        runCatching {
+            app.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        return SysResult(false, "Modify system settings permission is off; opened Display settings so brightness can be adjusted or permission granted.")
+    }
+
+    private fun searchContacts(query: String): SysResult {
+        if (ContextCompat.checkSelfPermission(app, android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return SysResult(false, "Contacts permission is not granted. Open WhatsApp or Phone and search for \"$query\" in the app instead.")
+        }
+        val matches = ArrayList<String>()
+        val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
+        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ? OR ${ContactsContract.CommonDataKinds.Phone.NUMBER} LIKE ?"
+        val arg = "%$query%"
+        try {
+            app.contentResolver.query(uri, projection, selection, arrayOf(arg, arg), "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC")?.use { c ->
+                while (c.moveToNext() && matches.size < 8) {
+                    val name = c.getString(0)?.trim().orEmpty()
+                    val num = c.getString(1)?.trim().orEmpty()
+                    if (name.isNotEmpty() || num.isNotEmpty()) matches += "$name · $num"
+                }
+            }
+        } catch (e: Exception) {
+            return SysResult(false, "Could not read contacts: ${e.message ?: e.javaClass.simpleName}.")
+        }
+        if (matches.isEmpty()) {
+            return SysResult(true, "No phone contacts matched \"$query\". Try searching inside WhatsApp or the Phone app.")
+        }
+        return SysResult(true, "Matching contacts:\n${matches.joinToString("\n")}")
+    }
+
     /** Fallback is preparation only, before any safety decision or platform start. */
     private fun navigate(spec: IntentSpec.Navigate): Either<String, SystemLaunch> {
+        if (spec.map == null || spec.map == "google") {
+            val gmapPkg = "com.google.android.apps.maps"
+            if (isInstalled(gmapPkg)) {
+                val query = if (spec.lat != null && spec.lng != null) "${spec.lat},${spec.lng}" else Uri.encode(spec.destination.orEmpty())
+                val uri = "google.navigation:q=$query"
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(gmapPkg)
+                if (pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    return prepare(intent, AppStrings.get(app, R.string.phone_notice_navigate))
+                }
+            }
+        }
         val choices = when (spec.map) {
             "amap" -> listOf(NavUris.amap(spec) to NavUris.AMAP)
             "baidu" -> listOf(NavUris.baidu(spec) to NavUris.BAIDU)
+            "google" -> emptyList()
             else -> listOf(NavUris.amap(spec) to NavUris.AMAP, NavUris.baidu(spec) to NavUris.BAIDU)
         }
         for ((uri, pkg) in choices) {
@@ -317,13 +423,13 @@ class SystemActions(private val app: Context) : SystemApi {
     override fun notify(title: String, text: String): SysResult {
         if (!nm.areNotificationsEnabled()) {
             // l10n:keep agent tool result
-            return SysResult(false, "KODA 没有通知权限，通知发不出去。请用户在系统设置里允许 KODA 发通知。")
+            return SysResult(false, "KODA does not have notification permission. Enable notifications for KODA in Android Settings.")
         }
         ensureChannel(CHANNEL_NOTIFY, AppStrings.get(app, R.string.phone_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             nm.getNotificationChannel(CHANNEL_NOTIFY)?.importance == NotificationManager.IMPORTANCE_NONE) {
             // l10n:keep agent tool result
-            return SysResult(false, "KODA 的「${AppStrings.get(app, R.string.phone_reminder_channel)}」通知渠道已关闭。请用户在系统设置中开启该渠道后再试。")
+            return SysResult(false, "KODA's notification channel \"${AppStrings.get(app, R.string.phone_reminder_channel)}\" is turned off in Android Settings.")
         }
         val open = PendingIntent.getActivity(
             app, 0, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -338,19 +444,19 @@ class SystemActions(private val app: Context) : SystemApi {
             .build()
         nm.notify(TAG, ids.incrementAndGet(), n)
         // l10n:keep agent tool result
-        return SysResult(true, "已发通知「${SafetyRules.quoteText(title, 30)}」。")
+        return SysResult(true, "Sent notification \"${SafetyRules.quoteText(title, 30)}\".")
     }
 
     override fun clipboardSet(text: String): SysResult {
         // l10n:keep agent tool result
-        if (text.length > 100_000) return SysResult(false, "内容太长（超过 10 万字）。")
+        if (text.length > 100_000) return SysResult(false, "Clipboard text is too long (over 100,000 characters).")
         val ok = onMain {
             val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("KODA", text))
             true
         } == true
         // l10n:keep agent tool result
-        return if (ok) SysResult(true, "已写入剪贴板（${text.length} 字）。") else SysResult(false, "写剪贴板失败。")
+        return if (ok) SysResult(true, "Copied to clipboard (${text.length} chars).") else SysResult(false, "Failed to write clipboard.")
     }
 
     override fun clipboardGet(): SysResult {
@@ -362,19 +468,19 @@ class SystemActions(private val app: Context) : SystemApi {
         if (text.isNullOrEmpty()) {
             return if (visible || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 // l10n:keep agent tool result
-                SysResult(true, "剪贴板是空的。")
+                SysResult(true, "Clipboard is empty.")
             } else {
                 // l10n:keep agent tool result
-                SysResult(false, "读不到剪贴板：系统只允许前台应用读，KODA 不在前台。请用户切回 KODA 再说，或直接把内容发给你。")
+                SysResult(false, "Cannot read clipboard while KODA is in the background (Android restricts background clipboard access).")
             }
         }
         val limit = 20_000
         // Keep a complete surrogate pair out of the preview when it crosses the limit.
         val end = if (text.length > limit && text[limit - 1].isHighSurrogate() && text[limit].isLowSurrogate()) limit - 1 else limit
         // l10n:keep agent tool result
-        val shown = if (text.length > limit) text.take(end) + "\n…（后面还有 ${text.length - end} 字）" else text
+        val shown = if (text.length > limit) text.take(end) + "\n…(${text.length - end} more chars)" else text
         // l10n:keep agent tool result
-        return SysResult(true, "剪贴板内容：\n$shown")
+        return SysResult(true, "Clipboard contents:\n$shown")
     }
 
     private fun <T> onMain(block: () -> T): T? {

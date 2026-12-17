@@ -8179,7 +8179,7 @@ class L10nEn extends L10n {
 
   @override
   String get companionMemoryUnsupportedHint =>
-      'Unavailable over KODA Remote relay, or this host’s dsh-go bridge needs an update.';
+      'Unavailable over KODA Remote relay, or this host’s KODA bridge needs an update.';
 
   @override
   String get companionMemoryLoadFailed => 'Couldn\'t load';
@@ -9458,7 +9458,8 @@ class L10nEn extends L10n {
   String get companionMapQueued => 'The address is saved. The map has not opened yet.';
 
   @override
-  String get companionMapSyntax => 'Give one full address, e.g. 在地图打开「文华路 18 号东门」 (pick one if there are several).';
+  String get companionMapSyntax =>
+      'Give one full address, e.g. open 18 Wenhua Road East Gate in Maps (pick one if there are several).';
 
   @override
   String get companionMapWhich => 'Which address? Pick it in Errands.';
@@ -15687,7 +15688,7 @@ class L10nEn extends L10n {
   String get localeSystem => 'System';
 
   @override
-  String get localeZh => '简体中文';
+  String get localeZh => 'Chinese (Simplified)';
 
   @override
   String get localeEn => 'English';
@@ -17173,6 +17174,12 @@ class L10nEn extends L10n {
 
   @override
   String get performanceTitle => 'Performance';
+
+  @override
+  String get performanceFastMode => 'Fast Mode';
+
+  @override
+  String get performanceFastModeHint => 'Turn off animations and effects for a faster app';
 
   @override
   String get performanceAuto => 'Auto';
@@ -19367,6 +19374,51 @@ class L10nEn extends L10n {
 
   @override
   String get phoneIosNeedsSetup => 'Runner not ready. Verify the local engine and developer setup.';
+
+  @override
+  String get phoneWakeWordTitle => 'Hi Koda wake word';
+
+  @override
+  String get phoneWakeWordSubtitle =>
+      'On-device offline — no audio leaves your phone before the wake word (~1–2% battery/hr)';
+
+  @override
+  String get phoneWakeWordSensitivity => 'Wake sensitivity';
+
+  @override
+  String get phoneWakeWordTest => 'Test wake word';
+
+  @override
+  String get phoneWakeWordStopTest => 'Stop test';
+
+  @override
+  String get phoneWakeWordReadinessTitle => 'Device readiness & background survival';
+
+  @override
+  String get phoneWakeWordBatteryTitle => 'Unrestricted battery';
+
+  @override
+  String get phoneWakeWordOverlayTitle => 'Floating control bar overlay';
+
+  @override
+  String get phoneWakeWordShizukuTitle => 'Shizuku fallback bridge';
+
+  @override
+  String get phoneWakeWordAutostartTitle => 'Autostart & lock in Recents';
+
+  @override
+  String get phoneWakeWordInfinixGuide =>
+      'Infinix / XOS: open Phone Master -> Auto-start & App lock -> enable KODA so background voice & phone control survive Recents.';
+
+  @override
+  String get phoneWakeWordSelfTestTitle => 'Run Settings round-trip test';
+
+  @override
+  String get phoneWakeWordSelfTestHint => 'Opens Android Settings and checks that KODA returns with live status intact';
+
+  @override
+  String get phoneSafetyPakistaniNote =>
+      'Blocked automatically: Easypaisa, JazzCash, HBL, Meezan, UBL, MCB, SadaPay, NayaPay, all banks, and OTP/PIN/password fields.';
 
   @override
   String get phoneTaskResultReady => 'Task complete · View result';
@@ -25971,6 +26023,9 @@ class L10nEn extends L10n {
   String get shellArchive => 'Archive';
 
   @override
+  String get runningWorkNeedsYou => 'Needs you';
+
+  @override
   String get shellCurrentlyRunning => 'Running';
 
   @override
@@ -31126,7 +31181,7 @@ class L10nEn extends L10n {
   String get tavernCharacterNoDefinition => 'This card has no definition or notes.';
 
   @override
-  String get tavernNovelIndent => 'Indent paragraphs in 小说';
+  String get tavernNovelIndent => 'Indent paragraphs in novel mode';
 
   @override
   String get tavernNovelIndentSubtitle => 'Each paragraph opens two characters in, as in a book';
@@ -33565,7 +33620,7 @@ class L10nEn extends L10n {
 
   @override
   String get usageStatsFooter =>
-      'Covers only dsh-go feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.';
+      'Covers only KODA feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.';
 
   @override
   String get usageNoticeBody => 'No chats or personal info.\nTurn off anytime.';

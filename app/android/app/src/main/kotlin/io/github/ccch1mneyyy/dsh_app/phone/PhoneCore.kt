@@ -1821,9 +1821,14 @@ class PhoneCore(
                     }
                 }
                 requestedApp = selected
-                launch = when (val result = env.system().prepareIntent(spec, selected)) {
-                    is Either.Left -> return Either.Left(Out(result.value, error = true, summary = "intent $kind", decision = "failed"))
-                    is Either.Right -> result.value
+                if (spec is IntentSpec.Torch || spec is IntentSpec.Screenshot ||
+                    spec is IntentSpec.Brightness || spec is IntentSpec.Contacts) {
+                    launch = null
+                } else {
+                    launch = when (val result = env.system().prepareIntent(spec, selected)) {
+                        is Either.Left -> return Either.Left(Out(result.value, error = true, summary = "intent $kind", decision = "failed"))
+                        is Either.Right -> result.value
+                    }
                 }
             }
         }
@@ -2030,6 +2035,16 @@ class PhoneCore(
         if (!current(owner)) return stoppedOut("intent")
         val kind = call.args.str("kind") ?: ""
         if (env.isLocked()) return locked("intent $kind")
+        if (call.launch == null) {
+            val spec = when (val parsed = IntentSpec.parse(call.args, env.zone())) {
+                is Either.Left -> return Out(parsed.value, error = true, summary = "intent $kind", decision = "failed")
+                is Either.Right -> parsed.value
+            }
+            val direct = env.system().directIntent(spec)
+            if (direct != null) {
+                return Out(direct.message, error = !direct.ok, summary = "intent $kind", decision = if (direct.ok) "ok" else "failed")
+            }
+        }
         val subject = call.requestedApp.takeIf { kind == "share" }
         subject?.let { subject ->
             safety.checkOpen(subject.packageName, subject.label)?.let {

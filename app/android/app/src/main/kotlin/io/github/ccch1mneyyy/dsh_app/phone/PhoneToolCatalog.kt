@@ -39,7 +39,10 @@ object PhoneToolCatalog {
         )
     }
 
-    val INTENT_KINDS = listOf("alarm", "timer", "calendar", "dial", "sms_draft", "share", "navigate", "settings")
+    val INTENT_KINDS = listOf(
+        "alarm", "timer", "calendar", "dial", "sms_draft", "share", "navigate", "settings",
+        "torch", "screenshot", "camera", "brightness", "wifi", "bluetooth", "contacts",
+    )
     val SETTINGS_PAGES = listOf(
         "home", "wifi", "bluetooth", "mobile_network", "airplane", "display", "sound", "battery",
         "location", "date", "language", "storage", "nfc", "app_notifications",
@@ -99,11 +102,12 @@ object PhoneToolCatalog {
         Tool(
             INTENT,
             // l10n:keep agent tool catalog
-            "Hand a task to the handling app with a system intent; use this instead of tapping the UI when it can do the job. Later screens and confirmations are up to that app, and a launch reply does not prove the task is complete. Fields by kind: " +
+            "Hand a task to the handling app with a system intent or hardware action; use this instead of tapping the UI when it can do the job. Later screens and confirmations are up to that app, and a launch reply does not prove the task is complete. Fields by kind: " +
                 // l10n:keep agent tool catalog
                 "alarm(hour,minute,days?,message?), timer(seconds,message?), calendar(title,begin,end?,all_day?,location?,description?), " +
                 // l10n:keep agent tool catalog
-                "dial(number), sms_draft(number?,text), share(text,app?), navigate(destination|lat+lng,mode?,map?), settings(page,app?).",
+                "dial(number), sms_draft(number?,text), share(text,app?), navigate(destination|lat+lng,mode?,map?), settings(page,app?), " +
+                "torch(enabled), screenshot(), camera(), brightness(level), wifi(enabled?), bluetooth(enabled?), contacts(query).",
             linkedMapOf(
                 // l10n:keep agent tool catalog
                 "kind" to enum(INTENT_KINDS, "Task type"),
@@ -148,9 +152,12 @@ object PhoneToolCatalog {
                 // l10n:keep agent tool catalog
                 "mode" to enum(NAV_MODES, "Travel mode, default drive"),
                 // l10n:keep agent tool catalog
-                "map" to enum(listOf("amap", "baidu"), "Map, default Amap first, then Baidu"),
+                "map" to enum(listOf("google", "amap", "baidu"), "Map, default Google Maps first"),
                 // l10n:keep agent tool catalog
                 "page" to enum(SETTINGS_PAGES, "Settings page; app_notifications also needs app"),
+                "enabled" to bool("For torch, wifi, or bluetooth: true for ON, false for OFF"),
+                "level" to int("For brightness: level 0–255"),
+                "query" to str("For contacts: name or partial phone number to search"),
             ),
             listOf("kind"),
         ),

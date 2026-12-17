@@ -28,7 +28,10 @@ import '../../state/agents_state.dart' show subagentParentProvider;
 import '../../state/attachments.dart';
 import '../../state/balance_state.dart';
 import '../../state/chat_error_text.dart';
+import '../../state/chat_latency.dart';
 import '../../state/chat_state.dart';
+import '../../state/fast_cloud_chat.dart';
+import '../../state/provider_keys.dart';
 import '../../state/commands_state.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/composer_insert.dart';
@@ -746,6 +749,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
+  LatencyStopwatch? _activeChatLatency;
+
   Future<void> _send({SendMode mode = SendMode.now}) async {
     _dismissSendToolbar();
     // The `@` picker is open on a typed name: sending picks its marked row.
@@ -758,7 +763,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final generate = ref.read(generateModeProvider).byKey[_draftKey];
     if (generate != null && !_generateReady(generate, typed, drafts)) return;
     final client = ref.read(activeConnectionProvider).value?.client;
-    if (client == null) return;
+    if (client == null) {
+      await _sendWhileEngineWarming(typed, drafts: drafts, generate: generate);
+      return;
+    }
     final generation = client.mux.generation;
     final scope = _draftScope;
     bool ownsDraft() => identical(_draftScope, scope) && _sameConnection(client, generation);
@@ -852,6 +860,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         await chat.setModel(repaired);
       }
     }
+    final sw = _activeChatLatency = LatencyStopwatch(kind: 'chat');
+    sw.markEngineReady();
     final bool ok;
     if (current.singleQuestion case final request?
         when drafts.isEmpty &&
@@ -865,9 +875,67 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       // A generation request, counted on top of its turn.
       if (ok && generate != null && mounted) ref.read(usageStatsProvider.notifier).count(UsageCount.gen);
     }
+    if (ok) {
+      sw.markRequestSent();
+    } else {
+      _activeChatLatency = null;
+    }
     // The send sound once it has really gone: not for a slash command, an @ pick, or a failed send.
     if (ok) Feel.cue(Cue.send);
     if (!ok && _sameHost(client)) _giveBack(sessionId, typed, drafts, quote: quote);
+  }
+
+  Future<void> _sendWhileEngineWarming(
+    String typed, {
+    required List<DraftAttachment> drafts,
+    required Object? generate,
+  }) async {
+    final host = ref.read(activeHostProvider);
+    if (!host.isLocal || drafts.isNotEmpty || generate != null) {
+      _toast(appL10n.engineProvidersStartEngine);
+      return;
+    }
+    unawaited(EngineControl.ensureStarted(ProviderScope.containerOf(context)));
+    final quote = ref.read(composerQuoteProvider)[_draftKey];
+    final text = quote == null ? typed : withQuote(quote, typed);
+    if (!promptNeedsEngineTools(text)) {
+      final route = await resolveFastCloudRoute(
+        vault: ref.read(providerKeyVaultProvider),
+        settings: ref.read(settingsProvider),
+      );
+      if (!mounted) return;
+      if (route != null) {
+        _input.clear();
+        _saveDraft();
+        if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
+        Feel.cue(Cue.send);
+        unawaited(ref.read(fastCloudChatProvider.notifier).send(text));
+        return;
+      }
+    }
+    ref.read(fastCloudChatProvider.notifier).queueForEngine(text);
+    _input.clear();
+    _saveDraft();
+    if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
+    Feel.cue(Cue.send);
+  }
+
+  Future<void> _flushQueuedWarmMessage() async {
+    final queued = ref.read(fastCloudChatProvider.notifier).takeQueuedForEngine();
+    if (queued == null || queued.trim().isEmpty || !mounted) return;
+    final client = ref.read(activeConnectionProvider).value?.client;
+    if (client == null) {
+      ref.read(fastCloudChatProvider.notifier).queueForEngine(queued);
+      return;
+    }
+    final sessionId = await _ensureSession(isCurrent: () => mounted);
+    if (sessionId == null || !mounted) return;
+    final chat = ref.read(chatProvider(sessionId).notifier);
+    if (!ref.read(chatProvider(sessionId)).controlReady) {
+      await chat.waitForSync(isCurrent: () => mounted);
+    }
+    if (!mounted) return;
+    await _sendVersionPrompt(chat, sessionId, queued, client, attachments: const []);
   }
 
   // A failed send belongs to the Host that accepted it. The controller may
@@ -1836,12 +1904,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     ref.listen(readyComposeProvider, (_, next) {
       if (next != null) scheduleMicrotask(_takeCompose);
     });
+    ref.listen(activeConnectionProvider, (prev, next) {
+      if (prev?.value == null && next.value != null) {
+        unawaited(_flushQueuedWarmMessage());
+      }
+    });
     if (sessionId != null) {
       // A finished turn spent money: re-read the balance (throttled).
       ref.listen(chatProvider(sessionId).select((s) => s.running), (previous, running) {
         if (running) {
           _spoken = null;
         } else if (previous == true) {
+          final sw = _activeChatLatency;
+          if (sw != null) {
+            sw.markComplete();
+            ref.read(chatLatencyProvider.notifier).commit(sw);
+            _activeChatLatency = null;
+          }
           _dismissSendToolbar();
           final last = ref.read(chatProvider(sessionId)).turns.lastOrNull;
           final end = turnEndOf(last);
@@ -1872,6 +1951,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       // and code, its tools starting and coming back.
       ref.listen(chatProvider(sessionId).select((s) => streamingReplyText(s.items)), (previous, next) {
         if (next == null) return _texture.reset();
+        if (next.trim().isNotEmpty) {
+          _activeChatLatency?.markFirstToken();
+          _activeChatLatency?.markFirstVisible();
+        }
         final beat = _texture.next(next);
         if (beat != null && inFront()) Feel.stream(beat);
       });
@@ -2043,7 +2126,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 edges: _edges,
                 veiled: sessionId != null && !idleBlank,
                 aside: typing,
-                body: sessionId == null || idleBlank
+                body: sessionId == null &&
+                        (ref.watch(fastCloudChatProvider).messages.isNotEmpty ||
+                            ref.watch(fastCloudChatProvider).queuedForEngine != null)
+                    ? _FastCloudChatView(
+                        topInset: headerHeight,
+                        bottomInset: ChatLayout.overlap,
+                        starting: starting,
+                        connected: connected,
+                        onContinueInEngine: () {
+                          ref.read(fastCloudChatProvider.notifier).clear();
+                          setState(() {});
+                        },
+                      )
+                    : sessionId == null || idleBlank
                     ? Padding(
                         padding: EdgeInsets.only(top: headerHeight, bottom: ChatLayout.overlap),
                         child: Align(
@@ -2730,4 +2826,128 @@ ModelSelection? _repairedSelectionForSend(ModelSelection? current, ModelCatalog?
     return ModelSelection(provider: current.provider, model: current.model, reasoningEffort: null);
   }
   return current;
+}
+
+class _FastCloudChatView extends ConsumerWidget {
+  const _FastCloudChatView({
+    required this.topInset,
+    required this.bottomInset,
+    required this.starting,
+    required this.connected,
+    required this.onContinueInEngine,
+  });
+
+  final double topInset;
+  final double bottomInset;
+  final bool starting;
+  final bool connected;
+  final VoidCallback onContinueInEngine;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fast = ref.watch(fastCloudChatProvider);
+    final latest = ref.watch(chatLatencyProvider).where((s) => s.kind == 'fast_chat').firstOrNull;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, bottomInset + 24),
+      children: [
+        Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                connected ? Icons.bolt_rounded : Icons.hourglass_top_rounded,
+                size: 16,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  connected
+                      ? 'Engine ready · tap Clear to start full tool chat'
+                      : starting
+                          ? 'Fast cloud reply · local engine warming up…'
+                          : 'Fast cloud reply · local engine offline',
+                  style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+              if (latest?.firstVisibleMs != null)
+                Text(
+                  '${latest!.firstVisibleMs}ms',
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary),
+                ),
+              if (connected) ...[
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: onContinueInEngine,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text('Clear'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (fast.queuedForEngine != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                'Queued for engine tools: "${fast.queuedForEngine}" — sending automatically once ready…',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          ),
+        for (final msg in fast.messages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: msg.isUser
+                ? Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(msg.text, style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onPrimaryContainer)),
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (msg.modelLabel != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            msg.modelLabel!,
+                            style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ),
+                      SelectableText(
+                        msg.text.isEmpty && msg.streaming ? 'Thinking…' : msg.text,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: msg.error != null ? scheme.error : scheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+      ],
+    );
+  }
 }

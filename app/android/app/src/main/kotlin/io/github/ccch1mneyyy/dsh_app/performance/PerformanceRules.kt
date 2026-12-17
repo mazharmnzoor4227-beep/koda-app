@@ -82,8 +82,10 @@ object PerformanceRules {
         else -> tier == DeviceTier.LOW
     }
 
+    // Pre-warm the local engine at launch unless explicitly disabled by the user;
+    // Fast/Light modes turn off visual effects, not engine readiness.
     fun autoStart(tier: DeviceTier, mode: String?, explicit: Boolean?, thermal: Boolean = false): Boolean =
-        explicit ?: !lightweight(tier, mode, thermal)
+        explicit ?: true
 
     /** 7b can consume this recommendation without coupling its lifecycle to this feature. */
     fun keepEngineInBackground(tier: DeviceTier): Boolean = when (tier) {

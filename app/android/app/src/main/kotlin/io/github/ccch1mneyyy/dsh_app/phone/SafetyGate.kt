@@ -175,21 +175,42 @@ object SafetyRules {
     val DEFAULT_DENY = listOf(
         // wallets / payments (Pakistan)
         "pk.com.telenor.phoenix", // Easypaisa
+        "com.easypaisa.app",
         "com.techlogix.mobilinkcustomer", // JazzCash
+        "com.jazzcash.consumer",
         "com.sadapay.app", "com.nayapay.app", "com.zindigi.app",
         "com.upaisa.app", "pk.com.ufone.upaisa",
         "com.paypal.android.p2pmobile",
         // banks (Pakistan)
-        "com.hbl.android.hblmobilebanking", "com.hbl.hblmobile",
-        "com.meezanbank.mobilebanking", "com.ubl.digital",
-        "com.mcb.mobilebanking", "com.abl.mobilebanking",
-        "com.bankalfalah.mobilebanking", "com.faysalbank.mobilebanking",
+        "com.hbl.android.hblmobilebanking", "com.hbl.hblmobile", "com.hbl.konnect",
+        "com.meezanbank.mobilebanking", "pk.meezanbank.mobile",
+        "com.ubl.digital", "com.ubldigital.app",
+        "com.mcb.mobilebanking", "com.mcb.live",
+        "com.abl.mobilebanking", "com.alliedbank.myabl",
+        "com.bankalfalah.mobilebanking", "com.alfalah.alfa",
+        "com.faysalbank.mobilebanking", "com.faysal.digibank",
         "com.askaribank.mobilebanking", "com.nbp.mobilebanking",
         "com.standardchartered.mobilebanking.pk", "com.hsbc.hsbcbankpk",
         "com.jsbank.mobilebanking", "com.silkbank.mobilebanking",
         "com.soneri.mobilebanking", "com.bop.mobilebanking",
         "com.finca.mobilebanking", "com.khushhalibank.mobilebanking",
+        "com.dubaiislamic.mobilebanking", "com.albaraka.mobilebanking",
+        "com.habibmetro.mobilebanking", "com.bankislami.mobilebanking",
     )
+
+    private val BANK_DENY_KEYWORDS = listOf(
+        "easypaisa", "jazzcash", "sadapay", "nayapay", "zindigi", "upaisa",
+        "meezan", "hblmobile", "ubldigital", "alfalah", "faysal", "habibmetro",
+        "bankislami", "askari", "soneri", "raast", "mobilebanking",
+    )
+
+    /** Hard Pakistani bank/wallet check on both package ID and visible app label. */
+    fun isDeniedFinanceApp(pkg: String?, appLabel: String?, denyPackages: List<String>): Boolean {
+        if (pkg != null && pkg in denyPackages) return true
+        val haystack = "${pkg.orEmpty()} ${appLabel.orEmpty()}".lowercase()
+        if (haystack.isBlank()) return false
+        return BANK_DENY_KEYWORDS.any { haystack.contains(it) }
+    }
 
     /** WhatsApp: readable, every write confirmed. */
     val DEFAULT_CONFIRM_EVERY_WRITE = listOf("com.whatsapp", "com.whatsapp.w4b")
@@ -250,7 +271,7 @@ class SafetyGate(
 
     private fun checkRead(p: PhonePolicies, pkg: String?, appLabel: String?): Verdict.Refuse? {
         if (isOwnPackage(pkg) && !p.unlocks.ownApp) return Verdict.Refuse(OWN_APP, "own-app")
-        if (pkg != null && pkg in p.denyPackages) return Verdict.Refuse(denied(labelOf(pkg, appLabel)), "deny-list")
+        if (SafetyRules.isDeniedFinanceApp(pkg, appLabel, p.denyPackages)) return Verdict.Refuse(denied(labelOf(pkg, appLabel)), "deny-list")
         return null
     }
 
@@ -259,7 +280,7 @@ class SafetyGate(
         val p = policies()
         // l10n:keep agent safety result
         if (isOwnPackage(pkg) && !p.unlocks.ownApp) return Verdict.Refuse("KODA does not need to open itself.", "own-app")
-        if (pkg in p.denyPackages) return Verdict.Refuse(denied(labelOf(pkg, appLabel)), "deny-list")
+        if (SafetyRules.isDeniedFinanceApp(pkg, appLabel, p.denyPackages)) return Verdict.Refuse(denied(labelOf(pkg, appLabel)), "deny-list")
         return null
     }
 
@@ -308,7 +329,7 @@ class SafetyGate(
         val lifted = p.unlocks
         if (isOwnPackage(pkg) || isOwnPackage(target?.packageName))
             return Verdict.Refuse(OWN_WRITE, "own-app")
-        if (pkg != null && pkg in p.denyPackages) return Verdict.Refuse(denied(app), "deny-list")
+        if (SafetyRules.isDeniedFinanceApp(pkg, appLabel, p.denyPackages)) return Verdict.Refuse(denied(app), "deny-list")
         // A known background window can veto a coordinate action even if the node's app is unknown.
         val window = visual?.scope
         if (kind == WriteKind.TAP_XY && window is VisualScope.Background) {
@@ -503,7 +524,7 @@ class SafetyGate(
         val imageText = s.ocrPublication?.takeIf { it.imageRedacted(s) }?.nativeText ?: s.text
         val refusal = when {
             isOwnPackage(s.packageName) && !p.unlocks.ownApp -> OWN_APP
-            s.packageName != null && s.packageName in p.denyPackages -> denied(labelOf(s.packageName, s.appLabel))
+            SafetyRules.isDeniedFinanceApp(s.packageName, s.appLabel, p.denyPackages) -> denied(labelOf(s.packageName, s.appLabel))
             sourceRefusal != null -> sourceRefusal.message
             // l10n:keep agent safety result
             s.hidden -> "The current app has hidden its accessibility content, so it cannot be read or operated. Please handoff."

@@ -15,6 +15,7 @@ import io.github.ccch1mneyyy.dsh_app.share.SharePlugin
 import io.github.ccch1mneyyy.dsh_app.shortcuts.ShortcutsPlugin
 import io.github.ccch1mneyyy.dsh_app.update.UpdatePlugin
 import io.github.ccch1mneyyy.dsh_app.voice.VoicePlugin
+import io.github.ccch1mneyyy.dsh_app.voice.WakeWordPlugin
 
 /** Activity and the companion service own leases on this same process engine. */
 object DshFlutterEngine {
@@ -34,6 +35,7 @@ object DshFlutterEngine {
             engine.plugins.add(LinksPlugin())
             engine.plugins.add(UpdatePlugin())
             engine.plugins.add(VoicePlugin())
+            engine.plugins.add(WakeWordPlugin())
             engine.plugins.add(SharePlugin())
             engine.plugins.add(ShortcutsPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.diagnostics.DiagnosticsPlugin())

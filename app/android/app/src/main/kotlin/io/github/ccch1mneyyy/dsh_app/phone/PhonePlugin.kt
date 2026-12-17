@@ -581,7 +581,7 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             "actionLog" -> result.success(control.log.toMaps(call.argument<Int>("limit") ?: 100))
             // l10n:keep agent stop reason
             "stopTask" -> result.success(if (call.hasArgument("taskId") && taskId(call) == null) false
-                else control.stopTask("用户在 App 里停止", taskId(call)))
+                else control.stopTask("Stopped in app", taskId(call)))
             "parkedBackgroundDisplay" -> result.success(taskId(call)?.let(control::parkedDisplay))
             "localSessionRemoved", "localTurnStarted" -> {
                 val launch = when (val value = call.argument<Any>("launch")) {

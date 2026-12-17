@@ -34,11 +34,10 @@ class AgentBackendSection extends ConsumerWidget {
     if (snapshot case AsyncData(value: null)) return const SizedBox.shrink();
     final choice = ref.watch(agentBackendChoiceProvider);
     final backends = snapshot.value?.backends ?? const <AgentBackendInfo>[];
-    // Native adapters and agy always show (they explain how to get them);
-    // other ACP agents only once installed, the rest fold under 「更多」.
+    // Show OpenCode (pre-installed free), Antigravity, Gemini CLI, and Qwen Code upfront.
     final shown = [
       for (final b in backends)
-        if (!b.acp || b.id == 'acp:agy' || b.installed || b.id == choice) b,
+        if (!b.acp || visibleAcpAgentIds.contains(b.id) || b.installed || b.id == choice) b,
     ];
     final installs = ref.watch(agentInstallsProvider);
 
@@ -84,6 +83,10 @@ class AgentBackendSection extends ConsumerWidget {
     final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
     final subtitle = installing && progress.isNotEmpty
         ? progress
+        : backend.id == 'acp:opencode'
+        ? [if (backend.version != null) backend.version!, 'Free models included · No key needed'].join(' · ')
+        : (backend.id == 'acp:gemini' || backend.id == 'acp:qwen')
+        ? [if (backend.version != null) backend.version!, 'Needs your API key'].join(' · ')
         : [
             if (backend.version != null) backend.version!,
             if (backend.acp) l10n.agentBackendAcp,
