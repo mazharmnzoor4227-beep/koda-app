@@ -113,7 +113,7 @@ class PhoneTargetAdmissionBenchmarkTest {
             assertEquals(PlanOutcome.DENIED, output.nativePlanResult!!.outcome)
             assertEquals(0, fixture.driver.actions)
             assertTrue(fixture.driver.dispatchedTargets.isEmpty())
-            assertFalse(output.text, output.text.contains("可能已有部分效果"))
+            assertFalse(output.text, output.text.contains("may have had a partial effect"))
             assertTrue(output.text, output.text.contains("删除"))
             assertEquals(2, fixture.finish(2, output.text.length.toLong()).confirmations)
         }

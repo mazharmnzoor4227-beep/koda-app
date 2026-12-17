@@ -98,6 +98,6 @@ class MainCoordinateBudgetFactsTest {
             clickable = true, bounds = targetBounds))
         val keys = ScreenFormat.observationKeys(captured).joinToString("\n")
         assertFalse(keys.contains("4111111111111111"))
-        assertTrue(keys.contains("«银行卡 ****1111»"))
+        assertTrue(keys.contains("«bank card ****1111»"))
     }
 }

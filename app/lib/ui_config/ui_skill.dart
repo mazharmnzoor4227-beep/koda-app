@@ -3,9 +3,9 @@
 // in the skill folder).
 //
 // - On-device engine: written into `$DSH_HOME/skills/dsh-go-ui/` each time the
-//   engine comes up. DSH watches that root, so the skill appears without a
+//   engine comes up. KODA watches that root, so the skill appears without a
 //   restart. The app keeps the folder current while SKILL.md carries the
-//   managed line (a YAML comment inside the front matter — DSH only reads a
+//   managed line (a YAML comment inside the front matter — KODA only reads a
 //   skill whose first line is `---`); once the person deletes that line the
 //   folder is theirs.
 // - Remote hosts: only after the person confirms ([UiSkillRemoteInstaller]):
@@ -38,9 +38,9 @@ const uiSkillAssetDir = 'assets/skills/dsh-go-ui/';
 const pluginSkillName = 'dsh-go-plugin';
 
 /// The third: the app's own user guide (docs/guide, built into
-/// assets/skills/dsh-go-guide/ by tool/guide_sync.py), so the agent can answer
+/// assets/skills/koda-guide/ by tool/guide_sync.py), so the agent can answer
 /// how to use the app. Read-only; installed and kept current the same way.
-const guideSkillName = 'dsh-go-guide';
+const guideSkillName = 'koda-guide';
 
 /// The fourth: troubleshooting and bug-report playbook. Reads the diagnostics
 /// snapshot the app writes into the engine (`$DSH_HOME/dsh-app/diagnostics.md`)
@@ -82,7 +82,7 @@ class UiSkillBundle {
 
   String get skillMd => files['SKILL.md'] ?? '';
 
-  /// SKILL.md last, so DSH never sees the skill before its files.
+  /// SKILL.md last, so KODA never sees the skill before its files.
   List<MapEntry<String, String>> get writeOrder => [
     ...files.entries.where((e) => e.key != 'SKILL.md'),
     ...files.entries.where((e) => e.key == 'SKILL.md'),
@@ -135,7 +135,7 @@ enum UiSkillInstallResult {
   /// The person took the folder over (managed line removed): left alone.
   userOwned,
 
-  /// DSH home doesn't exist yet (the engine never ran).
+  /// KODA home doesn't exist yet (the engine never ran).
   noHome,
 }
 

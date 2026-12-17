@@ -25,49 +25,49 @@ class ReadBackMismatchTest {
         for (target in listOf(field(hint = "验证码"), field(hint = "请输入短信校验码"), field(viewId = "app:id/et_pwd"), field(hint = "密码", password = true))) {
             val message = MainScreenDriver.readBackMismatch("13579", target)
             assertFalse(message, message.any(Char::isDigit))
-            assertTrue(message, message.startsWith("已输入，但回读不一致"))
-            assertTrue(message, message.contains("没有重试，也没有提交"))
+            assertTrue(message, message.startsWith("Entered, but the read-back does not match"))
+            assertTrue(message, message.contains("It was not retried or submitted"))
         }
     }
 
     @Test fun anOrdinaryFieldStillSaysWhatItHolds() {
         val nickname = field(hint = "昵称")
         assertEquals(
-            "已输入，但回读不一致：框里现在是「小明 123456」。没有重试，也没有提交；请看新屏幕决定下一步。",
+            "Entered, but the read-back does not match: the field now holds '小明 123456'. It was not retried or submitted; look at the new Screen to decide the next step.",
             MainScreenDriver.readBackMismatch("小明 123456", nickname),
         )
-        assertTrue(MainScreenDriver.readBackMismatch("", nickname).contains("框里现在是空"))
-        assertTrue(MainScreenDriver.readBackMismatch("4111 1111 1111 1111", nickname).contains("«银行卡 ****1111»"))
+        assertTrue(MainScreenDriver.readBackMismatch("", nickname).contains("the field now holds nothing"))
+        assertTrue(MainScreenDriver.readBackMismatch("4111 1111 1111 1111", nickname).contains("«bank card ****1111»"))
     }
 
     @Test fun anUnknownReadBackDoesNotClaimAnyCurrentContent() {
         val message = MainScreenDriver.readBackMismatch(null, field(hint = "昵称"))
-        assertTrue(message, message.contains("已输入"))
-        assertTrue(message, message.contains("没有重试，也没有提交"))
-        assertFalse(message, message.contains("框里现在是"))
-        assertFalse(message, message.contains("空"))
-        assertFalse(message, message.contains("回读一致"))
-        assertTrue(message, message.contains("无法确认") || message.contains("未能确认"))
+        assertTrue(message, message.contains("Entered"))
+        assertTrue(message, message.contains("It was not retried or submitted"))
+        assertFalse(message, message.contains("the field now holds"))
+        assertFalse(message, message.contains("nothing"))
+        assertFalse(message, message.contains("read-back matches"))
+        assertTrue(message, message.contains("could not be confirmed"))
     }
 
     @Test fun aKnownEmptyReadBackStillReportsEmptyContent() {
         val message = MainScreenDriver.readBackMismatch("", field(hint = "昵称"))
-        assertTrue(message, message.contains("已输入"))
-        assertTrue(message, message.contains("框里现在是空"))
-        assertTrue(message, message.contains("没有重试，也没有提交"))
+        assertTrue(message, message.contains("Entered"))
+        assertTrue(message, message.contains("the field now holds nothing"))
+        assertTrue(message, message.contains("It was not retried or submitted"))
     }
 
     /** vivo's calculator display reads "" while it shows what was typed: empty is "cannot see". */
     @Test fun anEmptyReadBackIsUnconfirmedNotAMismatch() {
         val note = typedNote("formula", ReadBackMatch.EMPTY)
-        assertTrue(note, note.contains("已在「formula」输入"))
-        assertTrue(note, note.contains("无法确认"))
-        assertTrue(note, note.contains("不要重复输入"))
-        assertFalse(note, note.contains("回读一致"))
-        assertFalse(note, note.contains("不一致"))
+        assertTrue(note, note.contains("Entered in 'formula'"))
+        assertTrue(note, note.contains("cannot be confirmed"))
+        assertTrue(note, note.contains("Do not enter again"))
+        assertFalse(note, note.contains("read-back matches"))
+        assertFalse(note, note.contains("does not match"))
         // The note comes before any submit, so it never claims one either way.
-        assertFalse(note, note.contains("提交"))
-        assertEquals("已在「formula」输入，回读一致。", typedNote("formula", ReadBackMatch.SAME))
+        assertFalse(note, note.contains("submitted"))
+        assertEquals("Entered in 'formula'; read-back matches.", typedNote("formula", ReadBackMatch.SAME))
     }
 
     @Test fun textThatWillBeSubmittedKeepsWordAndLineBoundaries() {
@@ -122,12 +122,12 @@ class ReadBackMismatchTest {
     @Test fun anUnknownSecretReadBackDoesNotInventAnEmptyValue() {
         for (target in listOf(field(hint = "验证码"), field(hint = "密码", password = true))) {
             val message = MainScreenDriver.readBackMismatch(null, target)
-            assertTrue(message, message.contains("已输入"))
-            assertTrue(message, message.contains("没有重试，也没有提交"))
-            assertFalse(message, message.contains("框里现在是"))
-            assertFalse(message, message.contains("空"))
-            assertFalse(message, message.contains("回读一致"))
-            assertTrue(message, message.contains("无法确认") || message.contains("未能确认"))
+            assertTrue(message, message.contains("Entered"))
+            assertTrue(message, message.contains("It was not retried or submitted"))
+            assertFalse(message, message.contains("the field now holds"))
+            assertFalse(message, message.contains("nothing"))
+            assertFalse(message, message.contains("read-back matches"))
+            assertTrue(message, message.contains("could not be confirmed"))
         }
     }
 
@@ -136,13 +136,13 @@ class ReadBackMismatchTest {
         val value = "sample-value"
         val message = MainScreenDriver.readBackMismatch(value, ordinary, currentSecret = true)
         assertFalse(message, message.contains(value))
-        assertFalse(message, message.contains("框里现在是"))
-        assertTrue(message, message.contains("内容不回传"))
-        assertTrue(message, message.contains("已输入，但回读不一致"))
-        assertTrue(message, message.contains("没有重试，也没有提交"))
+        assertFalse(message, message.contains("the field now holds"))
+        assertTrue(message, message.contains("its content is not returned"))
+        assertTrue(message, message.contains("Entered, but the read-back does not match"))
+        assertTrue(message, message.contains("It was not retried or submitted"))
         val unknown = MainScreenDriver.readBackMismatch(null, ordinary, currentSecret = true)
-        assertTrue(unknown, unknown.contains("未能确认"))
-        assertFalse(unknown, unknown.contains("空"))
+        assertTrue(unknown, unknown.contains("could not be confirmed"))
+        assertFalse(unknown, unknown.contains("nothing"))
     }
 
 }

@@ -192,7 +192,7 @@ class PhoneVisualPermissionTest {
     @Test fun filteredPostActionImageKeepsTheActionFactButDoesNotAcceptItsCandidate() {
         Fixture().use { f ->
             f.knownTarget = false; f.decision = { Decision.ALLOW_ONCE }
-            f.afterText = "«银行卡 ****1234»"; f.afterImage = byteArrayOf(1); f.afterCoordinates = true
+            f.afterText = "«bank card ****1234»"; f.afterImage = byteArrayOf(1); f.afterCoordinates = true
             f.read()
             val result = f.tap()
             assertFalse(result.isError); assertEquals(1, f.actions)
@@ -307,7 +307,7 @@ class PhoneVisualPermissionTest {
     }
     @Test fun filteredImageStillRefusesAndWaiverSkipsConfirmationCallback() {
         Fixture().use { f ->
-            f.screenText = "«银行卡 ****1234»"; f.read()
+            f.screenText = "«bank card ****1234»"; f.read()
             assertFalse(f.accepted); f.decision = { Decision.ALLOW_ONCE }
             assertTrue(f.tap().isError); assertEquals(0, f.actions)
         }

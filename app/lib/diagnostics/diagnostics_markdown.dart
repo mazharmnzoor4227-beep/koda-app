@@ -23,7 +23,7 @@ const diagnosticsMarkdownBytes = 16 * 1024;
 /// [redactDiagnostics] on the way out. The UTF-8 budget includes the notice.
 String diagnosticsMarkdown(DiagnosticsSnapshot s, {int maxBytes = diagnosticsMarkdownBytes}) {
   final b = StringBuffer()
-    ..writeln('# DSH Go 本机诊断')
+    ..writeln('# KODA 本机诊断')
     ..writeln()
     ..writeln('> App 写在引擎里的环境快照，给排查问题用；已脱敏。生成时间：${_time(s.at)}。')
     ..writeln();
@@ -128,7 +128,7 @@ void _environment(StringBuffer b, DiagnosticsSnapshot s) {
       '${st.strikes > 0 ? ' · 连续失败 ${st.strikes}' : ''}',
     )
     ..writeln(
-      '- 版本：内置 ${_short(st.bundledVersion)} · 已装 ${_short(st.installedVersion)} · DSH ${st.dshVersion ?? '—'} · Node ${st.nodeVersion ?? '—'}',
+      '- 版本：内置 ${_short(st.bundledVersion)} · 已装 ${_short(st.installedVersion)} · KODA ${st.dshVersion ?? '—'} · Node ${st.nodeVersion ?? '—'}',
     )
     ..writeln(
       '- 启动方式：${st.currentExecutionMode ?? st.launchSelectedMode ?? (st.directEngineEnabled ? 'direct（未观测）' : 'proot')}'

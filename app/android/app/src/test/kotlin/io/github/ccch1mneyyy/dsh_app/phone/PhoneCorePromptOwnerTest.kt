@@ -333,7 +333,7 @@ class PhoneCorePromptOwnerTest {
         } else {
             assertNull(startedPlan)
             assertFalse(diagnostic, result.text.contains("attempted"))
-            assertEquals(diagnostic, expectedDecision == "timeout", result.text.contains("总期限"))
+            assertEquals(diagnostic, expectedDecision == "timeout", result.text.contains("overall deadline"))
         }
     }
 
@@ -905,7 +905,7 @@ class PhoneCorePromptOwnerTest {
     @Test fun missingTapXYObservationNamesTheActualRequiredParameter() {
         val result = core.call(PhoneToolCatalog.TAP_XY, mapOf("x" to 1, "y" to 2))
         assertTrue(result.isError)
-        assertEquals("缺少 observation（屏幕号，如 s7）。先核对本任务最近一次实际返回的截图编号。需要新图时，主屏用 screen(image:true)，后台用 screen(image:true, background:true)。", result.text)
+        assertEquals("Missing observation (a screen id, such as s7). First check the screenshot id most recently returned for this task. For a new image, use screen(image:true) for the main screen and screen(image:true, background:true) for the background display.", result.text)
         assertEquals(0, asked)
         assertEquals(0, main.writes)
     }
@@ -913,7 +913,7 @@ class PhoneCorePromptOwnerTest {
     @Test fun screenIsNotAnAliasForTapXYObservation() {
         val result = core.call(PhoneToolCatalog.TAP_XY, mapOf("screen" to "s1", "x" to 1, "y" to 2))
         assertTrue(result.isError)
-        assertEquals("缺少 observation（屏幕号，如 s7）。先核对本任务最近一次实际返回的截图编号。需要新图时，主屏用 screen(image:true)，后台用 screen(image:true, background:true)。", result.text)
+        assertEquals("Missing observation (a screen id, such as s7). First check the screenshot id most recently returned for this task. For a new image, use screen(image:true) for the main screen and screen(image:true, background:true) for the background display.", result.text)
         assertEquals(0, asked)
         assertEquals(0, main.writes)
     }
@@ -921,10 +921,10 @@ class PhoneCorePromptOwnerTest {
     @Test fun invalidImageNumberOffersBothImageRoutesWithoutReadingOrSending() {
         val result = core.call(PhoneToolCatalog.TAP_XY, mapOf("observation" to "?", "x" to 1, "y" to 2))
         assertTrue(result.isError)
-        assertTrue(result.text.contains("先核对本任务最近一次实际返回的截图编号。需要新图时，主屏用 screen(image:true)，后台用 screen(image:true, background:true)。"))
+        assertTrue(result.text.contains("First check the screenshot id most recently returned for this task. For a new image, use screen(image:true) for the main screen and screen(image:true, background:true) for the background display."))
         val focus = core.call(PhoneCore.FOCUS_TEXT, mapOf("observation" to "?", "text" to "hello"))
         assertTrue(focus.isError)
-        assertEquals("屏幕号「?」不对：主屏以 s 开头（如 s7），后台屏以 b 开头（如 b3）。先调用 screen 拿到屏幕号。", focus.text)
+        assertEquals("Screen id “?” is not valid: main-screen ids start with s (such as s7) and background-display ids start with b (such as b3). Call screen first to get a screen id.", focus.text)
         assertEquals(0, asked)
         assertEquals(0, main.reads + background.reads)
         assertEquals(0, main.writes + background.writes)
@@ -934,7 +934,7 @@ class PhoneCorePromptOwnerTest {
         for (tool in listOf(PhoneToolCatalog.TAP, PhoneToolCatalog.TYPE, PhoneToolCatalog.SCROLL, PhoneToolCatalog.COLLECT)) {
             val result = core.call(tool, mapOf("observation" to "s1"))
             assertTrue(result.isError)
-            assertEquals("缺少 screen（屏幕号，如 s7）。先调用 screen 拿到屏幕号。", result.text)
+            assertEquals("Missing screen (a screen id, such as s7). Call screen first to get a screen id.", result.text)
         }
         assertEquals(0, asked)
         assertEquals(0, main.writes)
@@ -994,7 +994,7 @@ class PhoneCorePromptOwnerTest {
         assertTrue(result.text.contains("launched"))
         assertNull(result.image)
         assertEquals("stopped", core.log.last()!!.decision)
-        assertTrue(core.log.last()!!.summary.contains("已尝试"))
+        assertTrue(core.log.last()!!.summary.contains("attempted"))
         assertEquals(1, launches)
         assertEquals(1, main.reads)
     }
@@ -1038,7 +1038,7 @@ class PhoneCorePromptOwnerTest {
         assertEquals(1, main.awaitCalls)
         assertEquals(0, main.reads)
         assertEquals("stopped", core.log.last()!!.decision)
-        assertTrue(core.log.last()!!.summary.contains("已尝试"))
+        assertTrue(core.log.last()!!.summary.contains("attempted"))
         assertFalse(core.log.last()!!.summary.contains("launched"))
     }
 
@@ -1053,7 +1053,7 @@ class PhoneCorePromptOwnerTest {
         assertEquals(1, main.awaitCalls)
         assertEquals(0, main.reads)
         assertEquals("stopped", core.log.last()!!.decision)
-        assertTrue(core.log.last()!!.summary.contains("已尝试"))
+        assertTrue(core.log.last()!!.summary.contains("attempted"))
     }
 
     @Test fun boundStoppingDuringSettlePreservesTheReturnedSystemResultWithoutReading() {
@@ -1094,7 +1094,7 @@ class PhoneCorePromptOwnerTest {
         assertEquals(1, main.awaitCalls)
         assertEquals(0, main.reads)
         assertEquals("stopped", core.log.last()!!.decision)
-        assertTrue(core.log.last()!!.summary.contains("已尝试"))
+        assertTrue(core.log.last()!!.summary.contains("attempted"))
         assertFalse(core.log.last()!!.summary.contains("launched"))
         val plan = checkNotNull(result.nativePlanResult)
         assertEquals(io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome.STOPPED, plan.outcome)
@@ -1114,7 +1114,7 @@ class PhoneCorePromptOwnerTest {
         assertEquals(0, main.reads)
         assertEquals(1, launches)
         assertEquals("stopped", core.log.last()!!.decision)
-        assertTrue(core.log.last()!!.summary.contains("已尝试"))
+        assertTrue(core.log.last()!!.summary.contains("attempted"))
         assertFalse(core.log.last()!!.summary.contains("private payload"))
     }
 
@@ -1265,7 +1265,7 @@ class PhoneCorePromptOwnerTest {
         val result = openApp()
         assertFalse(result.isError)
         assertTrue(result.text.contains("ACTUAL_OTHER_SCREEN"))
-        assertTrue(result.text.contains("未确认原处理应用"))
+        assertTrue(result.text.contains("did not confirm the planned handler"))
         assertEquals(1, launches)
         assertEquals(1, main.reads)
         assertEquals("example.app", (startedPlan!!.target as SystemTarget.Known).app.packageName)
@@ -1510,13 +1510,13 @@ class PhoneCorePromptOwnerTest {
     @Test fun imageOnlyCollectionFilteringKeepsTheReadablePartialText() {
         for (driver in listOf(main, background)) {
             driver.collectStopReason = "页面只读了一部分，无法确认列表是否到底"
-            driver.collectSnapshot = ScreenSnapshot("${driver.screen.prefix}2", "late collected screen «银行卡 ****1234»",
+            driver.collectSnapshot = ScreenSnapshot("${driver.screen.prefix}2", "late collected screen «bank card ****1234»",
                 "Example", "example.app", image = byteArrayOf(1), imageMime = "image/png")
             val result = collectCall("${driver.screen.prefix}1")
             assertFalse(result.text, result.isError)
             assertTrue(result.text.contains("late collected item"))
             assertTrue(result.text.contains("late collected screen"))
-            assertTrue(result.text.contains("«银行卡 ****1234»"))
+            assertTrue(result.text.contains("«bank card ****1234»"))
             assertTrue(result.text.contains(driver.collectStopReason))
             assertNull(result.image)
             assertEquals("ok", core.log.last()!!.decision)
@@ -1954,8 +1954,8 @@ class PhoneCorePromptOwnerTest {
         assertTrue(focusCall().isError)
         assertEquals(0, main.focusInputs)
         assertEquals(1, main.focusCloses)
-        assertTrue(focusRequests.single().sentence.contains("覆盖系统剪贴板"))
-        assertTrue(focusRequests.single().sentence.contains("不备份、不恢复"))
+        assertTrue(focusRequests.single().sentence.contains("overwrite the system clipboard"))
+        assertTrue(focusRequests.single().sentence.contains("not backed up or restored"))
         assertFalse(tasks.isStopped())
     }
 
@@ -2146,7 +2146,7 @@ class PhoneCorePromptOwnerTest {
         val result = collectCall("s999")
         assertTrue(result.text, result.isError)
         assertTrue(result.text.contains("屏幕编号不属于本任务"))
-        assertFalse(result.text.contains("收集到"))
+        assertFalse(result.text.contains("Collected"))
         assertEquals(0, main.collects)
         assertTrue(tasks.isCurrent(owner))
         assertFalse(tasks.isStopped())
@@ -2163,7 +2163,7 @@ class PhoneCorePromptOwnerTest {
         main.collectStopReason = "empty list"
         val empty = collectCall("s1")
         assertFalse(empty.text, empty.isError)
-        assertTrue(empty.text.contains("收集到 0 条"))
+        assertTrue(empty.text.contains("Collected 0 items"))
         assertEquals(1, main.collects)
         assertEquals("ok", core.log.last()!!.decision)
         main.collectItems = listOf("partial prefix")

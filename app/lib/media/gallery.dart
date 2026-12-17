@@ -25,12 +25,12 @@ class MediaChannel {
   /// (`Pictures/DSH Go/chart.png`).
   Future<String> saveImage(Uint8List bytes, {required String name, required String mime}) async =>
       await channel.invokeMethod<String>('saveImage', {'bytes': bytes, 'name': name, 'mime': mime}) ??
-      'Pictures/DSH Go/$name';
+      'Pictures/KODA/$name';
 
   /// Streams an already materialized local video into the gallery.
   Future<String> saveVideoFile(String path, {required String name}) async =>
       await channel.invokeMethod<String>('saveVideoFile', {'path': path, 'name': name}) ??
-      'Movies/DSH Go/$name';
+      'Movies/KODA/$name';
 
   /// The app's page in system settings (storage was refused for good).
   Future<bool> openSettings() async => await channel.invokeMethod<bool>('openSettings') ?? false;
@@ -77,7 +77,7 @@ String galleryFileName(String? name, String mime, {DateTime? now}) {
     final t = now ?? DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     base =
-        'DSH_${t.year}${two(t.month)}${two(t.day)}_'
+        'KODA_${t.year}${two(t.month)}${two(t.day)}_'
         '${two(t.hour)}${two(t.minute)}${two(t.second)}';
   }
   if (base.length > 80) {

@@ -328,7 +328,7 @@ class SafetyGateTest {
         val verdict = gate.checkWrite(WriteKind.TAP, target(), "example.app", null)
         val result = gate.resolve(verdict, SerialWorker.Scope()) as SafetyGate.Result.No
         assertEquals("refused:no-gate", result.decision)
-        assertEquals(PhoneTasks.NO_CONFIRM_MESSAGE + "。", result.message)
+        assertEquals(PhoneTasks.NO_CONFIRM_MESSAGE + ".", result.message)
     }
 
     @Test fun roundGrantAnswersOnlyTheSameAppAndKind() {
@@ -386,7 +386,7 @@ class SafetyGateTest {
         val gate = SafetyGate({ PhonePolicies() }, PhoneTasks(), { null })
         val plain = ScreenSnapshot("b1", "ordinary", "Example", "example.app", image = byteArrayOf(1, 2), imageMime = "image/png")
         assertSame(plain, gate.filterScreen(plain))
-        for (text in listOf("«银行卡 ****1234»", "«身份证 ****1234»")) {
+        for (text in listOf("«bank card ****1234»", "«ID card ****1234»")) {
             val filtered = gate.filterScreen(plain.copy(text = text))
             assertNull(filtered.image)
             assertNull(filtered.imageMime)
@@ -439,7 +439,7 @@ class SafetyGateTest {
                         val question = verdict as SafetyGate.Verdict.Confirm
                         assertTrue(question.request.allowRound)
                         assertFalse(question.request.firstInApp)
-                        assertTrue(question.request.sentence.contains("这是最近后台截图的位置"))
+                        assertTrue(question.request.sentence.contains("latest background screenshot"))
                     } else assertSame(SafetyGate.Verdict.Allow, verdict)
                 }
             }

@@ -26,7 +26,7 @@ class PhoneTargetMatchingBenchmarkTest {
                 UiNode(bounds = frame, children = lists))))
         }
         val read = ModelStep("screen")
-        val collect = ModelStep("collect", "可下滑", args = mapOf("max_pages" to 3, "until" to "B-only"))
+        val collect = ModelStep("collect", "scroll down", args = mapOf("max_pages" to 3, "until" to "B-only"))
         val scenario = BenchmarkScenario("repeated-list", page(20 to "A-first"), listOf(
             DeviceTransition("scroll", "results", page(20 to "A-second", 180 to "B-middle")),
             DeviceTransition("scroll", "results", page(180 to "B-only"))), listOf(read, collect))
@@ -36,7 +36,7 @@ class PhoneTargetMatchingBenchmarkTest {
             val output = fixture.core.call(collect.tool, model.request(collect))
             assertFalse(output.text, output.isError)
             // A later public screen can truthfully show B. It must never supply a collected row or until match.
-            val body = output.text.substringBefore("\n\n屏幕 ")
+            val body = output.text.substringBefore("\n\nScreen ")
             assertEquals(listOf("1. A-first", "2. A-second"), body.lineSequence().filter { ". " in it }.toList())
             assertTrue(body, "读取 2 页" in body)
             assertFalse(body, "B-only" in body)
@@ -71,7 +71,7 @@ class PhoneTargetMatchingBenchmarkTest {
         assertTrue(result.targets.toString(), result.targets.isEmpty())
         assertEquals(1, result.targetChangeRefusals)
         assertEquals(1, result.callReads)
-        assertTrue(result.output.text, "屏幕 s2" in result.output.text)
+        assertTrue(result.output.text, "Screen s2" in result.output.text)
     }
 
     @Test fun anExactTargetWinsBeforeTheOtherIdenticalRows() {
@@ -139,7 +139,7 @@ class PhoneTargetMatchingBenchmarkTest {
                 val result = checkNotNull(output.nativePlanResult)
                 assertEquals(output.text, PlanOutcome.AMBIGUOUS, result.outcome)
                 assertEquals(matches, result.candidates.size)
-                assertTrue(output.text, checkNotNull(result.screen).contains("屏幕 s3"))
+                assertTrue(output.text, checkNotNull(result.screen).contains("Screen s3"))
                 assertTrue(output.text, "不完整" in output.text)
             }
         }

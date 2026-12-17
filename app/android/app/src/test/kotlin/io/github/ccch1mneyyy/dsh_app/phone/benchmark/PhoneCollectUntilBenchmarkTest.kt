@@ -12,7 +12,7 @@ private fun collectUntilAttempt(): Map<String, Any?> {
     val scenario = PhoneDeviceBenchmarks.scenarios().single { it.id == "collect-until" }
     val original = scenario.model.last()
     check(scenario.model.size == 2 && scenario.model.first().tool == PhoneToolCatalog.SCREEN)
-    check(original.tool == PhoneToolCatalog.COLLECT && original.label == "可下滑")
+    check(original.tool == PhoneToolCatalog.COLLECT && original.label == "scroll down")
     check(scenario.model.map { it.thinkMs }.distinct().size == 1)
     var singleBody: String? = null
     val single = PhoneDeviceBenchmarks.run(scenario, BenchmarkWaitPolicy.RUNTIME,
@@ -64,7 +64,7 @@ private fun collectUntilAttempt(): Map<String, Any?> {
             "goal_verified" to (completed && assertionFailure == null),
             "native_collection_body" to collection,
             "native_collection_equals_single_body" to
-                (collection == checkNotNull(singleBody).substringBefore("\n\n屏幕 ")),
+                (collection == checkNotNull(singleBody).substringBefore("\n\nScreen ")),
         )
     }
 }

@@ -69,9 +69,9 @@ const _freePresets = <_Preset>[
     label: 'Gemini',
     name: 'Google Gemini (Free)',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.8-flash',
     contextWindow: 1048576,
-    maxTokens: 65536,
+    maxTokens: 32768,
   ),
   (
     label: 'Groq',
@@ -302,7 +302,18 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   /// Mutates only; callers wrap in setState.
   void _attachDefaultModel() {
     final model = _preset?.defaultModel;
-    if (model == null || _models.any((m) => m.id == model)) return;
+    if (model == null) return;
+    // Migrate a saved deprecated Gemini model and backfill caps in place.
+    _models = [
+      for (final m in _models)
+        if (m.id == 'gemini-2.5-flash')
+          _withModelDefaults(ProviderModelSpec(id: 'gemini-3.8-flash', name: m.name, contextWindow: 1048576, maxTokens: 32768, input: m.input, extra: m.extra))
+        else if (m.id == model && (m.maxTokens == null || (_preset?.maxTokens != null && m.maxTokens! > _preset!.maxTokens!)))
+          _withModelDefaults(ProviderModelSpec(id: m.id, name: m.name, contextWindow: _preset?.contextWindow ?? m.contextWindow, maxTokens: _preset?.maxTokens ?? m.maxTokens, input: m.input, extra: m.extra))
+        else
+          m,
+    ];
+    if (_models.any((m) => m.id == model)) return;
     _models = [_withModelDefaults(ProviderModelSpec(id: model, contextWindow: _preset?.contextWindow, maxTokens: _preset?.maxTokens)), ..._models];
     _errors = {..._errors}..remove(_F.models);
   }
@@ -578,7 +589,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       await controller.refresh();
       final settings = ref.read(engineSettingsProvider).value;
       if (settings == null || !canEditDefaultModel(settings)) return;
-      if (selection.reasoningEffort == null && settings.inheritedOf(defaultModelEffortField) != null) return;
       final editor = controller.edit(settings);
       if (!editor.active) return;
       await editor.write(

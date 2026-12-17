@@ -76,7 +76,7 @@ class PhoneDeviceBenchmarkTest {
 
     @Test fun theModelRequiresAnExplicitOccurrenceForDuplicateVisibleLabels() {
         val model = ScriptedPhoneModel()
-        model.receive(ToolOutput("屏幕 s1\n  [1] 按钮 Details\n  [2] 按钮 Details"), ModelStep("screen"))
+        model.receive(ToolOutput("Screen s1\n  [1] Button Details\n  [2] Button Details"), ModelStep("screen"))
         assertThrows(IllegalStateException::class.java) { model.request(ModelStep("tap", "Details")) }
         assertEquals(mapOf("screen" to "s1", "id" to 2), model.request(ModelStep("tap", "Details", occurrence = 1)))
     }

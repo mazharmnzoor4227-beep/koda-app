@@ -190,7 +190,7 @@ object Proto {
     const val IME_PID = "imePid"
     const val IME_REQUESTED_AT = "imeRequestedAt"
 
-    /** 自动恢复无障碍: grants [APP_PACKAGE] WRITE_SECURE_SETTINGS in [USER]; nothing else is grantable. */
+    /** Auto-restore accessibility: grants [APP_PACKAGE] WRITE_SECURE_SETTINGS in [USER]; nothing else is grantable. */
     const val OP_GRANT_SECURE_SETTINGS = "grantSecureSettings"
     const val USER = "user"
     const val APP_PACKAGE = BuildConfig.APPLICATION_ID
@@ -260,151 +260,151 @@ object Proto {
     const val FLAG_SEARCH_FIELD = 1 shl 9
 }
 
-/** Stable reason codes → one short Chinese sentence for the model (after Phase's set). */
+/** Stable reason codes → one short English sentence for the model (after Phase's set). */
 object Reasons {
     fun of(code: String?, detail: String?, textAccepted: Boolean = false, actionAttempted: Boolean? = null): String {
         // Only this native matching failure supplies a complete, already masked sentence.
         if (code == "targetMatchRefused" && !textAccepted && actionAttempted == false && detail != null) return detail
         if (textAccepted) {
             // l10n:keep agent input receipt
-            if (code == "treeCleanupPending") return "输入框已接受文字请求，但树连接清理未确认。下次读取后台屏时会自动重试清理，不要自动重复输入或提交。"
+            if (code == "treeCleanupPending") return "The input field accepted the text request, but cleanup of the tree connection is unconfirmed. Cleanup will retry automatically the next time the background screen is read; do not automatically repeat the input or submit."
             val after = when (code) {
                 // l10n:keep agent input receipt
-                "textTargetChanged", "preparedFocusChanged" -> "随后输入框或焦点发生变化"
+                "textTargetChanged", "preparedFocusChanged" -> "the input field or focus then changed"
                 // l10n:keep agent input receipt
-                "textReadbackMismatch" -> "回读与预期不一致"
+                "textReadbackMismatch" -> "the readback does not match what was expected"
                 // l10n:keep agent input receipt
-                "textSearchChanged" -> "输入框已不再是搜索框，未发起键盘提交"
-                "textSubmitUnconfirmed" -> "已尝试原输入框的键盘提交，但系统未确认" // l10n:keep agent input receipt
+                "textSearchChanged" -> "the input field is no longer a search field, so no keyboard submit was sent"
+                "textSubmitUnconfirmed" -> "a keyboard submit was attempted in the original input field, but the system did not confirm it" // l10n:keep agent input receipt
                 // l10n:keep agent input receipt
-                "deadlineReached" -> "后续操作前已到截止时间"
+                "deadlineReached" -> "the deadline was reached before the following steps"
                 // l10n:keep agent input receipt
-                else -> "后续核验或提交未确认"
+                else -> "the following verification or submit was not confirmed"
             }
             // No text/readback is included, and an accepted request is not a verified write.
             // l10n:keep agent input receipt
-            return "输入框已接受文字请求，但$after。请先重新观察，不要自动重复输入或提交。"
+            return "The input field accepted the text request, but $after. Observe again first; do not automatically repeat the input or submit."
         }
         if (actionAttempted == true && code in setOf("staleSnapshot", "foregroundChanged", "targetMatchRefused", "inputNotDispatched"))
             return of("inputRejected")
         if (code == "deadlineReached") {
             // Focus alone can have happened even when SET_TEXT was never accepted.
             // l10n:keep agent action receipt
-            return if (actionAttempted != false) "已到截止时间，已停止后续操作；此前操作可能已有部分效果，请先核对，不要自动重试。"
+            return if (actionAttempted != false) "The deadline has been reached and further steps have stopped; earlier steps may already have had a partial effect, so check first and do not retry automatically."
                 // l10n:keep agent action receipt
-                else "已到截止时间，这一步尚未开始执行。"
+                else "The deadline has been reached; this step had not started yet."
         }
         return withDetail(of(code), detail)
     }
 
-    fun withDetail(reason: String, detail: String?): String = reason + detail?.let { "（$it）" }.orEmpty()
+    fun withDetail(reason: String, detail: String?): String = reason + detail?.let { " ($it)" }.orEmpty()
 
     fun of(code: String?): String = when (code) {
         // l10n:keep agent resource protocol
-        "scopeUnsupported" -> "所选后台服务不支持任务资源归属，请更新并显式重新连接；未发送新的资源请求"
+        "scopeUnsupported" -> "The selected background service does not support task resource ownership; update and explicitly reconnect. No new resource request was sent"
         // l10n:keep agent resource protocol
-        "scopeBusy", "scopeCapacity" -> "后台资源正在占用或清理，请等待原任务收尾后再开始"
+        "scopeBusy", "scopeCapacity" -> "Background resources are in use or being cleaned up; wait for the original task to finish before starting"
         // l10n:keep agent resource protocol
-        "scopeModeMismatch" -> "后台服务仍采用原兼容模式，请先清理并关闭通道，再显式重新连接"
+        "scopeModeMismatch" -> "The background service is still in the original compatibility mode; clean up and close the channel first, then explicitly reconnect"
         // l10n:keep agent resource protocol
-        "scopeIdentityUnavailable" -> "后台回复归属未确认，请保留原任务并尝试清理，不要重发动作"
+        "scopeIdentityUnavailable" -> "The ownership of the background reply is unconfirmed; keep the original task and try cleanup, and do not resend the action"
         // l10n:keep agent background protocol
-        "viewportUnsupported" -> "当前特权端不支持横屏视口，请更新或重新连接后重试；未打开应用"
+        "viewportUnsupported" -> "The current privileged side does not support a landscape viewport; update or reconnect and retry. The app was not opened"
         // l10n:keep agent background protocol
-        "viewportConflict" -> "当前后台屏的视口与新设置不同，请先结束或交还后台屏，再新建；未改变当前视口"
+        "viewportConflict" -> "The current background screen's viewport differs from the new setting; end or hand back the background screen first, then create a new one. The current viewport was not changed"
         null -> ""
         // l10n:keep privileged protocol
-        "identityChanged" -> "特权通道身份已改变，请重新开始任务"
+        "identityChanged" -> "The privileged channel identity has changed; start the task again"
         // l10n:keep privileged protocol
-        "permissionRequired", "channelDisabled" -> "不打扰模式未启用或授权已撤销"
+        "permissionRequired", "channelDisabled" -> "Background mode is not enabled, or authorization has been revoked"
         // l10n:keep privileged protocol
-        "systemOperationDenied" -> "系统拒绝了后台屏操作"
+        "systemOperationDenied" -> "The system refused the background-screen operation"
         // l10n:keep privileged protocol
-        "launchDenied" -> "系统拒绝在后台屏启动此应用"
+        "launchDenied" -> "The system refused to launch this app on the background screen"
         // l10n:keep privileged protocol
-        "launchCancelled" -> "后台屏应用启动请求已取消，未自动重试"
+        "launchCancelled" -> "The request to launch the app on the background screen was cancelled; it was not retried automatically"
         // l10n:keep privileged protocol
-        "notLaunchable" -> "此应用没有可启动的界面"
+        "notLaunchable" -> "This app has no launchable interface"
         // l10n:keep privileged protocol
-        "launchUnconfirmed" -> "已请求在后台屏打开，但 4 秒内后台屏上没有出现应用界面；可以重新读后台屏确认，或再打开一次"
+        "launchUnconfirmed" -> "Opening on the background screen was requested, but no app interface appeared there within 4 seconds; read the background screen again to check, or open it once more"
         // l10n:keep privileged protocol
-        "displayUnsupported" -> "此系统不支持所需的独立焦点虚拟屏，未改用主屏"
+        "displayUnsupported" -> "This system does not support the required separate-focus virtual display; the main screen was not used instead"
         // l10n:keep privileged protocol
-        "taskScreenRetained" -> "后台屏已保留，尚未释放；用户可以在主屏接手。"
+        "taskScreenRetained" -> "The background screen has been kept and not yet released; the user can take over on the main screen."
         // l10n:keep privileged protocol
-        "displayReleaseFailed" -> "未收到后台屏资源释放的完整回执"
+        "displayReleaseFailed" -> "No complete receipt for releasing the background-screen resources was received"
         // l10n:keep privileged protocol
-        "displayMissing" -> "本次任务还没有后台屏，请先启动目标应用"
+        "displayMissing" -> "This task has no background screen yet; launch the target app first"
         // l10n:keep privileged protocol
-        "displayTargetChanged" -> "后台屏前台任务不属于目标应用，未继续操作"
+        "displayTargetChanged" -> "The foreground task on the background screen does not belong to the target app; no further action was taken"
         // l10n:keep agent target identity
-        "targetIdentityUnsupported" -> "当前后台服务不支持目标应用身份核验，请更新并重新连接；未派发新的启动请求"
+        "targetIdentityUnsupported" -> "The current background service does not support target-app identity verification; update and reconnect. No new launch request was dispatched"
         // l10n:keep agent target identity
-        "targetIdentityChanged" -> "目标应用身份已变化，已停止后续操作。先重新打开应用或结束任务；不要自动重复刚才的输入或动作"
+        "targetIdentityChanged" -> "The target app's identity has changed, so further steps have stopped. Reopen the app or end the task first; do not automatically repeat the input or action just made"
         // l10n:keep agent target identity
-        "targetIdentityUnavailable" -> "无法确认目标应用身份，已停止后续操作。先重新打开应用或结束任务；先前动作是否完成需核对，不要自动重试"
+        "targetIdentityUnavailable" -> "The target app's identity could not be confirmed, so further steps have stopped. Reopen the app or end the task first; whether the earlier action completed needs checking, so do not retry automatically"
         // l10n:keep agent target identity
-        "foregroundChanged" -> "后台屏上的应用已经换了，这次没有执行。请先重新读后台屏，按新界面再操作"
+        "foregroundChanged" -> "The app on the background screen has changed, so this was not executed. Read the background screen again first, then act on the new interface"
         // l10n:keep agent target identity
-        "targetLeftDisplay" -> "应用离开了后台屏，现在在主屏上（它可能已在主屏运行，或不支持在后台屏运行）。可以改在主屏操作，或请用户先在主屏关掉这个应用后再打开"
+        "targetLeftDisplay" -> "The app has left the background screen and is now on the main screen (it may already be running there, or may not support running on the background screen). Operate on the main screen instead, or ask the user to close this app on the main screen first and then open it again"
         // l10n:keep privileged protocol
-        "secureWindow" -> "此页面受保护（支付或密码），请交还用户在主屏完成"
+        "secureWindow" -> "This page is protected (payment or password); hand it back to the user to complete on the main screen"
         // l10n:keep privileged protocol
-        "frameNotReady" -> "画面尚未就绪；稍后仅重新读屏，不要重放刚才动作"
+        "frameNotReady" -> "The frame is not ready yet; later, only read the screen again, and do not replay the action just made"
         // l10n:keep privileged protocol
-        "staleSnapshot" -> "后台屏快照已过期，请重新观察后再操作"
+        "staleSnapshot" -> "The background-screen snapshot has expired; observe again before acting"
         // l10n:keep native target receipt
-        "targetMatchRefused" -> "目标已改变，这次没有执行；看新屏幕再选。"
+        "targetMatchRefused" -> "The target has changed, so this was not executed; look at the new screen and choose again."
         // l10n:keep native target receipt
-        "dispatchTargetRecheck" -> "当前目标需要重新核对原有授权，这次尚未执行。"
+        "dispatchTargetRecheck" -> "The current target needs its original authorization rechecked, so this has not been executed yet."
         // l10n:keep native target receipt
-        "dispatchTargetUnverified" -> "后台通道未返回目标核对结果，无法确认这次动作；请更新并重新连接后观察，不要自动重复动作。"
+        "dispatchTargetUnverified" -> "The background channel returned no target-check result, so this action cannot be confirmed; update and reconnect, then observe, and do not automatically repeat the action."
         // l10n:keep privileged protocol
-        "elementMissing" -> "该元素已不在后台屏当前界面上"
+        "elementMissing" -> "That element is no longer on the background screen's current interface"
         // l10n:keep privileged protocol
-        "textUnsupported" -> "此输入框不支持直接写入文字"
+        "textUnsupported" -> "This input field does not support writing text directly"
         // l10n:keep privileged protocol
-        "textConnectionUnavailable" -> "后台屏文字输入服务不可用"
+        "textConnectionUnavailable" -> "The background-screen text input service is unavailable"
         // l10n:keep privileged protocol
-        "treeCleanupPending" -> "后台屏树连接清理未确认，下次读取后台屏时会自动重试清理；不要自动重复刚才动作"
+        "treeCleanupPending" -> "Cleanup of the background-screen tree connection is unconfirmed; it will retry automatically the next time the background screen is read. Do not automatically repeat the action just made"
         // l10n:keep privileged protocol
-        "preparedFocusChanged" -> "焦点已变，没有继续输入或提交；请核对新屏幕。"
+        "preparedFocusChanged" -> "Focus has changed, so input or submit did not continue; check the new screen."
         // l10n:keep privileged protocol
-        "textFocusMissing" -> "后台屏上没有已聚焦的输入框"
+        "textFocusMissing" -> "There is no focused input field on the background screen"
         // l10n:keep privileged protocol
-        "textTargetChanged" -> "后台屏输入框或焦点已改变，未继续输入"
+        "textTargetChanged" -> "The background-screen input field or focus has changed, so input did not continue"
         // l10n:keep privileged protocol
-        "textSearchChanged" -> "后台屏输入框已不再是搜索框，未输入或提交。请重新观察并确认提交"
+        "textSearchChanged" -> "The background-screen input field is no longer a search field, so nothing was entered or submitted. Observe again and confirm the submit"
         // l10n:keep privileged protocol
-        "textRequiresManual" -> "此输入框需要用户手动输入"
+        "textRequiresManual" -> "This input field needs the user to enter text manually"
         // l10n:keep privileged protocol
-        "textReadbackMismatch" -> "文字已提交，但输入框内容与预期不一致"
+        "textReadbackMismatch" -> "The text was submitted, but the input field's content does not match what was expected"
         // l10n:keep privileged protocol
-        "inputApiUnavailable" -> "此系统没有可用的后台屏输入接口，无法点按或输入"
+        "inputApiUnavailable" -> "This system has no usable background-screen input interface, so tapping and typing are not possible"
         // l10n:keep privileged protocol
-        "inputRejected" -> "未能确认后台屏输入结果；动作可能已发出，请重新观察，不要重复动作"
+        "inputRejected" -> "The background-screen input result could not be confirmed; the action may already have been sent, so observe again and do not repeat the action"
         // l10n:keep agent screen result
-        "inputNotDispatched" -> "没有发出后台屏输入，可以按新屏幕重新选择后重试"
+        "inputNotDispatched" -> "No background-screen input was sent; you can choose again from the new screen and retry"
         // l10n:keep agent screen result
-        "targetChanged" -> "后台屏目标已变化，没有继续操作；请按新屏幕重新选择"
+        "targetChanged" -> "The background-screen target has changed, so nothing further was done; choose again from the new screen"
         // l10n:keep agent screen result
-        "targetUnavailable" -> "当前无法读取后台屏目标；请重新读屏后再操作"
+        "targetUnavailable" -> "The background-screen target cannot be read right now; read the screen again before acting"
         // l10n:keep privileged protocol
-        "screenshotFailed" -> "未取得后台屏画面，可重新观察；不要重放已派发的动作"
+        "screenshotFailed" -> "No background-screen frame was obtained; you can observe again. Do not replay an action already dispatched"
         // l10n:keep privileged protocol
-        "treeUnavailable" -> "未能读取后台屏控件树，请重新观察"
+        "treeUnavailable" -> "The background-screen control tree could not be read; observe again"
         // l10n:keep privileged protocol
-        "locked" -> "设备已锁定，后台屏操作已停止"
+        "locked" -> "The device is locked, so background-screen operation has stopped"
         // l10n:keep privileged protocol
-        "invalidArguments" -> "后台屏动作参数无效"
+        "invalidArguments" -> "Invalid background-screen action arguments"
         // l10n:keep privileged protocol
-        "cancelled" -> "后台屏操作已停止，已派发动作不代表已撤销"
+        "cancelled" -> "Background-screen operation has stopped; an action already dispatched does not mean it was undone"
         // l10n:keep agent action receipt
-        "deadlineReached" -> "已到截止时间，已停止继续操作"
+        "deadlineReached" -> "The deadline has been reached, so operation has stopped"
         // l10n:keep privileged protocol
-        "timeout" -> "后台屏操作超时，已派发动作不代表已撤销"
+        "timeout" -> "The background-screen operation timed out; an action already dispatched does not mean it was undone"
         // l10n:keep privileged protocol
-        else -> "不打扰模式暂不可用，请检查授权、服务和设备支持情况"
+        else -> "Background mode is temporarily unavailable; check authorization, the service, and device support"
     }
 }
 

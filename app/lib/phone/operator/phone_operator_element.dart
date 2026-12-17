@@ -1,37 +1,38 @@
 import 'dart:convert';
 
 class PhoneOperatorElement {
-  static final row = RegExp(r'^(?:(列表) |(\+\s*)?(⚠\s*)?)\[(\d+)\](?: (.*))?$');
+  static final row = RegExp(r'^(?:(List|列表) |(\+\s*)?(⚠\s*)?)\[(\d+)\](?: (.*))?$');
   static final joined = RegExp(r' {3}(?=[+⚠]*\[\d+\])');
   static const _quotedOcr = r'("(?:[^"\\\x00-\x1f]|\\.)*")';
-  static final ocrRow = RegExp(r'^\[(\d+)\] 文字区域 ' + _quotedOcr + r'(?: ⚠)?$');
+  static final ocrRow = RegExp(r'^\[(\d+)\] (?:text region|文字区域) ' + _quotedOcr + r'(?: ⚠)?$');
   static final visualLine = RegExp(r'^V\d+ ' + _quotedOcr + r'(?= |$)');
-  static final _input = RegExp(r'^输入框(?:\([^)]*\))?(?: |$)');
+  static final _input = RegExp(r'^(?:Input|输入框)(?:\([^)]*\))?(?: |$)');
   static final _quotedString = RegExp(r'^"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"');
   static final _coordinates = RegExp(r' @-?\d+,-?\d+$');
   static final _labelBoundary = RegExp(r' = | · | @-?\d+,-?\d+$');
   static const roles = {
-    'button': '按钮',
-    'text': '文本',
-    'input': '输入框',
-    'list': '列表',
-    'tab': '标签',
-    'heading': '标题',
-    'image': '图片',
-    'switch': '开关',
-    'checkbox': '勾选框',
-    'radio': '单选',
-    'slider': '滑块',
-    'link': '链接',
-    'combobox': '下拉框',
+    'button': 'Button',
+    'text': 'Text',
+    'input': 'Input',
+    'list': 'List',
+    'tab': 'Tab',
+    'heading': 'Title',
+    'image': 'Image',
+    'switch': 'Switch',
+    'checkbox': 'Checkbox',
+    'radio': 'Radio',
+    'slider': 'Slider',
+    'link': 'Link',
+    'combobox': 'Dropdown',
   };
-  static const _states = {'空', '已聚焦', '已选', '已勾选', '不可用', '开', '关', '✓', '可上滑', '可下滑', '可上下滑', '可左滑', '可右滑', '可左右滑'};
+  static const _states = {'empty', 'focused', 'selected', 'checked', 'disabled', 'on', 'off', '✓', 'scroll up', 'scroll down', 'scroll up/down', 'scroll left', 'scroll right', 'scroll left/right', '空', '已聚焦', '已选', '已勾选', '不可用', '开', '关', '可上滑', '可下滑', '可上下滑', '可左滑', '可右滑', '可左右滑'};
+  static const _legacyRoles = {'按钮': 'Button', '文本': 'Text', '输入框': 'Input', '列表': 'List', '标签': 'Tab', '标题': 'Title', '图片': 'Image', '开关': 'Switch', '勾选框': 'Checkbox', '单选': 'Radio', '滑块': 'Slider', '链接': 'Link', '下拉框': 'Dropdown'};
 
-  static const _backgroundStates = {..._states, '可滚动', '未勾选', '密码·不可代填'};
+  static const _backgroundStates = {..._states, 'scrollable', 'unchecked', 'password·do not fill', '可滚动', '未勾选', '密码·不可代填'};
   // ScreenFormat.LABEL_CAP and BackgroundTree.LINE_CAP are both UTF-16 units.
   static const nativeLabelCap = 60;
   // l10n:keep BackgroundTree.redact masks a card or an ID after capping its label
-  static final _backgroundMask = RegExp(r'«(?:银行卡|身份证) \*{4}[0-9]{3}[0-9Xx]»');
+  static final _backgroundMask = RegExp(r'«(?:bank card|ID card|银行卡|身份证) \*{4}[0-9]{3}[0-9Xx]»');
 
   // Native text does not report layout-dependent glyphs (for example, a soft hyphen at a line break).
   static final _evidenceText = RegExp(
@@ -60,16 +61,16 @@ class PhoneOperatorElement {
     return false;
   }
 
-  static final _legacyInputEnd = RegExp(r'"(?: (?:已聚焦(?: · 不可用)?|不可用))?$');
+  static final _legacyInputEnd = RegExp(r'"(?: (?:(?:focused|已聚焦)(?: · (?:disabled|不可用))?|disabled|不可用))?$');
 
   // In a roleless action stateDesc has at most 10 UTF-16 units. Check only
   // label boundaries the old producer can print, including its optional states.
-  static final _legacyActionState = RegExp(r'^(?:已勾选 · )?(?:已选 · )?.{1,10}(?: · 不可用)?$');
+  static final _legacyActionState = RegExp(r'^(?:(?:checked|已勾选) · )?(?:(?:selected|已选) · )?.{1,10}(?: · (?:disabled|不可用))?$');
 
   static String? _legacyActionLabel(String raw) {
     // Longer suffixes cannot be the formatter's optional checked/selected,
     // stateDesc and disabled fields. Never scan arbitrary app text as a state.
-    final maxTail = 10 + '已勾选 · 已选 ·  · 不可用'.length;
+    final maxTail = 10 + 'checked · selected ·  · disabled'.length;
     for (var i = 0; i <= nativeLabelCap && i < raw.length; i++) {
       if (raw.length - i - 3 > maxTail || !raw.startsWith(' · ', i)) continue;
       if (_legacyActionState.hasMatch(raw.substring(i + 3))) return raw.substring(0, i);
@@ -77,14 +78,14 @@ class PhoneOperatorElement {
     return null;
   }
 
-  static final _legacyInputStates = RegExp(r'(?:^· | · )(?:空(?: · 已聚焦)?(?: · 不可用)?|已聚焦(?: · 不可用)?|不可用)$');
+  static final _legacyInputStates = RegExp(r'(?:^· | · )(?:(?:empty|空)(?: · (?:focused|已聚焦))?(?: · (?:disabled|不可用))?|(?:focused|已聚焦)(?: · (?:disabled|不可用))?|disabled|不可用)$');
 
   static String? _legacyInputEvidence(String raw, String? fragment) {
-    const inputRole = '输入框';
+    const inputRole = 'Input';
     const inputPrefix = '$inputRole ';
     final readings = <(String, String)>[];
     if (raw == inputRole || raw.startsWith(inputPrefix)) {
-      final maxLength = nativeLabelCap * 2 + ' "" 已聚焦 · 不可用'.length;
+      final maxLength = nativeLabelCap * 2 + ' "" focused · disabled'.length;
       if (raw.length > inputPrefix.length + maxLength) return null;
       final body = raw == inputRole ? '' : raw.substring(inputPrefix.length);
       // A no-value input prints its name followed by zero or more native states.
@@ -105,7 +106,7 @@ class PhoneOperatorElement {
           readings.add((label, body.substring(opening + 1, end)));
         }
       }
-    } else if (raw.contains('，不可代填)')) {
+    } else if (raw.contains(', do not fill)') || raw.contains('，不可代填)')) {
       // The parenthesized native password and secret roles never expose a value.
       return null;
     }
@@ -176,7 +177,7 @@ class PhoneOperatorElement {
         // The clipped label may precede a short, app-provided state description.
         final rawLabel = row.firstMatch(content)?[5] ?? '';
         if (_clippedLegacyLabel(label) || _clippedLegacyLabel(rawLabel)) return null;
-        if (element.role == '输入框') {
+        if (element.role == 'Input') {
           final confirmed = _legacyInputEvidence(rawLabel, fragment);
           if (confirmed == null) return null;
           if (confirmed.isNotEmpty) fields.add(confirmed);
@@ -207,15 +208,15 @@ class PhoneOperatorElement {
     var body = m[5] ?? '';
     var role = '';
     if (m[1] != null) {
-      role = '列表';
+      role = 'List';
     } else if (_input.firstMatch(body) case final match?) {
-      role = '输入框';
+      role = 'Input';
       body = body.substring(match.end);
       if (!quoted) body = body.trimLeft();
     } else {
       final first = body.split(' ').first.split('（').first;
-      if (roles.values.contains(first)) {
-        role = first;
+      if (roles.values.contains(first) || _legacyRoles.containsKey(first)) {
+        role = _legacyRoles[first] ?? first;
         body = body.substring(first.length);
         // The marked producer inserts one ASCII separator. Other leading characters
         // can belong to an uncleaned idTail fallback, including a BOM in an input name.
@@ -239,25 +240,25 @@ class PhoneOperatorElement {
       while (parts.length > 1 && _states.contains(parts.last)) {
         states.add(parts.removeLast());
       }
-      if (parts.length == 1 && role == '列表' && parts.single.startsWith('可') && _states.contains(parts.single)) {
+      if (parts.length == 1 && role == 'List' && (parts.single.startsWith('scroll') || parts.single.startsWith('可')) && _states.contains(parts.single)) {
         states.add(parts.removeLast());
       }
       body = parts.join(' · ');
     }
     String? value;
-    if (role == '输入框') {
+    if (role == 'Input') {
       // ScreenFormat does not escape quotes in its display of a field's value.
-      final content = RegExp(r'^(?:(.*?) )?"([^"]*)"(?: ((?:已聚焦|不可用)(?: · (?:已聚焦|不可用))*))?$').firstMatch(body);
+      final content = RegExp(r'^(?:(.*?) )?"([^"]*)"(?: ((?:focused|disabled|已聚焦|不可用)(?: · (?:focused|disabled|已聚焦|不可用))*))?$').firstMatch(body);
       if (content != null && !(content[1] ?? '').contains('"')) {
         body = content[1] ?? '';
         value = content[2];
         if (content[3] != null) states.addAll(content[3]!.split(' · '));
-      } else if (states.contains('空')) {
+      } else if (states.contains('empty') || states.contains('空')) {
         value = '';
       }
     }
-    if (role.isNotEmpty && body == '(无文字)') body = '';
-    return PhoneOperatorElement(id, role, body, value, states.contains('已聚焦'), m[3] != null);
+    if (role.isNotEmpty && (body == '(no text)' || body == '(无文字)')) body = '';
+    return PhoneOperatorElement(id, role, body, value, (states.contains('focused') || states.contains('已聚焦')), m[3] != null);
   }
 
   static PhoneOperatorElement? _parseQuoted(
@@ -285,7 +286,7 @@ class PhoneOperatorElement {
       }
       String? value;
       if (tail.startsWith(' = ')) {
-        if (role != '输入框') return null;
+        if (role != 'Input') return null;
         tail = tail.substring(3);
         final match = _quotedString.firstMatch(tail);
         if (match == null) return null;
@@ -307,8 +308,8 @@ class PhoneOperatorElement {
       }
       if (labelToken != null) quotedFields?.add((labelToken, label));
       if (valueToken != null && value != null) quotedFields?.add((valueToken, value));
-      if (role == '输入框' && value == null && states.contains('空')) value = '';
-      return PhoneOperatorElement(id, role, label, value, role == '输入框' && states.contains('已聚焦'), risky);
+      if (role == 'Input' && value == null && (states.contains('empty') || states.contains('空'))) value = '';
+      return PhoneOperatorElement(id, role, label, value, role == 'Input' && (states.contains('focused') || states.contains('已聚焦')), risky);
     } on FormatException {
       return null;
     }

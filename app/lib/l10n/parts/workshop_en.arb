@@ -14,7 +14,7 @@
   "workshopCategoryGame": "Games",
   "workshopCategoryAnimal": "Animals",
   "workshopCategoryAnime": "Anime",
-  "workshopCategoryDsh": "DSH",
+  "workshopCategoryDsh": "KODA",
   "workshopCategoryFandom": "Fandom",
   "workshopCategoryMinimal": "Minimal",
   "workshopCategoryGlass": "Glass",
@@ -55,7 +55,7 @@
   "workshopAbout": "About",
   "workshopNoDescription": "The author didn't write a description.",
   "workshopSource": "Source",
-  "workshopMinApp": "Needs DSH Go {version} or later.",
+  "workshopMinApp": "Needs KODA {version} or later.",
   "@workshopMinApp": {
     "placeholders": {
       "version": {

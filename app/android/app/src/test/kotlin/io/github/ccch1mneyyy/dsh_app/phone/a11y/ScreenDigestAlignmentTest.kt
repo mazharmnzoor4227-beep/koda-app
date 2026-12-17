@@ -22,7 +22,7 @@ class ScreenDigestAlignmentTest {
     /** Check the existing unchanged-id claim against the actual current element table. */
     private fun assertStableIds(before: FormattedScreen, after: FormattedScreen, text: String) {
         val printed = text.lines().flatMap { line ->
-            val first = Regex("""^\s*(?:列表\s+|[+⚠]*)\[(\d+)]""").find(line)?.groupValues?.get(1)?.toIntOrNull()
+            val first = Regex("""^\s*(?:List\s+|[+⚠]*)\[(\d+)]""").find(line)?.groupValues?.get(1)?.toIntOrNull()
             listOfNotNull(first) + Regex(""" {3}[+⚠]*\[(\d+)]""").findAll(line).map { it.groupValues[1].toInt() }.toList()
         }.toSet()
         for (old in before.elements) assertEquals(text, old.key, after.element(old.id)!!.key)
@@ -33,7 +33,7 @@ class ScreenDigestAlignmentTest {
             assertEquals(text, old.parentId, current.parentId)
             assertEquals(text, old.sensitiveWord, current.sensitiveWord)
         }
-        assertTrue(text, text.endsWith("编号不变）"))
+        assertTrue(text, text.endsWith("ids unchanged)"))
         assertFalse(text, text.contains("旧→新"))
         assertTrue(text, text.length < after.text.length)
     }
@@ -71,8 +71,8 @@ class ScreenDigestAlignmentTest {
         assertEquals(before.elements.map { it.observationKey }, after.elements.map { it.observationKey })
         assertEquals(1, before.element(2)!!.parentId)
         assertEquals(if (moved) null else 1, after.element(2)!!.parentId)
-        val oldLine = before.text.lines().single { it.contains("[2] 按钮 子控件目标") }
-        val currentLine = after.text.lines().single { it.contains("[2] 按钮 子控件目标") }
+        val oldLine = before.text.lines().single { it.contains("[2] Button 子控件目标") }
+        val currentLine = after.text.lines().single { it.contains("[2] Button 子控件目标") }
         val text = ScreenDigest.text("s7", before, "s8", after,
             canReuse = canReuse, observationChanged = changed)
         val diagnostic = "moved=$moved, count=${after.elements.size}, canReuse=$canReuse, changed=$changed, " +
@@ -81,11 +81,11 @@ class ScreenDigestAlignmentTest {
         if (moved) {
             assertNotEquals(oldLine, currentLine)
             assertTrue(diagnostic, text.lines().contains(currentLine))
-            assertFalse(diagnostic, text.contains("（与 s7 相同，编号不变）"))
+            assertFalse(diagnostic, text.contains("(same as s7, ids unchanged)"))
             assertEquals(diagnostic, after.text, text)
         } else {
             assertEquals(oldLine, currentLine)
-            assertTrue(diagnostic, text.contains("（与 s7 相同，编号不变）"))
+            assertTrue(diagnostic, text.contains("(same as s7, ids unchanged)"))
             assertFalse(diagnostic, text.contains("子控件目标"))
         }
     }
@@ -96,7 +96,7 @@ class ScreenDigestAlignmentTest {
             val added = node(99, "新增目标：当前屏幕中的独立按钮", top = 140 + gap * 80)
             val after = screen(nodes() + added, "s8", previousKeys = before.keys)
             val text = digest(before, after)
-            assertTrue(text, text.contains("+[${gap + 1}] 按钮 新增目标"))
+            assertTrue(text, text.contains("+[${gap + 1}] Button 新增目标"))
             if (gap == 12) {
                 assertFalse(text, text.contains(label(1)))
                 assertStableIds(before, after, text)
@@ -120,7 +120,7 @@ class ScreenDigestAlignmentTest {
         val text = digest(before, after)
         assertEquals(before.element(6)!!.key, after.element(6)!!.key)
         assertNotEquals(before.element(6)!!.observationKey, after.element(6)!!.observationKey)
-        assertTrue(text, text.contains("[6] 按钮 ${label(6)} · 不可用"))
+        assertTrue(text, text.contains("[6] Button ${label(6)} · disabled"))
         assertStableIds(before, after, text)
     }
 
@@ -130,7 +130,7 @@ class ScreenDigestAlignmentTest {
         val after = screen(nodes().drop(1) + node(1, prefix + "乙") + node(99, "新增目标", top = 1100), "s8")
         assertEquals(before.element(1)!!.key, after.element(1)!!.key)
         val text = digest(before, after)
-        assertTrue(text, text.contains("[1] 按钮 ${after.element(1)!!.label}"))
+        assertTrue(text, text.contains("[1] Button ${after.element(1)!!.label}"))
         assertStableIds(before, after, text)
     }
 
@@ -205,7 +205,7 @@ class ScreenDigestAlignmentTest {
         val before = screen(listOf(list(nodes())), "s7")
         val after = screen(listOf(list(nodes() + node(99, "新增目标", top = 500))), "s8")
         val text = digest(before, after)
-        assertTrue(text, text.contains("列表 [1] 候选清单 · 可下滑"))
+        assertTrue(text, text.contains("List [1] 候选清单 · scroll down"))
         assertTrue(text, text.contains("新增目标"))
         assertStableIds(before, after, text)
     }
@@ -230,7 +230,7 @@ class ScreenDigestAlignmentTest {
         val before = screen(nodes() + left, "s7")
         val after = screen(nodes() + left + right, "s8")
         val text = digest(before, after)
-        assertTrue(text, text.contains("[13] 按钮 左侧   ⚠[14] 按钮 发送"))
+        assertTrue(text, text.contains("[13] Button 左侧   ⚠[14] Button 发送"))
         assertStableIds(before, after, text)
     }
 
@@ -244,7 +244,7 @@ class ScreenDigestAlignmentTest {
         assertEquals(1, before.element(2)!!.parentId)
         assertNull(after.element(2)!!.parentId)
         val text = digest(before, after)
-        assertTrue(text, text.contains("[2] 按钮 子控件目标"))
+        assertTrue(text, text.contains("[2] Button 子控件目标"))
         assertStableIds(before, after, text)
     }
 
@@ -257,7 +257,7 @@ class ScreenDigestAlignmentTest {
         val model = ScriptedPhoneModel()
         model.receive(ToolOutput(before.text), ModelStep(PhoneToolCatalog.SCREEN))
         model.receive(ToolOutput(text), ModelStep(PhoneToolCatalog.TAP))
-        for ((label, expectedId) in listOf(label(1) to 1, "不可用" to 6, "新增目标" to 13)) {
+        for ((label, expectedId) in listOf(label(1) to 1, "disabled" to 6, "新增目标" to 13)) {
             val request = model.request(ModelStep(PhoneToolCatalog.TAP, label = label))
             assertEquals("s8", request["screen"])
             assertEquals(after.element(expectedId)!!.id, request["id"])
@@ -301,8 +301,8 @@ class ScreenDigestAlignmentTest {
         assertEquals(before.elements.map { it.observationKey }, after.elements.map { it.observationKey })
         assertEquals(if (beforeClickable) "发送" else null, before.element(1)!!.sensitiveWord)
         assertEquals(if (afterClickable) "发送" else null, after.element(1)!!.sensitiveWord)
-        val oldLine = before.text.lines().single { it.contains("[1] 标签 发送 · 已选") }
-        val currentLine = after.text.lines().single { it.contains("[1] 标签 发送 · 已选") }
+        val oldLine = before.text.lines().single { it.contains("[1] Tab 发送 · selected") }
+        val currentLine = after.text.lines().single { it.contains("[1] Tab 发送 · selected") }
         val text = ScreenDigest.text("s7", before, "s8", after,
             canReuse = canReuse, observationChanged = changed)
         val diagnostic = "clickable=$beforeClickable->$afterClickable, count=${after.elements.size}, " +
@@ -311,10 +311,10 @@ class ScreenDigestAlignmentTest {
             assertNotEquals(oldLine, currentLine)
             assertTrue(diagnostic, text.lines().contains(currentLine))
             assertFalse(diagnostic, text.lines().contains(oldLine))
-            assertFalse(diagnostic, text.lines().contains("（与 s7 相同，编号不变）"))
+            assertFalse(diagnostic, text.lines().contains("(same as s7, ids unchanged)"))
         } else {
             assertEquals(oldLine, currentLine)
-            assertTrue(diagnostic, text.lines().contains("（与 s7 相同，编号不变）"))
+            assertTrue(diagnostic, text.lines().contains("(same as s7, ids unchanged)"))
             assertFalse(diagnostic, text.lines().contains(currentLine))
         }
     }
@@ -329,7 +329,7 @@ class ScreenDigestAlignmentTest {
         assertNull(before.element(1)!!.sensitiveWord)
         assertEquals("发送", after.element(1)!!.sensitiveWord)
         val text = digest(before, after)
-        assertTrue(text, text.contains("⚠[1] 标签 发送 · 已选"))
+        assertTrue(text, text.contains("⚠[1] Tab 发送 · selected"))
         assertStableIds(before, after, text)
     }
 }

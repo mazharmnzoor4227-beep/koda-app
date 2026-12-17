@@ -21,7 +21,7 @@ class FocusObservationTest {
     @Test fun RemovingOnlyTheImageKeepsTheInputActuallyPresentInTheText() {
         val gate = SafetyGate({ PhonePolicies(denyPackages = emptyList()) }, PhoneTasks(), { null })
         val focus = FocusObservation(3)
-        val source = ScreenSnapshot("s1", "[3] 输入框 Search\n«银行卡已遮盖»", "App", "example.app",
+        val source = ScreenSnapshot("s1", "[3] Input Search\n«bank card ****1234»", "App", "example.app",
             image = byteArrayOf(1), imageMime = "image/png", focus = focus)
         val shown = gate.filterScreen(source)
         assertNotSame(source, shown)

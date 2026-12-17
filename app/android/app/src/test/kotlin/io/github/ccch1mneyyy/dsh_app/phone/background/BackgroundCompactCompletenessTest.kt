@@ -42,23 +42,23 @@ class BackgroundCompactCompletenessTest(
         assertTrue(text.contains("[1] 按钮 Item 1 @[0,10,100,20]"))
         assertTrue(text.contains("[5] 按钮 Item 5 @[0,50,100,60]"))
         if (nativeOverflow != null && nativeOverflow > 0) {
-            assertTrue(text.contains("本次已读取的元素中另有 $nativeOverflow 项未列出"))
+            assertTrue(text.contains("$nativeOverflow more of the elements read this time are not listed"))
         }
-        if (complete == false) assertTrue(text.contains("未读取的节点数量未知"))
+        if (complete == false) assertTrue(text.contains("number of unread nodes unknown"))
     }
 
     companion object {
         @JvmStatic @Parameterized.Parameters(name = "scan={0}, nativeOverflow={1}")
         fun cases(): List<Array<Any?>> = listOf(
-            arrayOf<Any?>(true, null, "（树扫描完整；已读元素省略数未知）"),
-            arrayOf<Any?>(true, 0, "（树扫描完整；已读元素全列出）"),
-            arrayOf<Any?>(true, 3, "（树扫描完整；另有 3 项已读元素未列出）"),
-            arrayOf<Any?>(false, null, "（树扫描未完整；已读元素省略数未知）"),
-            arrayOf<Any?>(false, 0, "（树扫描未完整；已读元素全列出）"),
-            arrayOf<Any?>(false, 3, "（树扫描未完整；另有 3 项已读元素未列出）"),
-            arrayOf<Any?>(null, null, "（树扫描未知；已读元素省略数未知）"),
-            arrayOf<Any?>(null, 0, "（树扫描未知；已读元素全列出）"),
-            arrayOf<Any?>(null, 3, "（树扫描未知；另有 3 项已读元素未列出）"),
+            arrayOf<Any?>(true, null, "(tree scan complete; number of omitted read elements unknown)"),
+            arrayOf<Any?>(true, 0, "(tree scan complete; all read elements listed)"),
+            arrayOf<Any?>(true, 3, "(tree scan complete; 3 more read elements not listed)"),
+            arrayOf<Any?>(false, null, "(tree scan incomplete; number of omitted read elements unknown)"),
+            arrayOf<Any?>(false, 0, "(tree scan incomplete; all read elements listed)"),
+            arrayOf<Any?>(false, 3, "(tree scan incomplete; 3 more read elements not listed)"),
+            arrayOf<Any?>(null, null, "(tree scan unknown; number of omitted read elements unknown)"),
+            arrayOf<Any?>(null, 0, "(tree scan unknown; all read elements listed)"),
+            arrayOf<Any?>(null, 3, "(tree scan unknown; 3 more read elements not listed)"),
         )
     }
 }

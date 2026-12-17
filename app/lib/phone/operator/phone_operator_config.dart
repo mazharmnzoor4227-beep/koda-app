@@ -123,7 +123,7 @@ Map<String, Object?> _knownCompatibility(Uri endpoint) {
     'api.cloudflare.com' || 'api.cerebras.ai' => {'supportsStore': false},
     'generativelanguage.googleapis.com'
         when endpoint.scheme == 'https' && endpoint.port == 443 && endpoint.path == '/v1beta/openai/chat/completions' =>
-      {'supportsStore': false},
+      {'supportsStore': false, 'maxTokensField': 'max_tokens', 'supportsReasoningEffort': false},
     'api.mistral.ai'
         when endpoint.scheme == 'https' && endpoint.port == 443 && endpoint.path == '/v1/chat/completions' =>
       {'supportsStore': false},

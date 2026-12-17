@@ -217,8 +217,8 @@ class PhoneCorePolicyRevocationTest {
         }
         val result = tap()
         assertTrue(result.isError); assertEquals(1, main.writes)
-        assertTrue(result.text.contains("可能已有部分效果"))
-        assertTrue(result.text.contains("不要自动重试"))
+        assertTrue(result.text.contains("may have had a partial effect"))
+        assertTrue(result.text.contains("do not retry automatically"))
     }
 
     @Test fun policyTighteningWhileTheActualBackgroundChannelWaitsSendsNothing() {

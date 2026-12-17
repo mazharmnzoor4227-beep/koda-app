@@ -58,7 +58,7 @@ internal object PhonePlanRequests {
         if (strategy == BenchmarkPlanStrategy.READS_AND_ACTIONS) when (step.tool) {
             PhoneToolCatalog.SCREEN -> return step.label == null && step.occurrence == null && step.args.isEmpty()
             // This script label denotes ScreenFormat's list role, not a future page's contents.
-            PhoneToolCatalog.SCROLL -> return step.label == "可下滑" && step.occurrence == null &&
+            PhoneToolCatalog.SCROLL -> return step.label == "scroll down" && step.occurrence == null &&
                 step.args.keys == setOf("direction") && step.args["direction"] in setOf("up", "down", "left", "right")
         }
         val occurrenceSupported = step.occurrence == null ||

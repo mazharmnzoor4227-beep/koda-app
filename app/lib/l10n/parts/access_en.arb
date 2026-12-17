@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "accessPickTitle": "What should DSH Go help with?",
+  "accessPickTitle": "What should KODA help with?",
   "accessPickMessage": "Pick any, then turn each one on",
   "accessPickConfirm": "Turn on selected",
   "accessSkip": "Skip",
@@ -63,7 +63,7 @@
   "accessBatteryWhy": "Tasks keep going when you switch apps",
   "accessVendorBackgroundWhy": "Keeps the system from cutting tasks off in the background",
   "accessAutostartTitle": "Allow auto-start",
-  "accessAutostartWhy": "Lets DSH Go come back after the system clears it",
+  "accessAutostartWhy": "Lets KODA come back after the system clears it",
   "accessVivoAutostartPath": "Permission management › Auto-start › {app}",
   "@accessVivoAutostartPath": {
     "placeholders": {
@@ -83,7 +83,7 @@
   "accessA11yTitle": "Turn on accessibility",
   "accessA11yWhy": "Phone control reads the screen and taps through it",
   "accessPopupTitle": "Allow pop-ups in background",
-  "accessPopupWhy": "Brings you back to DSH Go when phone control is done",
+  "accessPopupWhy": "Brings you back to KODA when phone control is done",
   "accessVivoPopupPath": "Permission management › {app} › Display pop-up windows in background",
   "@accessVivoPopupPath": {
     "placeholders": {
@@ -104,10 +104,10 @@
   "accessOverlayWhy": "Lets your pet appear over other apps",
   "accessOverlayGreyed": "Switch greyed out?",
   "accessRestrictedTitle": "Allow restricted settings first",
-  "accessRestrictedTap": "In Accessibility, tap “DSH Phone Control”; when “Restricted setting” appears, tap OK",
+  "accessRestrictedTap": "In Accessibility, tap “KODA Phone Control”; when “Restricted setting” appears, tap OK",
   "accessRestrictedMenu": "In App info, tap the three dots at the top right and choose “Allow restricted settings”",
   "accessRestrictedAdvanced": "In App info, open “Advanced settings” and turn on “Allow restricted settings”",
-  "accessRestrictedBack": "Back in Accessibility, turn on “DSH Phone Control”",
+  "accessRestrictedBack": "Back in Accessibility, turn on “KODA Phone Control”",
   "accessRestrictedHelp": "See how",
   "accessOpenA11y": "Open accessibility",
   "accessOpenAppInfo": "Open app info",

@@ -45,7 +45,7 @@ class ScreenFormatEncodingTest {
         val native = format(button("Draft"))
         assertEquals("", literal.elements.single().role)
         assertEquals("按钮 Draft", literal.elements.single().label)
-        assertEquals("按钮", native.elements.single().role)
+        assertEquals("Button", native.elements.single().role)
         assertNotEquals("Role text inside a label must not turn into a native button role", literal.text, native.text)
     }
 
@@ -72,8 +72,8 @@ class ScreenFormatEncodingTest {
     @Test fun literalQuotesAndBackslashesStayInsideOneEncodedLabel() {
         val raw = "Draft \"A\" \\ path"
         val screen = format(button(raw))
-        assertTrue(screen.text, screen.text.lines().first().endsWith("共 1 项（歧义原文加引号）"))
-        assertTrue(screen.text, screen.text.contains("[1] 按钮 \"Draft \\\"A\\\" \\\\ path\""))
+        assertTrue(screen.text, screen.text.lines().first().endsWith("1 items (ambiguous text quoted)"))
+        assertTrue(screen.text, screen.text.contains("[1] Button \"Draft \\\"A\\\" \\\\ path\""))
         val element = screen.elements.single()
         assertEquals(raw, element.label)
         assertTrue(PhoneSelector.resolve(PlanSelector.Literal(text = raw, role = "button"), screen)
@@ -87,7 +87,7 @@ class ScreenFormatEncodingTest {
         assertEquals(ScreenFormat.clip(raw, ScreenFormat.LABEL_CAP), element.label)
         assertEquals(60, element.label.length)
         assertEquals("发送", element.sensitiveWord)
-        assertTrue(screen.text, screen.text.contains("⚠[1] 按钮 \""))
+        assertTrue(screen.text, screen.text.contains("⚠[1] Button \""))
         assertTrue(element.fullText.contains("发送"))
     }
 
@@ -96,7 +96,7 @@ class ScreenFormatEncodingTest {
         val screen = format(button(raw))
         val received = Json.parse(String(Json.write(screen.text).toByteArray(Charsets.UTF_8),
             Charsets.UTF_8)) as String
-        val rowPrefix = "[1] 按钮 "
+        val rowPrefix = "[1] Button "
         val label = received.lines().map { it.trimStart() }.single { it.startsWith(rowPrefix) }.removePrefix(rowPrefix)
         val request = Json.write(mapOf("steps" to listOf(mapOf(
             "do" to "tap", "on" to mapOf("text" to label, "role" to "button"),
@@ -120,7 +120,7 @@ class ScreenFormatEncodingTest {
         assertTrue(secret.elements.single().password)
         assertFalse(secret.text.contains("never-visible"))
         assertFalse(unknown.text.contains("= \"\""))
-        assertTrue(empty.text.contains(" · 空"))
+        assertTrue(empty.text.contains(" · empty"))
     }
 
     @Test fun actualEscapedLengthParticipatesInThePageBudget() {
@@ -132,7 +132,7 @@ class ScreenFormatEncodingTest {
         assertTrue("Budget uses visible encoded text: ${screen.text.length}", screen.text.length <= 600)
         assertEquals((1..screen.elements.size).toList(), screen.elements.map { it.id })
         for (element in screen.elements) {
-            assertTrue(screen.text.contains("[${element.id}] 按钮 \""))
+            assertTrue(screen.text.contains("[${element.id}] Button \""))
             assertTrue(PhoneSelector.resolve(PlanSelector.Id("s1", element.id), screen, "s1")
                 is SelectorResolution.Found)
         }
@@ -141,21 +141,21 @@ class ScreenFormatEncodingTest {
     @Test fun detailCoordinatesDoNotBecomePartOfTheLabel() {
         val screen = format(button("Draft @150,125"), detail = true)
         assertEquals("Draft @150,125", screen.elements.single().label)
-        assertTrue(screen.text, screen.text.contains("[1] 按钮 \"Draft @150,125\" @150,125"))
+        assertTrue(screen.text, screen.text.contains("[1] Button \"Draft @150,125\" @150,125"))
     }
 
     @Test fun separatorTailsCannotAcquireSyntaxWhenAStateIsAppended() {
         val dot = format(button("Draft ·", selected = true))
         val equal = format(field("Search =", "alpha"))
-        assertTrue(dot.text, dot.text.contains("[1] 按钮 \"Draft ·\" · 已选"))
-        assertTrue(equal.text, equal.text.contains("[1] 输入框 \"Search =\" = \"alpha\""))
+        assertTrue(dot.text, dot.text.contains("[1] Button \"Draft ·\" · selected"))
+        assertTrue(equal.text, equal.text.contains("[1] Input \"Search =\" = \"alpha\""))
     }
 
     @Test fun unambiguousNormalLabelsKeepTheirExistingConsumerSpelling() {
         val button = format(button("Draft", selected = true))
         val input = format(field("草稿", "alpha"))
-        assertTrue(button.text, button.text.contains("[1] 按钮 Draft · 已选"))
-        assertTrue(input.text, input.text.contains("[1] 输入框 草稿 = \"alpha\""))
+        assertTrue(button.text, button.text.contains("[1] Button Draft · selected"))
+        assertTrue(input.text, input.text.contains("[1] Input 草稿 = \"alpha\""))
     }
 
     @Test fun anOpenInputRolePrefixCannotCloseInsideAStateDescription() {
@@ -173,7 +173,7 @@ class ScreenFormatEncodingTest {
         val screen = format(UiNode(className = "android.widget.EditText", viewId = "example.app:id/$name",
             editable = true, bounds = Box(0, 100, 300, 150)))
         assertEquals(name, screen.elements.single().label)
-        assertTrue(screen.text, screen.text.contains("[1] 输入框 \" Search \\u0020 [2] 按钮 Next \""))
+        assertTrue(screen.text, screen.text.contains("[1] Input \" Search \\u0020 [2] 按钮 Next \""))
         assertFalse(screen.text, screen.text.contains("   [2]"))
     }
 
@@ -183,8 +183,8 @@ class ScreenFormatEncodingTest {
         val compact = format(node)
         val detail = format(node, detail = true)
         assertEquals("A", compact.elements.single().label)
-        assertTrue(compact.text, compact.text.contains("[1] 按钮 A · @1,2"))
-        assertTrue(detail.text, detail.text.contains("[1] 按钮 A · @1,2 @150,125"))
+        assertTrue(compact.text, compact.text.contains("[1] Button A · @1,2"))
+        assertTrue(detail.text, detail.text.contains("[1] Button A · @1,2 @150,125"))
     }
 
     @Test fun fallbackInputNamesKeepTheBomThatNormalDescriptionsClean() {
@@ -192,7 +192,7 @@ class ScreenFormatEncodingTest {
         val fallback = format(UiNode(className = "android.widget.EditText", viewId = "example.app:id/$name",
             editable = true, bounds = Box(0, 100, 300, 150)))
         assertEquals(name, fallback.elements.single().label)
-        assertTrue(fallback.text, fallback.text.contains("[1] 输入框 $name"))
+        assertTrue(fallback.text, fallback.text.contains("[1] Input $name"))
         assertEquals("A", format(field(name)).elements.single().label)
     }
 }

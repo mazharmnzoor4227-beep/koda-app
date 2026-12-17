@@ -61,7 +61,7 @@ class PhoneOcrPublicationTest {
                 if (freshReadIds && reads > 0) {
                     if (returnPreviousRaw) previousRaw = runtimeFrame(id)
                     id = "${which.prefix}${reads + 1}"
-                    val nativeText = native.text.replaceFirst("屏幕 ${which.prefix}1", "屏幕 $id")
+                    val nativeText = native.text.replaceFirst("Screen ${which.prefix}1", "Screen $id")
                     next = ocr.publish(next.copy(id = id, text = nativeText + "\n" + ocr.text), nativeText)
                 }
                 reads++
@@ -149,8 +149,8 @@ class PhoneOcrPublicationTest {
     }
 
     private fun assertReadOnly(text: String) {
-        assertFalse(text, text.contains("[2] 文字区域"))
-        assertFalse(text, text.contains("方括号编号可用于 tap"))
+        assertFalse(text, text.contains("[2] text region"))
+        assertFalse(text, text.contains("bracket ids can be used for tap"))
         assertFalse(text, text.contains("point=("))
     }
 
@@ -161,15 +161,15 @@ class PhoneOcrPublicationTest {
             assertSame(f.bytes, shown.image)
             assertTrue(shown.text.contains(marker))
             assertFalse(shown.text.contains(value))
-            assertTrue(shown.text.contains("[2] 文字区域"))
+            assertTrue(shown.text.contains("[2] text region"))
             assertEquals(1, f.accepts); assertEquals(0, f.rejects)
             assertFalse(f.tapOcr().isError); assertEquals(1, f.sends)
             assertEquals(1, f.reads)
         }
     }
 
-    @Test fun sameFrameMaskedCardKeepsImageNumberAndAcceptance() = retained(CARD, "«银行卡")
-    @Test fun sameFrameMaskedIdKeepsImageNumberAndAcceptance() = retained(ID, "«身份证")
+    @Test fun sameFrameMaskedCardKeepsImageNumberAndAcceptance() = retained(CARD, "«bank card")
+    @Test fun sameFrameMaskedIdKeepsImageNumberAndAcceptance() = retained(ID, "«ID card")
 
     @Test fun advancingThePublicWindowKeepsOnlyNativeFactsFromTheEarlierOcrScreen() {
         for (which in PhoneScreen.entries) for (driverRetainsRaw in listOf(false, true)) {
@@ -203,7 +203,7 @@ class PhoneOcrPublicationTest {
     @Test fun deliberateTextOnlyCandidateRetainsItsOriginalAuthority() {
         for (which in PhoneScreen.entries) Fixture(which, publicImage = false).use { f ->
             val shown = f.read()
-            assertNull(shown.image); assertTrue(shown.text.contains("[2] 文字区域"))
+            assertNull(shown.image); assertTrue(shown.text.contains("[2] text region"))
             assertEquals(1, f.accepts); assertEquals(0, f.rejects)
             assertTrue(f.candidateAccepted())
             assertFalse(f.tapOcr().isError); assertEquals(1, f.sends)
@@ -301,7 +301,7 @@ class PhoneOcrPublicationTest {
                 if (cut == Int.MAX_VALUE) {
                     assertEquals(PlanOutcome.DONE, plan.outcome)
                     assertTrue(confirmed)
-                } else if (plan.outcome == PlanOutcome.DONE && "[2] 文字区域" !in plan.screen.orEmpty()) {
+                } else if (plan.outcome == PlanOutcome.DONE && "[2] text region" !in plan.screen.orEmpty()) {
                     sawLateWithdrawal = true
                     assertFalse("A withdrawn numbered OCR target cannot verify another write", confirmed)
                 }
@@ -339,13 +339,13 @@ class PhoneOcrPublicationTest {
         val ocr = LocalOcrVisual.format(LocalOcrResult.Recognized(lines), 600, 2400,
             VisualBounds(0, 0, 600, 2400), ImageGeometry(0, 0, 1f, 1f, 600, 2400)).numbered(1, 1, PKG)
         assertTrue(ocr.sensitiveText)
-        assertFalse(ocr.text.contains("«银行卡"))
+        assertFalse(ocr.text.contains("«bank card"))
         val snapshot = ocr.publish(ScreenSnapshot("s1", ocr.text, "Example", PKG,
             image = byteArrayOf(1), imageMime = "image/jpeg"), "native")
         val gate = SafetyGate({ PhonePolicies(denyPackages = emptyList()) }, PhoneTasks(), { null })
         val shown = gate.filterScreen(snapshot)
         assertNull(shown.image)
-        assertFalse(shown.text.contains("[1] 文字区域"))
+        assertFalse(shown.text.contains("[1] text region"))
         assertReadOnly(shown.text)
     }
 
@@ -441,7 +441,7 @@ class PhoneOcrPublicationTest {
                 assertEquals(2, f.reads)
                 assertEquals(0, f.waits)
                 assertEquals("${which.prefix}2", f.id)
-                assertTrue(result.screen.orEmpty().contains("屏幕 ${f.id}"))
+                assertTrue(result.screen.orEmpty().contains("Screen ${f.id}"))
                 assertTrue(f.candidateAccepted())
             }
     }

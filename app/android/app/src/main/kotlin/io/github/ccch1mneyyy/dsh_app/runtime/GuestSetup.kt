@@ -28,8 +28,8 @@ object GuestSetup {
 
     // l10n:keep agent prompt
     private val AGENTS_MD = ("""
-        |<!-- dsh-app:managed — 删除这一行后，DSH App 不再覆盖本文件 -->
-        |# 运行环境（DSH 手机版）
+        |<!-- dsh-app:managed — 删除这一行后，KODA App 不再覆盖本文件 -->
+        |# 运行环境（KODA 手机版）
         |
         |- 你运行在 Android 手机上的 Ubuntu 24.04 环境里（proot，免 Root）。这里没有可用的沙箱后端（bubblewrap / Landlock 都不可用），`workspace-write` 沙箱模式一定会被拒绝。
 """ +
@@ -48,8 +48,8 @@ object GuestSetup {
         |""").trimMargin()
 
     private val AGENTS_MD_EN = """
-        |<!-- dsh-app:managed — Remove this line to prevent DSH App from overwriting this file -->
-        |# Runtime environment (DSH mobile app)
+        |<!-- dsh-app:managed — Remove this line to prevent KODA App from overwriting this file -->
+        |# Runtime environment (KODA mobile app)
         |
         |- You are running in an Ubuntu 24.04 environment (proot, no root required) on an Android phone. There is no usable sandbox backend here (neither bubblewrap nor Landlock is available), and the `workspace-write` sandbox mode will always be rejected.
         |- When you need to run a bash command, request execution directly with `sandbox_permissions: "danger-full-access"` and give a one-sentence reason; do not try sandbox mode first.
@@ -137,7 +137,7 @@ object GuestSetup {
         |""".trimMargin()
 
     // l10n:keep guest path
-    private const val STORAGE_GRANTED_EN = "The user has authorized access to phone storage: internal phone storage is mounted at `/sdcard` (`/root/手机存储` is a shortcut to it; photos are in `/sdcard/DCIM`, and downloads are in `/sdcard/Download`). Before modifying or deleting user files, explain the change and obtain confirmation; put files produced for the user in `/sdcard/Download/DSH-Go/`."
+    private const val STORAGE_GRANTED_EN = "The user has authorized access to phone storage: internal phone storage is mounted at `/sdcard` (`/root/手机存储` is a shortcut to it; photos are in `/sdcard/DCIM`, and downloads are in `/sdcard/Download`). Before modifying or deleting user files, explain the change and obtain confirmation; put files produced for the user in `/sdcard/Download/KODA/`."
     private const val STORAGE_UNAVAILABLE_EN = "User files such as phone photos and downloads are not in this environment and cannot be seen here; if access is needed, ask the user to turn on \"Access phone files\" in the App's settings."
     private const val DIRECT_ENVIRONMENT_FROM_EN = "Ubuntu 24.04 environment (proot, no root required)"
     private const val DIRECT_ENVIRONMENT_TO_EN = "Ubuntu 24.04 runtime environment (the engine starts directly; bash/git/python/apt tools still run through proot)"
@@ -163,7 +163,7 @@ object GuestSetup {
         return file
     }
 
-    /** Global DSH instructions ($DSH_HOME/AGENTS.md); left alone once the user removes the marker. */
+    /** Global KODA instructions ($DSH_HOME/AGENTS.md); left alone once the user removes the marker. */
     fun writeAgentsMd(
         rootfs: File,
         phoneStorage: Boolean,
@@ -200,7 +200,7 @@ object GuestSetup {
                 if (phoneStorage) {
                     if (english) STORAGE_GRANTED_EN else {
                         // l10n:keep agent prompt
-                        "用户已授权访问手机存储：手机内部存储挂载在 `/sdcard`（`/root/手机存储` 是它的快捷方式；相册在 `/sdcard/DCIM`，下载在 `/sdcard/Download`）。改动或删除用户文件前先说明并确认；给用户的产出文件放到 `/sdcard/Download/DSH-Go/`。"
+                        "用户已授权访问手机存储：手机内部存储挂载在 `/sdcard`（`/root/手机存储` 是它的快捷方式；相册在 `/sdcard/DCIM`，下载在 `/sdcard/Download`）。改动或删除用户文件前先说明并确认；给用户的产出文件放到 `/sdcard/Download/KODA/`。"
                     }
                 } else {
                     if (english) STORAGE_UNAVAILABLE_EN else {
@@ -308,7 +308,7 @@ object GuestSetup {
             val target = File(etc, "resolv.conf")
             stage = DnsConfigStage.READ
             if (target.isFile && target.readText() == text) return DnsConfigReport(DnsConfigOutcome.UNCHANGED, requested)
-            // Swapped in whole while DSH runs; also replaces a symlink (e.g. to systemd-resolved) with a plain file.
+            // Swapped in whole while KODA runs; also replaces a symlink (e.g. to systemd-resolved) with a plain file.
             val temp = File(etc, ".resolv.conf.dsh-tmp")
             stage = DnsConfigStage.WRITE
             temp.writeText(text)

@@ -270,7 +270,7 @@ class VoxelTagMesh {
     // 5. Backplate (-Z face): emboss 3D voxel `DSH`, verified `handle`, and `year` at z = 0
     //    inside the recessed z = 1 back dish (flush with the z = 0 outer bezel!).
     final backInk = lit ? _Mat.stampInk : _Mat.rimSteel;
-    _stampBackText('DSH', topY: 7, setVoxel: (x, y) => setV(x, y, 0, backInk));
+    _stampBackText('KODA', topY: 7, setVoxel: (x, y) => setV(x, y, 0, backInk));
     _stampBackText(handle, topY: 13, setVoxel: (x, y) => setV(x, y, 0, backInk));
     _stampBackText(year, topY: 19, setVoxel: (x, y) => setV(x, y, 0, backInk));
 

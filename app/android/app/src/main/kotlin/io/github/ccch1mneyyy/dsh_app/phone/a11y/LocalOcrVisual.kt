@@ -121,10 +121,10 @@ internal object LocalOcrVisual {
         fun readOnly(): Output {
             if (regions.isEmpty()) return copy(hasPoints = false, elements = emptyList())
             // l10n:keep model OCR result
-            val out = StringBuilder("本机文字区域（只读文字，未提供点击编号或坐标；请重新观察或交给用户）：\n")
+            val out = StringBuilder("On-device text regions (read-only text, no tap ids or coordinates; observe again or hand off to the user):\n")
             regions.forEachIndexed { index, region ->
                 out.append("V${index + 1} ").append(Json.write(region.text))
-                if (region.risk) out.append(" [敏感线索，需逐步确认或交用户]") // l10n:keep model OCR result
+                if (region.risk) out.append(" [sensitive clue, confirm step by step or hand off]") // l10n:keep model OCR result
                 out.append('\n')
             }
             if (truncated) out.append(TRUNCATED)
@@ -145,7 +145,7 @@ internal object LocalOcrVisual {
                      nativeTargets: List<NativeTarget> = emptyList()): Output {
             if (!hasPoints) return this
             // l10n:keep model OCR format
-            val out = StringBuilder("本机文字区域（方括号编号可用于 tap，仍走原坐标确认；V 行只读，文字不证明页面完整或目标可点击）：\n")
+            val out = StringBuilder("On-device text regions (bracket ids can be used for tap, still with the usual coordinate confirmation; V rows are read-only, text does not prove the page is complete or a target is tappable):\n")
             val numbered = mutableListOf<ScreenElement>()
             val readOnly = mutableListOf<String>()
             var bytes = out.toString().toByteArray(Charsets.UTF_8).size
@@ -167,7 +167,7 @@ internal object LocalOcrVisual {
                 val label = ScreenFormat.clip(region.text, ScreenFormat.LABEL_CAP)
                 // l10n:keep model OCR format; keep recognized text quoted data
                 val line = if (region.point == null) region.legacy else
-                    "[$id] 文字区域 ${Json.write(label)}" + (if (region.risk) " ⚠" else "") + "\n"
+                    "[$id] text region ${Json.write(label)}" + (if (region.risk) " ⚠" else "") + "\n"
                 val size = line.toByteArray(Charsets.UTF_8).size
                 if (bytes + size + reserve > MAX_BYTES) { clipped = true; break }
                 out.append(line)
@@ -175,7 +175,7 @@ internal object LocalOcrVisual {
                 if (region.point == null) { readOnly += region.text; continue }
                 val fingerprint = "ocr|w$windowId|${region.bounds}|${region.text}"
                 numbered += ScreenElement(id = id, windowId = windowId, packageName = packageName,
-                    ref = -1, kind = ElementKind.ITEM, role = "文字区域", label = label, // l10n:keep native role
+                    ref = -1, kind = ElementKind.ITEM, role = "text region", label = label, // l10n:keep native role
                     fullText = ScreenFormat.clip(region.text, ScreenFormat.FULL_CAP), bounds = checkNotNull(region.bounds),
                     clickable = false, longClickable = false, editable = false, password = false, secret = false,
                     checkable = false, scroll = 0, horizontal = false, viewId = null,
@@ -196,7 +196,7 @@ internal object LocalOcrVisual {
     private const val MAX_BYTES = 16 * 1024
     private const val MAX_LINES = 256
     // l10n:keep model OCR diagnostics
-    private const val TRUNCATED = "\n文字识别列表已截断，结果不完整；不能据此证明页面安全。"
+    private const val TRUNCATED = "\nText recognition list truncated, result incomplete; this cannot prove the page is safe."
 
     /** The caller establishes ownership, bounded capture dimensions and the raw bitmap's linear
      * correspondence to viewport. MAIN scales to 1300; BG retains its bounded capture dimensions. */
@@ -209,8 +209,8 @@ internal object LocalOcrVisual {
         val regions = mutableListOf<Region>()
         var truncated = false
         // l10n:keep model OCR format
-        val out = StringBuilder("本机文字区域（截图像素 ${geometry.width}×${geometry.height}）：V 编号不是 tap 的原生 id；坐标仅供 tap_xy，仍须原有确认。文字不证明完整、安全或可点击。\n")
-        if (redactions.omitImage) out.append("未能确定秘密字段的值区域，已省略整张截图；本机文字只读。\n") // l10n:keep model OCR result
+        val out = StringBuilder("On-device text regions (screenshot pixels ${geometry.width}×${geometry.height}): V ids are not native tap ids; coordinates are only for tap_xy and still need the usual confirmation. Text does not prove completeness, safety, or tappability.\n")
+        if (redactions.omitImage) out.append("Could not determine the secret field value region, so the whole screenshot was omitted; on-device text is read-only.\n") // l10n:keep model OCR result
         var bytes = out.toString().toByteArray(Charsets.UTF_8).size
         val reserve = TRUNCATED.toByteArray(Charsets.UTF_8).size
         val validGeometry = rawWidth > 0 && rawHeight > 0 && viewport.valid &&
@@ -241,9 +241,9 @@ internal object LocalOcrVisual {
             val point = if (x != null && y != null && redactions.redactedBounds.none { it.contains(x, y) }) x to y else null
             // l10n:keep model OCR format; quote after masking, never interpolate raw OCR
             val record = "V${index + 1} ${Json.write(text)}" +
-                (if (risk) " [敏感线索，需逐步确认或交用户]" else "") +
+                (if (risk) " [sensitive clue, confirm step by step or hand off]" else "") +
                 (if (box != null) " box=[${box.left},${box.top},${box.right},${box.bottom})" else "") +
-                (if (point != null) " point=(${point.first},${point.second})" else " [只读文字，未提供点击点]") + "\n"
+                (if (point != null) " point=(${point.first},${point.second})" else " [read-only text, no tap point provided]") + "\n"
             val size = record.toByteArray(Charsets.UTF_8).size
             if (bytes + size + reserve > MAX_BYTES) { out.append(TRUNCATED); truncated = true; break }
             out.append(record)

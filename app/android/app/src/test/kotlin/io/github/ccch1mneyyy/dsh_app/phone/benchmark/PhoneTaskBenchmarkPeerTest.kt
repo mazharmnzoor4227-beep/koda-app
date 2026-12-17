@@ -35,7 +35,7 @@ class PhoneTaskBenchmarkPeerTest {
                 mapOf("background" to true, "image" to false))))
             assertFalse(first["isError"] == true)
             val firstText = text(first)
-            val firstScreen = checkNotNull(Regex("屏幕 (b[0-9]+)").find(firstText)).groupValues[1]
+            val firstScreen = checkNotNull(Regex("Screen (b[0-9]+)").find(firstText)).groupValues[1]
             assertEquals(206L, fixture.clock.now)
             val firstCaptureNodes = fixture.driver.captureNodes
 

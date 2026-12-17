@@ -8,7 +8,7 @@
     { "name": "@liustack/modsearch", "note": "免费的联网搜索" },
     { "name": "@liustack/modlens", "note": "让纯文本模型看懂图片" },
     { "name": "dsh-context", "note": "看清并管理上下文用量" },
-    { "name": "@xmanrui/dsh-im", "note": "把飞书、微信、QQ 机器人接进 DSH" },
+    { "name": "@xmanrui/dsh-im", "note": "把飞书、微信、QQ 机器人接进 KODA" },
     { "name": "dsh-univer-office", "note": "表格和文档的办公环境" }
   ],
   "prompts": [

@@ -255,7 +255,7 @@ final class PhoneOperatorPlanReader {
     final normalized = value.clamp(min, max);
     if (normalized != value) {
       // l10n:keep parser adjustment for the calling model
-      _warnings.at(path).numbers.add('$field 从 $value 调整为 $normalized（范围 $min..$max）');
+      _warnings.at(path).numbers.add('$field adjusted from $value to $normalized (range $min..$max)');
     }
     return normalized;
   }
@@ -275,9 +275,9 @@ final class _PlanAdjustment {
   // l10n:keep parser adjustment for the calling model
   String get message => [
     if (ignored > 0)
-      '已忽略 $ignored 个未知字段（${jsonEncode(names)}${ignored > names.length ? '，另有 ${ignored - names.length} 个' : ''}）',
+      'Ignored $ignored unknown field(s) (${jsonEncode(names)}${ignored > names.length ? ', plus ${ignored - names.length} more' : ''})',
     ...numbers,
-  ].join('；');
+  ].join('; ');
 }
 
 final class _PlanWarnings {
@@ -288,9 +288,9 @@ final class _PlanWarnings {
     final omitted = _paths.values.skip(12);
     // l10n:keep-begin parser adjustments for the calling model
     return List.unmodifiable([
-      for (final entry in _paths.entries.take(12)) '${entry.key}：${entry.value.message}',
+      for (final entry in _paths.entries.take(12)) '${entry.key}: ${entry.value.message}',
       if (_paths.length > 12)
-        '另有 ${_paths.length - 12} 处路径的 ${omitted.fold(0, (sum, adjustment) => sum + adjustment.count)} 项调整，详情已省略。',
+        '${_paths.length - 12} more path(s) with ${omitted.fold(0, (sum, adjustment) => sum + adjustment.count)} adjustment(s); details omitted.',
     ]);
     // l10n:keep-end
   }

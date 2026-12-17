@@ -2,7 +2,7 @@ package io.github.ccch1mneyyy.dsh_app.phone
 
 /** Visible on both the collapsed title and detached actions; never used to grant access. */
 internal object PhoneNotificationMarker {
-    private const val PREFIX = "[DSH]" // l10n:keep accessibility ownership marker
+    private const val PREFIX = "[KODA]" // l10n:keep accessibility ownership marker
 
     fun label(text: CharSequence): String = "$PREFIX $text"
 
@@ -17,5 +17,7 @@ internal object PhoneNotificationMarker {
     private val chromeSlots = setOf("title", "conversation_text_title", "conversation_title",
         "action0", "action_text", "notification_action_text", "short_critical_text")
 
-    fun present(text: CharSequence?): Boolean = text?.startsWith(PREFIX, ignoreCase = true) == true
+    fun present(text: CharSequence?): Boolean =
+        text?.startsWith(PREFIX, ignoreCase = true) == true ||
+            text?.startsWith("[DSH]", ignoreCase = true) == true // legacy marker, pre-KODA notifications
 }

@@ -292,7 +292,7 @@ class PhoneAndroidShellTest {
             f.enabled = false
             val out = f.call()
             assertTrue(out.isError)
-            assertTrue(out.text.contains("手机操控已在 DSH 设置里关闭"))
+            assertTrue(out.text.contains("Phone control is turned off in KODA settings"))
             assertEquals(0, f.executorCalls)
             assertFalse(f.tasks.isActive)
         }

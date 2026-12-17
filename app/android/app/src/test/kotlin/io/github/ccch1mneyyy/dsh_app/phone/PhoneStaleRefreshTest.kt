@@ -146,7 +146,7 @@ class PhoneStaleRefreshTest {
             f.available = { f.replace() }
             val out = f.tap()
             assertTrue(out.isError)
-            assertFalse(out.text.contains("按下面的新屏幕"))
+            assertFalse(out.text.contains("Choose again from the new screen below"))
             assertEquals(0, f.reads)
             assertEquals(0, f.writes)
         }
@@ -163,5 +163,5 @@ class PhoneStaleRefreshTest {
         }
     }
 
-    private companion object { const val REJECTION = "后台屏快照已过期，请重新观察后再操作" }
+    private companion object { const val REJECTION = "The background-screen snapshot has expired; observe again before acting" }
 }

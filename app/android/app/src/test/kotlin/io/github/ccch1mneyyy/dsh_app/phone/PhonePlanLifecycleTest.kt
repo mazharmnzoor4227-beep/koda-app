@@ -269,7 +269,7 @@ class PhonePlanLifecycleTest {
         for (screen in PhoneScreen.entries) for (tail in listOf(null, "Next", "Missing")) Fixture().use { f ->
             val item = "private collected row for ${screen.name}"
             f.collectionItems = listOf(item)
-            val actions = listOf(PlanAction.Collect(PlanSelector.Literal(role = "列表"), maxPages = 1)) +
+            val actions = listOf(PlanAction.Collect(PlanSelector.Literal(role = "List"), maxPages = 1)) +
                 listOfNotNull(tail?.let { PlanAction.Tap(PlanSelector.Literal(text = it)) })
             val plan = f.plan(actions, screen)
             f.resolve = { Either.Right(plan) }
@@ -346,7 +346,7 @@ class PhonePlanLifecycleTest {
             val suffix = " private collection suffix"
             f.collectionItems = listOf(first)
             f.afterCollect = { f.collectionItems = listOf(first + suffix) }
-            val collect = PlanAction.Collect(PlanSelector.Literal(role = "列表"), maxPages = 1)
+            val collect = PlanAction.Collect(PlanSelector.Literal(role = "List"), maxPages = 1)
             val plan = f.plan(listOf(collect, collect), screen)
             f.resolve = { Either.Right(plan) }
             val caller = Thread.currentThread()
@@ -453,7 +453,7 @@ class PhonePlanLifecycleTest {
             val native = checkNotNull(output.nativePlanResult)
             assertEquals(PlanOutcome.TIMEOUT, native.outcome)
             assertEquals(1, native.stoppedAt)
-            assertEquals("这一步尚未开始执行就已超时。", native.message)
+            assertEquals("This step timed out before it started executing.", native.message)
             assertTrue(output.text.contains(checkNotNull(native.message)))
             assertSame(native, f.recorded.single().result)
             assertSame(native, f.finished.single())

@@ -121,7 +121,7 @@ class ScreenFormatTest {
             assertEquals(screen.text, received)
             assertFalse(received.contains('\uFFFD'))
             val published = if ('"' in expected || '\\' in expected) Json.write(expected) else expected
-            assertTrue(received, received.contains("[1] 按钮 $published"))
+            assertTrue(received, received.contains("[1] Button $published"))
             assertTrue(ScreenFormat.format(input).elements.single().label.length <= 60)
         }
     }
@@ -163,10 +163,10 @@ class ScreenFormatTest {
             screen.text.length <= 600)
         assertTrue(screen.elements.isNotEmpty())
         assertEquals(nodes.first().text, screen.elements.first().label)
-        assertTrue(screen.text.contains("…另有 ${screen.hidden} 项"))
+        assertTrue(screen.text.contains("…${screen.hidden} more items"))
         assertFalse(screen.text.contains("collect"))
         assertFalse(screen.text.contains("scroll"))
-        assertTrue(before.text.contains("用 collect 或 scroll"))
+        assertTrue(before.text.contains("use collect or scroll"))
         assertEquals(before.text, after.text)
         assertEquals(before.keys, after.keys)
         assertEquals(before.elements.map { it.fingerprint }, after.elements.map { it.fingerprint })
@@ -335,13 +335,13 @@ class ScreenFormatTest {
         val display = format(UiNode(className = "android.widget.EditText", text = "", hint = "",
             viewId = "com.android.bbkcalculator:id/formula", bounds = Box(0, 100, 300, 150), clickable = true, editable = true))
         val line = display.text.lines().single { it.contains("formula") }
-        assertFalse(line, line.contains("空"))
+        assertFalse(line, line.contains("empty"))
         val search = format(UiNode(className = "android.widget.EditText", text = "搜索", showingHint = true,
             bounds = Box(0, 100, 300, 150), editable = true))
-        assertTrue(search.text, search.text.lines().single { it.contains("搜索") }.contains("空"))
+        assertTrue(search.text, search.text.lines().single { it.contains("搜索") }.contains("empty"))
         // Hint metadata alone is not a hint on screen.
         val hinted = format(UiNode(className = "android.widget.EditText", hint = "昵称",
             bounds = Box(0, 100, 300, 150), editable = true))
-        assertFalse(hinted.text, hinted.text.lines().single { it.contains("昵称") }.contains("空"))
+        assertFalse(hinted.text, hinted.text.lines().single { it.contains("昵称") }.contains("empty"))
     }
 }

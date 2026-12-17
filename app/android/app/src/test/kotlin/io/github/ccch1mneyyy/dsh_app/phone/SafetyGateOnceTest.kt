@@ -72,7 +72,7 @@ class SafetyGateOnceTest {
         val missing = Fixture().apply { available = false }
         val missingResult = missing.resolve() as SafetyGate.Result.No
         assertEquals("refused:no-gate", missingResult.decision)
-        assertEquals(PhoneTasks.NO_CONFIRM_MESSAGE + "。", missingResult.message)
+        assertEquals(PhoneTasks.NO_CONFIRM_MESSAGE + ".", missingResult.message)
         assertTrue(missing.requests.isEmpty())
         for (decision in listOf(Decision.DENY, Decision.STOP, Decision.UNAVAILABLE)) {
             val f = Fixture()
@@ -90,7 +90,7 @@ class SafetyGateOnceTest {
                 Decision.STOP -> PhoneTasks.STOPPED_MESSAGE
                 else -> PhoneTasks.NO_CONFIRM_MESSAGE
             }
-            assertEquals(message + "。", result.message)
+            assertEquals(message + ".", result.message)
             assertFalse(f.tasks.isApproved("example.app"))
             assertFalse(f.tasks.isWaived)
             if (decision == Decision.STOP) assertFalse(f.tasks.isCurrent(f.owner))

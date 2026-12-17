@@ -140,7 +140,7 @@ internal class CompanionScreenSampler(private val service: PhoneA11yService, ove
         val packages = cap.windows.map { it.packageName }
         if ((packages + pkg).any { it == null || it in excluded ||
                 control.core.safety.checkRead(it, null) != null || ProtectedPages.isProtected(it, titles) }) return false
-        if (ScreenFormat.index(cap.windows).any { "«银行卡" in it.fullText || "«身份证" in it.fullText }) return false
+        if (ScreenFormat.index(cap.windows).any { "«bank card" in it.fullText || "«ID card" in it.fullText }) return false
         if (Build.VERSION.SDK_INT < 34 || cap.windows.size != 1) {
             // The older API captures the display: all known non-control image
             // sources must pass the same existing phone read policies.

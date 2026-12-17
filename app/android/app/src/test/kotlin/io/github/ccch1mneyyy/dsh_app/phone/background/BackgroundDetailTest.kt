@@ -25,8 +25,8 @@ class BackgroundDetailTest {
         assertTrue(count in 1..599)
         val text = render(elements.take(count), overflow = elements.size - count, complete = false)
         assertTrue(text.toByteArray(Charsets.UTF_8).size <= BackgroundTree.DETAIL_TEXT_BYTES)
-        assertTrue(text.contains("另有 ${600 - count} 项未列出"))
-        assertTrue(text.contains("未读取的节点数量未知"))
+        assertTrue(text.contains("${600 - count} more of the elements read this time are not listed"))
+        assertTrue(text.contains("number of unread nodes unknown"))
         assertFalse(text.contains("[${count + 1}]"))
     }
 
@@ -57,13 +57,13 @@ class BackgroundDetailTest {
         val elements = (1..601).map { element(it).copy(label = "", bounds = null) }
         assertEquals(600, BackgroundTree.detailPrefixCount(elements))
         val text = render(elements.take(600), complete = false)
-        assertTrue(text.contains("未读取的节点数量未知"))
+        assertTrue(text.contains("number of unread nodes unknown"))
         // Even a known finished scan cannot imply that an unknown serialized prefix is complete.
         for (complete in listOf(true, null)) {
             val rendered = BackgroundTree.render("b-2147483648", "测😀".repeat(20), true, false,
                 elements.take(1), background = true, poorTree = true, detailed = true, treeComplete = complete)
-            assertTrue(rendered.contains("已读元素省略数未知"))
-            assertFalse(rendered.contains("已读元素全列出"))
+            assertTrue(rendered.contains("number of omitted read elements unknown"))
+            assertFalse(rendered.contains("all read elements listed"))
         }
     }
 
@@ -71,18 +71,18 @@ class BackgroundDetailTest {
         val text = BackgroundTree.render("b1", "app", true, false,
             listOf(element(1).copy(bounds = null)), background = true, poorTree = false)
         assertFalse(text.contains("@["))
-        assertFalse(text.contains("未读取"))
-        assertFalse(text.contains("未列出"))
-        assertTrue(text.endsWith("（树扫描未知；已读元素省略数未知）"))
+        assertFalse(text.contains("unread"))
+        assertFalse(text.contains("not listed"))
+        assertTrue(text.endsWith("(tree scan unknown; number of omitted read elements unknown)"))
     }
 
     @Test fun compactRendererCombinesNativeAndHostOmissionsWithoutInventingAnUnknownTotal() {
         val shown = (1..120).map { element(it).copy(bounds = null) }
         for ((native, host, expected) in listOf(
-            Triple(480, 0, "（树扫描完整；另有 480 项已读元素未列出）"),
-            Triple(0, 1, "（树扫描完整；另有 1 项已读元素未列出）"),
-            Triple(3, 1, "（树扫描完整；另有 4 项已读元素未列出）"),
-            Triple(null, 1, "（树扫描完整；至少 1 项已读元素未列出，总数未知）"),
+            Triple(480, 0, "(tree scan complete; 480 more read elements not listed)"),
+            Triple(0, 1, "(tree scan complete; 1 more read elements not listed)"),
+            Triple(3, 1, "(tree scan complete; 4 more read elements not listed)"),
+            Triple(null, 1, "(tree scan complete; at least 1 read elements not listed, total unknown)"),
         )) {
             val text = BackgroundTree.render("b1", "app", true, false, shown,
                 background = true, poorTree = false, overflow = native, treeComplete = true,
@@ -100,5 +100,5 @@ class BackgroundDetailTest {
     private fun render(elements: List<Element>, overflow: Int = 0, complete: Boolean? = true) =
         BackgroundTree.render("b-2147483648", "测😀".repeat(20), true, false, elements,
             background = true, poorTree = true, overflow = overflow, detailed = true, treeComplete = complete) +
-            "\n（本页含敏感输入或控件树未完整读取，已省略截图；可继续使用已脱敏的文字信息）"
+            "\n(This page contains sensitive input or the control tree was not fully read, so the screenshot was omitted; the redacted text information can still be used)"
 }

@@ -57,9 +57,9 @@ class LocalOcrVisualTest {
         for (secret in listOf("123456", "hidden", "4111111111111111", "11010519491231002X")) {
             assertFalse(result.contains(secret))
         }
-        assertTrue(result.contains("银行卡 ****1111"))
-        assertTrue(result.contains("身份证 ****002X"))
-        assertTrue(result.contains("敏感线索"))
+        assertTrue(result.contains("bank card ****1111"))
+        assertTrue(result.contains("ID card ****002X"))
+        assertTrue(result.contains("sensitive clue"))
     }
 
     @Test fun secretRegionKeepsThePointOutsideIt() {
@@ -86,7 +86,7 @@ class LocalOcrVisualTest {
         assertTrue(result.hasPoints)
         assertTrue(result.text.contains("point="))
         assertEquals(listOf(Box(20, 20, 30, 30)), result.redactedBounds)
-        assertTrue(result.text.contains("已截断"))
+        assertTrue(result.text.contains("truncated"))
     }
 
     @Test fun actionRiskIsMarkedWithoutPretendingItIsPrivateText() {
@@ -94,7 +94,7 @@ class LocalOcrVisualTest {
             100, 100, VisualBounds(0, 0, 100, 100), ImageGeometry(0, 0, 1f, 1f, 100, 100))
         assertFalse(result.sensitiveText)
         assertTrue(result.hasPoints)
-        assertTrue(result.text.contains("敏感线索"))
+        assertTrue(result.text.contains("sensitive clue"))
     }
 
     @Test fun quotedUnicodeCannotInjectANewVisualRecord() {
@@ -108,9 +108,9 @@ class LocalOcrVisualTest {
     @Test fun finalBudgetIncludesEscapesAndKeepsWholeRecordsAndTruncationNotice() {
         val result = render(List(256) { line("😀" + "\u0001".repeat(80)) })
         assertTrue(result.toByteArray(Charsets.UTF_8).size <= 16 * 1024)
-        assertTrue(result.endsWith("结果不完整；不能据此证明页面安全。"))
+        assertTrue(result.endsWith("result incomplete; this cannot prove the page is safe."))
         assertEquals(result, result.toByteArray(Charsets.UTF_8).toString(Charsets.UTF_8))
-        assertTrue(result.substringBefore("\n文字识别列表已截断").trimEnd().endsWith("point=(0,0)"))
+        assertTrue(result.substringBefore("\nText recognition list truncated").trimEnd().endsWith("point=(0,0)"))
     }
 
     @Test fun backgroundIdentityGeometryKeepsItsActual1600PixelCoordinates() {
@@ -124,7 +124,7 @@ class LocalOcrVisualTest {
     @Test fun originalLineLimitIsNotSilentlyClaimedComplete() {
         val result = render(List(257) { line("a") })
         assertFalse(result.contains("V257 "))
-        assertTrue(result.contains("已截断"))
+        assertTrue(result.contains("truncated"))
     }
 
     @Test fun onlyFinalMaskedVRecordsBecomeReadonlyPresenceFacts() {
@@ -157,8 +157,8 @@ class LocalOcrVisualTest {
         assertEquals(Box(30, 40, 50, 60), result.elements.first().bounds)
         assertTrue(result.elements.all { it.ref == -1 && !it.clickable && !it.editable && it.windowId == 33 })
         assertTrue(result.elements.all { it.packageName == "sample.app" })
-        assertTrue(result.text.contains("[8] 文字区域 \"First\""))
-        assertTrue(result.text.contains("[9] 文字区域 \"Second\""))
+        assertTrue(result.text.contains("[8] text region \"First\""))
+        assertTrue(result.text.contains("[9] text region \"Second\""))
         assertTrue(result.text.contains("V2 \"Invalid\""))
     }
 
@@ -180,9 +180,9 @@ class LocalOcrVisualTest {
             100, 100, VisualBounds(0, 0, 100, 100), ImageGeometry(0, 0, 1f, 1f, 100, 100))
         val result = raw.numbered(5, 1, "sample.app")
         assertTrue(result.text.toByteArray(Charsets.UTF_8).size <= 16 * 1024)
-        assertTrue(result.text.contains("已截断"))
+        assertTrue(result.text.contains("truncated"))
         assertFalse(result.text.contains("\n[999]"))
-        assertEquals(result.elements.size, Regex("(?m)^\\[\\d+\\] 文字区域 ").findAll(result.text).count())
+        assertEquals(result.elements.size, Regex("(?m)^\\[\\d+\\] text region ").findAll(result.text).count())
         val secret = LocalOcrVisual.format(LocalOcrResult.Recognized(listOf(line("普通"), line("验证码 123456", 20, 30))),
             100, 100, VisualBounds(0, 0, 100, 100), ImageGeometry(0, 0, 1f, 1f, 100, 100)).numbered(5, 1, "sample.app")
         assertEquals(listOf("普通"), secret.elements.map { it.label })

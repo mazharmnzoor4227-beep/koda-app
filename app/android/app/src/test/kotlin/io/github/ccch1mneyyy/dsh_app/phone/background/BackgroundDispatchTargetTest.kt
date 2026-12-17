@@ -231,17 +231,17 @@ class BackgroundDispatchTargetTest {
         }
         assertFalse(BackgroundDispatchTarget.acknowledged(reply::get, "b2"))
         val message = Reasons.of("dispatchTargetUnverified", null)
-        assertTrue(message.contains("无法确认"))
-        assertTrue(message.contains("不要自动重复动作"))
-        assertFalse(message.contains("没有执行"))
+        assertTrue(message.contains("cannot be confirmed"))
+        assertTrue(message.contains("do not automatically repeat the action"))
+        assertFalse(message.contains("was not executed"))
     }
 
     @Test fun aMatchingRefusalPreservesItsSpecificMaskedReasonOnlyBeforeInput() {
         val detail = DispatchTargetMatch.refusal(DispatchTargetMatch.Result.Replaced("另一个人"), "原目标")
         assertEquals(detail, Reasons.of("targetMatchRefused", detail, actionAttempted = false))
         assertTrue(Reasons.of("targetMatchRefused", detail, textAccepted = true, actionAttempted = true)
-            .startsWith("输入框已接受文字请求"))
+            .startsWith("The input field accepted the text request"))
         assertTrue(Reasons.of("targetMatchRefused", detail, textAccepted = true, actionAttempted = false)
-            .startsWith("输入框已接受文字请求"))
+            .startsWith("The input field accepted the text request"))
     }
 }

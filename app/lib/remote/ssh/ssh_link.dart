@@ -564,7 +564,7 @@ class SshHostLink implements HostLink {
   /// Explicitly replaces the managed process, after the UI has asked for consent.
   Future<DshClient> restartManaged() {
     if (_config.dshMode != SshDshMode.managed) {
-      return Future.error(StateError('attach-only cannot restart DSH'));
+      return Future.error(StateError('attach-only cannot restart KODA'));
     }
     if (_opening != null || _recovery != null) return Future.error(StateError('link is busy'));
     _forceRestart = true;

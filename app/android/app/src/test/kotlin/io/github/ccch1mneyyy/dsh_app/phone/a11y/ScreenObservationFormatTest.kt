@@ -44,7 +44,7 @@ class ScreenObservationFormatTest {
         assertNotEquals(ScreenFormat.observationKeys(beforeWindows), ScreenFormat.observationKeys(afterWindows))
         val text = ScreenDigest.text("s1", before, "s2", after)
         assertTrue(text, text.contains("new value"))
-        assertFalse(text, text.contains("（与 s1 相同，编号不变）"))
+        assertFalse(text, text.contains("(same as s1, ids unchanged)"))
         assertFalse(text, text.contains("Button 1"))
     }
 
@@ -54,7 +54,7 @@ class ScreenObservationFormatTest {
         val after = format(windows(text + "b", focused = true), "s2")
         assertEquals(before.elements.first().fingerprint, after.elements.first().fingerprint)
         assertNotEquals(before.elements.first().observationKey, after.elements.first().observationKey)
-        assertTrue(ScreenDigest.text("s1", before, "s2", after).contains("已聚焦"))
+        assertTrue(ScreenDigest.text("s1", before, "s2", after).contains("focused"))
         val contentOnly = format(windows(text + "b"), "s2")
         assertNotEquals(before.elements.first().observationKey, contentOnly.elements.first().observationKey)
     }
@@ -82,7 +82,7 @@ class ScreenObservationFormatTest {
             assertFalse(afterObservation.changedFrom(beforeObservation))
             val text = ScreenDigest.text("s1", before, "s2", after,
                 canReuse = canReuse, observationChanged = afterObservation.changedFrom(beforeObservation))
-            assertTrue(text, text.contains("（与 s1 相同，编号不变）"))
+            assertTrue(text, text.contains("(same as s1, ids unchanged)"))
             assertFalse(text, text.contains("[1]"))
         }
     }
@@ -105,7 +105,7 @@ class ScreenObservationFormatTest {
         val text = ScreenDigest.text("s1", before, "s2", after,
             canReuse = canReuse, observationChanged = afterObservation.changedFrom(beforeObservation))
         assertTrue(text, text.lines().contains(afterRow))
-        assertFalse(text, text.contains("（与 s1 相同，编号不变）"))
+        assertFalse(text, text.contains("(same as s1, ids unchanged)"))
         assertTrue(afterObservation.changedFrom(beforeObservation))
         assertFalse(text, text.contains("Stable 1"))
     }
@@ -138,14 +138,14 @@ class ScreenObservationFormatTest {
     @Test fun observationSignaturesKeepExistingNumberMasking() {
         val screen = format(windows("4111111111111111"), "s1")
         assertFalse(screen.elements.first().observationKey.contains("4111111111111111"))
-        assertTrue(screen.elements.first().observationKey.contains("«银行卡 ****1111»"))
+        assertTrue(screen.elements.first().observationKey.contains("«bank card ****1111»"))
     }
 
     @Test fun unknownKeyboardIsNotRenderedAsHidden() {
         val unknown = format(windows("value"), "s1", keyboard = null).text
-        assertTrue(unknown.contains("键盘状态未知"))
-        assertFalse(unknown.contains("键盘收起"))
-        assertTrue(format(windows("value"), "s1", keyboard = true).text.contains("键盘弹出"))
+        assertTrue(unknown.contains("keyboard state unknown"))
+        assertFalse(unknown.contains("keyboard hidden"))
+        assertTrue(format(windows("value"), "s1", keyboard = true).text.contains("keyboard shown"))
     }
 
     @Test fun listScrollStateChangesAppearInTheDigest() {
@@ -158,7 +158,7 @@ class ScreenObservationFormatTest {
         val after = screen(Scroll.BACKWARD, "s2")
         assertEquals(before.elements.first().fingerprint, after.elements.first().fingerprint)
         val text = ScreenDigest.text("s1", before, "s2", after)
-        assertTrue(text, text.contains("列表 [1] \"\" · 可上滑"))
+        assertTrue(text, text.contains("List [1] \"\" · scroll up"))
         assertFalse(text, text.contains("Item 1"))
     }
 
@@ -201,7 +201,7 @@ class ScreenObservationFormatTest {
             assertFalse(afterObservation.changedFrom(beforeObservation))
             val text = ScreenDigest.text("s1", before, "s2", after,
                 canReuse = canReuse, observationChanged = afterObservation.changedFrom(beforeObservation))
-            assertTrue(text, text.contains("（与 s1 相同，编号不变）"))
+            assertTrue(text, text.contains("(same as s1, ids unchanged)"))
             assertFalse(text, text.contains("[1]"))
         }
     }
@@ -278,7 +278,7 @@ class ScreenObservationFormatTest {
         val afterWindows = identityWindows(kind, afterName, afterViewId)
         val before = format(beforeWindows, "s1")
         val after = format(afterWindows, "s2")
-        val prefix = if (kind == ElementKind.LIST) "列表 [1] " else "[1] "
+        val prefix = if (kind == ElementKind.LIST) List [1] " else "[1] "
         val beforeRow = before.text.lines().single { it.trimStart().startsWith(prefix) }
         val afterRow = after.text.lines().single { it.trimStart().startsWith(prefix) }
         assertNotEquals(beforeRow, afterRow)
@@ -294,7 +294,7 @@ class ScreenObservationFormatTest {
         val text = ScreenDigest.text("s1", before, "s2", after,
             canReuse = canReuse, observationChanged = afterObservation.changedFrom(beforeObservation))
         assertTrue(text, text.lines().contains(afterRow))
-        assertFalse(text, text.contains("（与 s1 相同，编号不变）"))
+        assertFalse(text, text.contains("(same as s1, ids unchanged)"))
         assertFalse(text, text.contains("Stable 1"))
     }
 
@@ -338,8 +338,8 @@ class ScreenObservationFormatTest {
         assertTrue(afterObservation.changedFrom(beforeObservation))
         val text = ScreenDigest.text("s1", before, "s2", after, observationChanged = afterObservation.changedFrom(beforeObservation))
         assertEquals(after.text, text)
-        assertTrue(text, text.contains("另有"))
-        assertFalse(text, text.contains("（与 s1 相同，编号不变）"))
+        assertTrue(text, text.contains("more items"))
+        assertFalse(text, text.contains("(same as s1, ids unchanged)"))
     }
 
     @Test fun mergedRowsKeepTheChangedSecondElement() {

@@ -333,7 +333,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
         try {
           saved = await actions.giveToDsh(saved, key);
         } on Object {
-          failed.add('DSH');
+          failed.add('KODA');
         }
       }
       ref.read(agentBackendsRefreshProvider.notifier).refresh();
@@ -779,7 +779,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
                 : l10n.modelChannelSwitches,
             enabled: target.installed,
           ),
-      if (fits(_dsh)) row(_dsh, 'DSH', const AgentMark.dsh(), note: channel == null ? null : l10n.modelChannelDshNote),
+      if (fits(_dsh)) row(_dsh, 'KODA', const AgentMark.dsh(), note: channel == null ? null : l10n.modelChannelDshNote),
     ];
     return Padding(
       padding: const EdgeInsets.only(top: 24),

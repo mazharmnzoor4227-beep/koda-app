@@ -89,7 +89,7 @@ class PhoneToolSchemaTest {
         for (key in listOf("x", "y")) {
             val field = tap.properties[key] as Map<*, *>
             assertEquals("integer", field["type"])
-            assertTrue((field["description"] as String).contains("从 0 开始"))
+            assertTrue((field["description"] as String).contains("starting from 0"))
         }
         for (key in listOf("x2", "y2", "duration_ms")) assertEquals("integer", (tap.properties[key] as Map<*, *>)["type"])
         val duration = (tap.properties["duration_ms"] as Map<*, *>)["description"] as String
@@ -102,7 +102,7 @@ class PhoneToolSchemaTest {
         val intent = PhoneToolCatalog.tools.single { it.name == PhoneToolCatalog.INTENT }
         val days = intent.properties["days"] as Map<*, *>
         assertEquals(mapOf("type" to "integer"), days["items"])
-        assertTrue((days["description"] as String).contains("1=周一 … 7=周日"))
+        assertTrue((days["description"] as String).contains("1=Monday … 7=Sunday"))
     }
 
     @Test fun calendarQueryUsesPhoneZoneAndDoesNotNeedAScreen() {
@@ -184,7 +184,7 @@ class PhoneToolSchemaTest {
         assertEquals(0, confirmations)
         assertFalse(core.call(PhoneToolCatalog.TAP_XY, base + ("action" to "long")).isError)
         assertEquals(PhoneAction.CoordinateGesture.LONG, (actions.last() as PhoneAction.TapXY).gesture)
-        assertTrue(confirmationText.last().contains("长按"))
+        assertTrue(confirmationText.last().contains("Long press"))
         assertFalse(core.call(PhoneToolCatalog.TAP_XY, base + mapOf("action" to "swipe", "x2" to 30, "y2" to 40, "duration_ms" to 2000)).isError)
         assertEquals(PhoneAction.TapXY("s1", 10, 20, PhoneAction.CoordinateGesture.SWIPE, 30, 40, 2000), actions.last())
         assertTrue(confirmationText.last().contains("(30,40)"))

@@ -28,7 +28,7 @@ class ScreenDigestOcrTest {
         val text = ScreenDigest.text("s7", before, "s8", after)
         assertTrue(text, text.contains("New caption"))
         assertFalse(text, text.contains("Old caption"))
-        assertFalse(text, text.contains("编号不变）"))
+        assertFalse(text, text.contains("ids unchanged)"))
     }
 
     @Test fun removingSomeOrAllOcrRegionsReplacesThePreviousNumberedScreen() {
@@ -37,7 +37,7 @@ class ScreenDigestOcrTest {
             val text = ScreenDigest.text("s7", before, "s8", after)
             assertEquals(after.text, text)
             assertFalse(text, text.contains("Removed"))
-            assertFalse(text, text.contains("编号不变）"))
+            assertFalse(text, text.contains("ids unchanged)"))
         }
     }
 
@@ -46,8 +46,8 @@ class ScreenDigestOcrTest {
         val after = ocr(native("s8"), listOf("Second", "First", "Third"))
         val text = ScreenDigest.text("s7", before, "s8", after)
         assertEquals(after.text, text)
-        assertTrue(text, text.contains("[4] 文字区域 \"Second\""))
-        assertTrue(text, text.contains("[5] 文字区域 \"First\""))
-        assertTrue(text, text.contains("[6] 文字区域 \"Third\""))
+        assertTrue(text, text.contains("[4] text region \"Second\""))
+        assertTrue(text, text.contains("[5] text region \"First\""))
+        assertTrue(text, text.contains("[6] text region \"Third\""))
     }
 }

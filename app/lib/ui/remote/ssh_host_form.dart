@@ -653,7 +653,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
               ],
             ),
             SettingsSection(
-              title: 'DSH',
+              title: 'KODA',
               footer: Text.rich(
                 TextSpan(
                   children: [

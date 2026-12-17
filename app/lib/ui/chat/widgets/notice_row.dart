@@ -55,7 +55,7 @@ class NoticeRow extends StatefulWidget {
 }
 
 class _NoticeRowState extends State<NoticeRow> {
-  bool _expanded = false;
+  late bool _expanded = widget.item.kind == 'error';
   NoticeChatItem get item => widget.item;
 
   static final _retryCount = RegExp(r'\((\d+)(?:/(\d+))?\)');

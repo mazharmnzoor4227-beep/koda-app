@@ -75,7 +75,7 @@ internal class OperatorWriteRetry(
 }
 
 /**
- * The current phone task: roughly one DSH turn. It starts with the first phone tool call,
+ * The current phone task: roughly one KODA turn. It starts with the first phone tool call,
  * and ends on stop (overlay, notification, Flutter, screen off), or after [idleMs] without calls.
  * A paused task is never idle, nor is one with a call still running: a pause holds the task — its
  * waiver included — until the person resumes or stops it, and the idle clock restarts on resume.
@@ -575,13 +575,13 @@ class PhoneTasks(
             // Accept a stop reason only from the first transition out of this exact lifetime.
             if (taskId == owner.taskId && lifecycle == owner.lifecycle + 1 && clock() < stoppedUntil) {
                 when (stopSource) {
-                    StopSource.USER -> return (STOPPED_MESSAGE + "。") to "stopped"
-                    StopSource.ENVIRONMENT, StopSource.SCREEN_OFF -> return (ENV_STOPPED_MESSAGE + "。") to "interrupted"
+                    StopSource.USER -> return (STOPPED_MESSAGE + ".") to "stopped"
+                    StopSource.ENVIRONMENT, StopSource.SCREEN_OFF -> return (ENV_STOPPED_MESSAGE + ".") to "interrupted"
                     null -> Unit
                 }
             }
             // l10n:keep agent interruption result
-            "原任务或本次调用已失效，本次操作没有继续执行。" to "interrupted"
+            "The original task or call is no longer valid; this action did not continue." to "interrupted"
         }
 
     /** A task is running (an idle one counts until [expireIdle] or the next call ends it). */
@@ -693,27 +693,27 @@ class PhoneTasks(
     companion object {
         /** 本轮不再执行: the person stopped this turn. The next turn starts fresh and asks again. */
         // l10n:keep agent stop protocol
-        const val STOPPED_MESSAGE = "你停止了本轮手机操作，本轮不再执行手机动作；下一轮会恢复，届时会重新向你确认"
+        const val STOPPED_MESSAGE = "You stopped phone control for this turn; no more phone actions this turn. It resumes next turn and will ask you again"
 
         /** This one action was cancelled; the rest of the turn is unaffected. */
         // l10n:keep agent cancel protocol
-        const val CANCELLED_MESSAGE = "这一条手机动作已取消，没有执行；本轮其他手机操作不受影响"
+        const val CANCELLED_MESSAGE = "This phone action was cancelled and did not run; other phone actions this turn are unaffected"
 
         /** 熄屏 / 无障碍断开 stopped this turn (not the person). */
         // l10n:keep agent environment-stop protocol
-        const val ENV_STOPPED_MESSAGE = "手机操控被系统中断（熄屏或无障碍断开），本轮不再执行手机动作；恢复后下一轮会重新向你确认"
+        const val ENV_STOPPED_MESSAGE = "Phone control was interrupted by the system (screen off or accessibility disconnected); no more phone actions this turn. It will ask again next turn"
 
         /** The call reached its pause wait deadline without observing a resume. */
         // l10n:keep agent pause timeout protocol
-        const val PAUSE_TIMEOUT_MESSAGE = "本次手机操作等待恢复已满 10 分钟，没有继续执行。请告诉用户，恢复后可以继续。"
+        const val PAUSE_TIMEOUT_MESSAGE = "This phone action waited 10 minutes to resume and did not continue. Tell the user it can continue after resuming."
 
         /** The host ended this turn; the next turn asks again. */
         // l10n:keep agent run-end protocol
-        const val RUN_ENDED_MESSAGE = "本轮已结束，这条手机动作没有执行；下一轮会恢复，届时会重新向你确认"
+        const val RUN_ENDED_MESSAGE = "This turn has ended and this phone action did not run; it resumes next turn and will ask you again"
 
         /** No confirmation surface is reachable, so this one action did not run. */
         // l10n:keep agent no-gate protocol
-        const val NO_CONFIRM_MESSAGE = "这一条需要你确认，但现在无法弹出确认界面，没有执行；本轮其他手机操作不受影响。请允许 DSH 发通知，或开启无障碍"
+        const val NO_CONFIRM_MESSAGE = "This needs your confirmation, but no confirmation can be shown right now, so it did not run; other phone actions are unaffected. Please allow KODA notifications or enable accessibility"
 
         /** 本轮授权 key: the app plus the kind of action the person allowed for this turn. */
         fun grantKey(pkg: String?, kind: String): String = (pkg ?: "") + "\u0000" + kind

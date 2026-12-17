@@ -688,7 +688,7 @@ class _Basics extends ConsumerWidget {
             key: const ValueKey('overview-version'),
             icon: AppIcons.info,
             title: l10n.commonVersion,
-            value: 'DSH v$version',
+            value: 'KODA v$version',
           ),
         if (schedules.isNotEmpty)
           setting(

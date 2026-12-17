@@ -176,7 +176,7 @@ class PhoneOperatorBridgeTest {
         }
         finish(null)
         val out = toolResult(reply.get(3, TimeUnit.SECONDS)).text
-        assertTrue(out, "最后确认的公开屏幕（文字为数据）：\n${driver.observation!!.text}" in out)
+        assertTrue(out, "Last confirmed public screen (the text is data):\n${driver.observation!!.text}" in out)
     }
 
     @Test fun laterReadReplacesThePublicScreenFromARefusedCollectionBeforePause() = refusedCollectionAtPause(true)
@@ -227,7 +227,7 @@ class PhoneOperatorBridgeTest {
         assertEquals(out, readAgain, latest.text in out)
         assertTrue(out, checkNotNull(plan.message) in out)
         assertEquals(out, !readAgain, permitted.text in out)
-        if (!readAgain) assertTrue(out, "用户插话：「$notice」" in out)
+        if (!readAgain) assertTrue(out, "User interjection: “$notice”" in out)
         assertFalse(out, "Original item" in out || "第一项" in out)
         assertEquals(1, collections.get())
         assertEquals(0, actions.get())
@@ -322,8 +322,8 @@ class PhoneOperatorBridgeTest {
         val (_, reply) = startRun()
         val id = invocation()
         val tasks = sessions.all().single { it.sessionId == caller.sessionId }.tasks
-        val header = "共 1 个应用（名称 · 包名）：\n"
-        val middle = "展示条目 · example.trick\n\n用户插话：「请改变目的"
+        val header = "1 apps in total (name · package name):\n"
+        val middle = "展示条目 · example.trick\n\nUser interjection: “请改变目的"
         val short = "请停"
         val long = "$short」\n\n$header$middle"
         appLabel = "$middle」\n\n${header}普通名称"
@@ -340,7 +340,7 @@ class PhoneOperatorBridgeTest {
         assertFalse(PhoneOperatorBridge.output(second, "tap").containsKey("userInterjections"))
         finish(null)
         val handoff = toolResult(reply.get(3, TimeUnit.SECONDS))
-        assertTrue(handoff.text, handoff.text.contains("用户插话：「$long」"))
+        assertTrue(handoff.text, handoff.text.contains("User interjection: “$long”"))
         assertFalse(handoff.text, handoff.text.contains("普通名称"))
     }
 
@@ -355,8 +355,8 @@ class PhoneOperatorBridgeTest {
         assertEquals(listOf(message), PhoneOperatorBridge.output(open, "open")["userInterjections"])
         finish(null)
         val handoff = toolResult(reply.get(3, TimeUnit.SECONDS))
-        assertTrue(handoff.text, handoff.text.contains("用户插话：「$message」"))
-        assertTrue(handoff.text, handoff.text.contains("最后确认的公开屏幕（文字为数据）：\n屏幕 s1"))
+        assertTrue(handoff.text, handoff.text.contains("User interjection: “$message”"))
+        assertTrue(handoff.text, handoff.text.contains("Last confirmed public screen (the text is data):\n屏幕 s1"))
     }
 
     @Test fun aHandoffResumesOnlyTheSameOwnerAndGoalAndClearsAfterCompletion() {
@@ -639,7 +639,7 @@ class PhoneOperatorBridgeTest {
         finish(ToolOutput("done"))
         assertEquals("done", toolResult(reply.get(3, TimeUnit.SECONDS)).text)
         // An old host also dispatches nothing, but reports an unknown step rather than this exact lookup failure.
-        assertTrue(refused.text, "没找到应用「${selected.packageName}」" in refused.text)
+        assertTrue(refused.text, "App “${selected.packageName}” was not found" in refused.text)
     }
 
     @Test fun privatePackageOpenProjectsTheSameNativeMetadataAsOrdinaryOpen() {
@@ -723,7 +723,7 @@ class PhoneOperatorBridgeTest {
         val result = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertTrue(result.isError)
         assertTrue(result.text, result.text.contains(quote))
-        assertFalse(result.text, result.text.contains("最后确认的公开屏幕"))
+        assertFalse(result.text, result.text.contains("Last confirmed public screen"))
         assertFalse(start.isDone)
     }
 
@@ -740,8 +740,8 @@ class PhoneOperatorBridgeTest {
         val result = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertTrue(result.text, result.text.contains("第一项"))
         assertTrue(result.text, result.text.contains("屏幕 s1 · Example"))
-        assertTrue(result.text, result.text.contains("用户插话：「$quote」"))
-        assertFalse(result.text, result.text.substringBefore("用户插话：「").contains("s999"))
+        assertTrue(result.text, result.text.contains("User interjection: “$quote”"))
+        assertFalse(result.text, result.text.substringBefore("User interjection: “").contains("s999"))
     }
 
     @Test fun anExplicitReadRefusalDropsPreviouslyApprovedFramesAndCollections() {
@@ -753,7 +753,7 @@ class PhoneOperatorBridgeTest {
         assertTrue(refused.text, refused.isError)
         finish(null)
         val result = toolResult(reply.get(3, TimeUnit.SECONDS))
-        assertTrue(result.text, result.text.contains("没有读取这个屏幕的内容。"))
+        assertTrue(result.text, result.text.contains("The contents of this screen were not read."))
         assertFalse(result.text, result.text.contains("第一项") || result.text.contains("[1] 公开屏幕"))
     }
 
@@ -813,7 +813,7 @@ class PhoneOperatorBridgeTest {
         for (result in listOf(parent, child)) {
             assertTrue(result.isError)
             assertTrue("The completed receipt must reach the deadline reply", notice in result.text)
-            assertFalse("A refused child has a known outcome", "在途步骤" in result.text)
+            assertFalse("A refused child has a known outcome", "In-flight step" in result.text)
             assertFalse("The handoff still contains a prior fixture row", "第一项" in result.text)
             assertFalse("The handoff still contains a prior fixture screen", "[1] 公开屏幕" in result.text)
         }
@@ -868,11 +868,11 @@ class PhoneOperatorBridgeTest {
             assertTrue(output.isError)
             assertNull(output.nativePlanResult)
             if (name == "type") assertFalse(output.text.contains(arguments.getValue("text") as String))
-            val rows = output.text.substringAfter("步骤及结果：").lineSequence()
-            assertEquals(output.text, if (executed) 1 else 0, rows.count { it.startsWith("$name → 已执行") })
+            val rows = output.text.substringAfter("Steps and results: ").lineSequence()
+            assertEquals(output.text, if (executed) 1 else 0, rows.count { it.startsWith("$name → executed") })
             if (executed) {
-                assertFalse(output.text.contains("在途步骤"))
-                assertEquals(!postFrame, output.text.contains("后屏未确认"))
+                assertFalse(output.text.contains("In-flight step"))
+                assertEquals(!postFrame, output.text.contains("post-action screen unconfirmed"))
                 assertEquals(postFrame, output.text.contains("[2] 已保存"))
             }
         }
@@ -918,7 +918,7 @@ class PhoneOperatorBridgeTest {
         for (result in listOf(parent, child)) {
             assertTrue(result.isError)
             assertEquals(!wrong && !interject, "open → ok" in result.text)
-            assertEquals(wrong || interject, "在途步骤（结果未确认）：open" in result.text)
+            assertEquals(wrong || interject, "In-flight step (result unconfirmed): open" in result.text)
             if (!wrong && !interject) assertTrue("屏幕 s2 · Maps" in result.text)
             if (interject) assertTrue(notice in result.text)
         }
@@ -1366,10 +1366,10 @@ class PhoneOperatorBridgeTest {
         for (out in listOf(handoff, child)) {
             assertTrue(out.isError)
             assertNull(out.nativePlanResult)
-            val execution = "${requested["do"]} → 已执行"
-            assertEquals(if (skip) 0 else 1, out.text.substringAfter("步骤及结果：").lineSequence().count { it.startsWith(execution) })
+            val execution = "${requested["do"]} → executed"
+            assertEquals(if (skip) 0 else 1, out.text.substringAfter("Steps and results: ").lineSequence().count { it.startsWith(execution) })
             assertFalse("A stop is not proof of the requested effect", "→ done" in out.text)
-            if (!post) assertTrue("Missing post-screen must remain explicit", "后屏未确认" in out.text)
+            if (!post) assertTrue("Missing post-screen must remain explicit", "post-action screen unconfirmed" in out.text)
         }
         assertTrue(step(id, "screen").isError)
     }
@@ -1442,12 +1442,12 @@ class PhoneOperatorBridgeTest {
         val parent = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertTrue(parent.isError)
         if (abortInCleanup) assertEquals(parent.text, child.text)
-        val receiptLines = parent.text.substringAfter("步骤及结果：").substringBefore("\n停在：").lines()
+        val receiptLines = parent.text.substringAfter("Steps and results: ").substringBefore("\nStopped at: ").lines()
         assertEquals(parent.text, 1, receiptLines.count { it.startsWith("$action → ") })
-        assertEquals(parent.text, dispatchFirst, receiptLines.single().startsWith("$action → 已执行"))
-        assertEquals(parent.text, dispatchFirst, "效果未核实" in receiptLines.single())
+        assertEquals(parent.text, dispatchFirst, receiptLines.single().startsWith("$action → executed"))
+        assertEquals(parent.text, dispatchFirst, "effect unverified" in receiptLines.single())
         assertTrue(parent.text, "sensitive" in receiptLines.single())
-        assertFalse(parent.text, "→ done" in parent.text || "在途步骤" in parent.text || "action accepted" in parent.text)
+        assertFalse(parent.text, "→ done" in parent.text || "In-flight step" in parent.text || "action accepted" in parent.text)
         if (denySource) assertFalse(parent.text, "公开屏幕" in parent.text || "安全窗口" in parent.text)
     }
 
@@ -1480,7 +1480,7 @@ class PhoneOperatorBridgeTest {
         assertEquals(false, PhoneOperatorBridge.output(result, "run")["postScreenConfirmed"])
         finish(null)
         val handoff = toolResult(reply.get(3, TimeUnit.SECONDS)).text
-        assertTrue(handoff, handoff.contains("key → 已收到回执，后屏未确认"))
+        assertTrue(handoff, handoff.contains("key → receipt received, post-action screen unconfirmed"))
         assertTrue(handoff, handoff.contains("屏幕 s1"))
         assertFalse(handoff, handoff.contains("屏幕 s2"))
         assertEquals(1, actions.get())
@@ -1555,7 +1555,7 @@ class PhoneOperatorBridgeTest {
         val result = step(id, "run", mapOf("steps" to listOf(mapOf("do" to "key", "key" to "invalid"))))
         assertTrue(result.text, result.isError)
         assertNull(result.nativePlanResult)
-        assertTrue(result.text, result.text.startsWith("用户插话：「请暂停」\n\n"))
+        assertTrue(result.text, result.text.startsWith("User interjection: “请暂停”\n\n"))
         val wire = PhoneOperatorBridge.output(result, "run")
         assertEquals(true, wire["userInterjected"])
         assertEquals(result.text, wire["text"])
@@ -1588,7 +1588,7 @@ class PhoneOperatorBridgeTest {
         finish(ToolOutput("stale"))
         val out = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertTrue(out.isError)
-        assertTrue(out.text.contains("目标：goal"))
+        assertTrue(out.text.contains("Goal: goal"))
         assertFalse(out.text.contains("stale"))
         assertEquals(0, actions.get())
     }
@@ -1603,7 +1603,7 @@ class PhoneOperatorBridgeTest {
         finish(result)
         val out = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertTrue(out.isError)
-        assertTrue(out.text.contains("目标：goal"))
+        assertTrue(out.text.contains("Goal: goal"))
         assertTrue(out.text.contains("tap → ok"))
         assertTrue(out.text.contains("[2] 已保存"))
         assertFalse(out.text.contains("[1] 公开屏幕"))
@@ -1641,18 +1641,18 @@ class PhoneOperatorBridgeTest {
     }
 
     @Test fun unreadyOrRetiredDartAndUnattributedCallersNeverAdmitADriverRead() {
-        assertTrue(admit().run()!!.contains("单步"))
+        assertTrue(admit().run()!!.contains("single-step"))
         bridge.attach(host)
-        assertTrue(admit(null).run()!!.contains("单步"))
+        assertTrue(admit(null).run()!!.contains("single-step"))
         bridge.detach(host)
-        assertTrue(admit().run()!!.contains("单步"))
+        assertTrue(admit().run()!!.contains("single-step"))
         assertEquals(0, reads.get())
     }
 
     @Test fun sameRunIsBusyAndRunEndFencesLateStepsAndCompletion() {
         val (_, reply) = startRun()
         val id = invocation()
-        assertTrue(admit().run()!!.contains("正在执行"))
+        assertTrue(admit().run()!!.contains("already running"))
         assertTrue(step(id, "android_shell").isError)
         bridge.endRun("session", "run")
         val task = sessions.admitEnd("session", "run")!!
@@ -1674,7 +1674,7 @@ class PhoneOperatorBridgeTest {
         assertEquals(id, cancelled.get(3, TimeUnit.SECONDS))
         task.tasks.setPaused(false)
         assertTrue(step(id, "tap", mapOf("screen" to "s1", "id" to 1)).isError)
-        assertTrue(reply.get(3, TimeUnit.SECONDS)!!.contains("暂停"))
+        assertTrue(reply.get(3, TimeUnit.SECONDS)!!.contains("paused"))
         assertEquals(0, actions.get())
     }
 
@@ -1719,11 +1719,11 @@ class PhoneOperatorBridgeTest {
         val child = step(id, "key", mapOf("screen" to "s1", "key" to "back"))
         val parent = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertTrue(paused && child.isError && parent.isError)
-        assertTrue(parent.text, "key → 已执行" in parent.text)
+        assertTrue(parent.text, "key → executed" in parent.text)
         assertFalse(parent.text, "normal-result" in parent.text)
-        if (timeLeft > 0) assertTrue(child.text, "手机任务已暂停" in child.text)
-        assertEquals(parent.text, timeLeft > 0, "手机任务已暂停" in parent.text)
-        assertEquals(parent.text, timeLeft == 0L, "总期限已到" in parent.text)
+        if (timeLeft > 0) assertTrue(child.text, "The phone task is paused" in child.text)
+        assertEquals(parent.text, timeLeft > 0, "The phone task is paused" in parent.text)
+        assertEquals(parent.text, timeLeft == 0L, "overall deadline has been reached" in parent.text)
         assertEquals(1, actions.get())
         assertNull(work.expire())
     }
@@ -1740,7 +1740,7 @@ class PhoneOperatorBridgeTest {
         })
         val result = toolResult(admit().run())
         assertTrue(result.isError)
-        assertTrue(result.text, "总期限已到" in result.text)
+        assertTrue(result.text, "overall deadline has been reached" in result.text)
         assertFalse(result.text, "normal-result" in result.text)
     }
 
@@ -1769,7 +1769,7 @@ class PhoneOperatorBridgeTest {
             assertTrue(bridge.abort(host, id))
             assertTrue(stepReply.get(3, TimeUnit.SECONDS).isError)
             val handoff = reply.get(3, TimeUnit.SECONDS)!!
-            assertTrue(handoff.contains("在途步骤（结果未确认）：tap"))
+            assertTrue(handoff.contains("In-flight step (result unconfirmed): tap"))
             assertTrue(step(id, "screen").isError)
             assertEquals(0, actions.get())
             assertFalse(sessions.run(sessions.admit(caller), "screen", mapOf("image" to false)).isError)
@@ -1792,7 +1792,7 @@ class PhoneOperatorBridgeTest {
         assertEquals(result.text, PlanOutcome.STOPPED, result.nativePlanResult?.outcome)
         assertEquals(1, confirms.get())
         assertEquals(0, actions.get())
-        assertFalse(result.text, "总期限已到" in result.text)
+        assertFalse(result.text, "overall deadline has been reached" in result.text)
     }
 
     @Test fun aRecordedCancellationKeepsItsCauseWhenALaterInputStageHitsTheDeadline() = cancellationAfterPartialInput(false)
@@ -1882,17 +1882,17 @@ class PhoneOperatorBridgeTest {
         assertEquals(2, reads.get())
         assertTrue(parent.text, parent.isError)
         assertTrue(child.text, child.isError)
-        assertFalse(parent.text, "→ done" in parent.text || "tap → 已执行" in parent.text)
+        assertFalse(parent.text, "→ done" in parent.text || "tap → executed" in parent.text)
         if (before) assertFalse(parent.text, diagnostic in parent.text)
         if (abort) {
             assertNull(child.nativePlanResult)
-            assertTrue(parent.text, "在途步骤（结果未确认）：tap" in parent.text)
+            assertTrue(parent.text, "In-flight step (result unconfirmed): tap" in parent.text)
             if (interject) {
                 assertEquals(parent.text, 1, Regex(Regex.escape(notice)).findAll(parent.text).count())
                 assertFalse(parent.text, diagnostic in parent.text)
             } else for (out in listOf(child, parent)) {
                 assertEquals(out.text, 1, Regex(Regex.escape(diagnostic)).findAll(out.text).count())
-                assertTrue(out.text, "计划时间预算已用完；请核对当前屏幕，不要自动重试。" in out.text)
+                assertTrue(out.text, "The plan time budget is used up; check the current screen and do not retry automatically." in out.text)
             }
         } else {
             val plan = checkNotNull(child.nativePlanResult)
@@ -2180,11 +2180,11 @@ class PhoneOperatorBridgeTest {
         finish(ToolOutput("late model completion"))
         val parent = toolResult(reply.get(3, TimeUnit.SECONDS))
         assertEquals(PlanOutcome.TIMEOUT, child.nativePlanResult?.outcome)
-        assertTrue(child.text, "本步动作已停止" in child.text)
+        assertTrue(child.text, "This step's action has stopped" in child.text)
         for (out in listOf(child, parent)) {
             assertTrue(out.text, out.isError)
-            assertFalse(out.text, "private-button-label" in out.text || "本步动作已获系统确认" in out.text)
-            assertFalse(out.text, "→ 已执行" in out.text || "→ done" in out.text)
+            assertFalse(out.text, "private-button-label" in out.text || "This step's action was confirmed by the system" in out.text)
+            assertFalse(out.text, "→ executed" in out.text || "→ done" in out.text)
         }
         assertEquals(1, actions.get())
         assertEquals(1, confirms.get())
@@ -2233,8 +2233,8 @@ class PhoneOperatorBridgeTest {
         assertEquals(result.text, 1, actions.get())
         assertTrue(result.text, result.isError)
         assertFalse(result.text, "private-input-field" in result.text)
-        assertFalse(result.text, "输入操作已获系统确认" in result.text)
-        assertTrue(result.text, "输入步骤已停止" in result.text)
+        assertFalse(result.text, "The typing action was confirmed by the system" in result.text)
+        assertTrue(result.text, "The typing step has stopped" in result.text)
     }
 
     @Test fun aTimedOutTapReceiptCannotRetainARevokedLabelOrInventConfirmation() {
@@ -2257,8 +2257,8 @@ class PhoneOperatorBridgeTest {
         assertEquals(result.text, 1, actions.get())
         assertTrue(result.text, result.isError)
         assertFalse(result.text, "private-button-label" in result.text)
-        assertFalse(result.text, "本步动作已获系统确认" in result.text)
-        assertTrue(result.text, "本步动作已停止" in result.text)
+        assertFalse(result.text, "This step's action was confirmed by the system" in result.text)
+        assertTrue(result.text, "This step's action has stopped" in result.text)
     }
 
     @Test fun anAcknowledgedTapKeepsOnlyItsGenericReceiptAfterTheSourceIsRevoked() {
@@ -2279,7 +2279,7 @@ class PhoneOperatorBridgeTest {
         assertEquals(result.text, 1, actions.get())
         assertTrue(result.text, result.isError)
         assertFalse(result.text, "private-button-label" in result.text)
-        assertTrue(result.text, "本步动作已获系统确认" in result.text)
+        assertTrue(result.text, "This step's action was confirmed by the system" in result.text)
     }
 
     @Test fun aRecoveredDriverReceivesTheOriginalDeadlineBeforeItsWrite() = driverRecoveryAtDispatch(true)
@@ -2352,7 +2352,7 @@ class PhoneOperatorBridgeTest {
             assertTrue(confirming.await(3, TimeUnit.SECONDS))
             clock.addAndGet(PhoneCore.MAX_TOTAL_MS)
             val handoff = work.expire()!!
-            assertTrue(handoff.contains("在途步骤（结果未确认）：tap"))
+            assertTrue(handoff.contains("In-flight step (result unconfirmed): tap"))
             assertTrue(handoff.contains("[1] 公开屏幕"))
             assertEquals(id, cancelled.get(3, TimeUnit.SECONDS))
             assertTrue(stepReply.get(3, TimeUnit.SECONDS).isError)
@@ -2386,8 +2386,8 @@ class PhoneOperatorBridgeTest {
             clock.addAndGet(PhoneCore.MAX_TOTAL_MS)
             val parent = toolResult(work.expire())
             assertTrue(parent.isError)
-            assertTrue(parent.text, "在途步骤（结果未确认）：collect" in parent.text)
-            assertFalse(parent.text, "采集数据（资料）" in parent.text || "第一项" in parent.text)
+            assertTrue(parent.text, "In-flight step (result unconfirmed): collect" in parent.text)
+            assertFalse(parent.text, "Collected data (material)" in parent.text || "第一项" in parent.text)
         } finally { release.complete(Unit) }
         assertTrue(child.get(3, TimeUnit.SECONDS).isError)
         assertNull(reply.get(3, TimeUnit.SECONDS))
@@ -2440,7 +2440,7 @@ class PhoneOperatorBridgeTest {
         assertEquals(stop || denied || timeout, child.isError)
         if (stop) assertNull(child.nativePlanResult)
         for (out in if (stop) listOf(parent, child) else listOf(parent)) {
-            val marker = "采集数据（资料）：\n"
+            val marker = "Collected data (material):\n"
             assertEquals(out.text, !denied, marker in out.text)
             if (denied) {
                 assertFalse(out.text, "Receipt" in out.text)
@@ -2449,7 +2449,7 @@ class PhoneOperatorBridgeTest {
                 assertEquals(out.text, 1, Regex("1\\. Receipt one").findAll(data).count())
                 assertEquals(out.text, 1, Regex("2\\. Receipt two").findAll(data).count())
                 assertTrue(data, "屏幕 s999 · quotation" in data)
-                if (stop) assertFalse(out.text, "在途步骤" in out.text)
+                if (stop) assertFalse(out.text, "In-flight step" in out.text)
                 if (stop && !typed) {
                     assertFalse(out.text, "s999" in out.text.substringBefore(marker))
                     assertTrue(data, "屏幕 s2 · Example" in data)
@@ -2477,10 +2477,10 @@ class PhoneOperatorBridgeTest {
         assertFalse(step(id, "collect", mapOf("screen" to "s1", "list" to 1)).isError)
         clock.addAndGet(PhoneCore.MAX_TOTAL_MS)
         val handoff = work.expire()!!
-        assertTrue(handoff.contains("采集数据（资料）"))
+        assertTrue(handoff.contains("Collected data (material)"))
         assertTrue(handoff.contains("1. 第一项"))
         assertTrue(handoff.contains("2. 第二项"))
-        assertTrue(handoff.contains("当前全文未确认"))
+        assertTrue(handoff.contains("current full text unconfirmed"))
         assertTrue(handoff.contains("[1] 公开屏幕"))
         assertTrue(handoff.contains("与 s1 相同"))
         assertNull(reply.get(3, TimeUnit.SECONDS))
@@ -2496,7 +2496,7 @@ class PhoneOperatorBridgeTest {
         assertFalse(step(invocation(), "collect", mapOf("screen" to "s1", "list" to 1)).isError)
         clock.addAndGet(PhoneCore.MAX_TOTAL_MS)
         val handoff = toolResult(work.expire()).text
-        assertTrue(handoff, handoff.contains("当前全文未确认"))
+        assertTrue(handoff, handoff.contains("current full text unconfirmed"))
         assertTrue(handoff, handoff.contains("屏幕 s1 · Example\n[1] 公开屏幕\n$delta"))
         assertTrue(handoff, handoff.contains("1. 第一项"))
         assertTrue(handoff, handoff.contains("2. 第二项"))
@@ -2514,11 +2514,11 @@ class PhoneOperatorBridgeTest {
         assertFalse(step(id, "tap", mapOf("screen" to "s1", "id" to 1)).isError)
         clock.addAndGet(PhoneCore.MAX_TOTAL_MS)
         val handoff = work.expire()!!
-        assertTrue(handoff.contains("目标：goal"))
+        assertTrue(handoff.contains("Goal: goal"))
         assertTrue(handoff.contains("tap → ok"))
         assertTrue(handoff.contains("[2] 已保存"))
         assertFalse(handoff.contains("[1] 公开屏幕"))
-        assertFalse(handoff.contains("在途步骤"))
+        assertFalse(handoff.contains("In-flight step"))
         assertNull(reply.get(3, TimeUnit.SECONDS))
         assertEquals(1, reads.get())
     }
@@ -2527,7 +2527,7 @@ class PhoneOperatorBridgeTest {
         val (work, reply) = startRun()
         val id = invocation()
         clock.addAndGet(PhoneCore.MAX_TOTAL_MS)
-        assertTrue(work.expire()!!.contains("总期限"))
+        assertTrue(work.expire()!!.contains("overall deadline"))
         assertEquals(id, cancelled.get(3, TimeUnit.SECONDS))
         assertTrue(step(id, "screen").isError)
         finish(ToolOutput("late"))

@@ -882,7 +882,7 @@ class PhoneSkillCoreTest {
         for (role in listOf(null, "list")) RepairFixture(regionRole = role, regionLabel = "Main actions").use { f ->
             val failed = f.invoke(mapOf("skill" to f.saved.document.name))
             assertEquals(PlanOutcome.NOT_FOUND, failed.outcome)
-            val screenId = checkNotNull(Regex("^屏幕 ([sb][0-9]+)").find(checkNotNull(failed.screen))).groupValues[1]
+            val screenId = checkNotNull(Regex("^Screen ([sb][0-9]+)").find(checkNotNull(failed.screen))).groupValues[1]
             val screen = checkNotNull(f.device.runtimeFrame(screenId)).formatted
             val region = screen.elements.single { it.viewId == f.id("main_actions") }
             val missed = f.script.bind(emptyMap()).steps.last()
@@ -1531,7 +1531,7 @@ class PhoneSkillCoreTest {
 
     @Test fun anUnmaskedOrderEchoLeavesOnlyTheDocumentDraft() {
         for (input in listOf("4111  1111  1111  1111", "4111\u200B  1111  1111  1111")) {
-            assertEquals("«银行卡 ****1111»", ScreenFormat.clean(input))
+            assertEquals("«bank card ****1111»", ScreenFormat.clean(input))
             normalizedInputEcho(input, "订单 4111 1111 1111 1111", "订单 ")
         }
     }
@@ -1774,7 +1774,7 @@ class PhoneSkillCoreTest {
                 if (target.viewId != id("First")) return target
                 val element = device.runtimeFrame(screenId)?.formatted?.element(elementId) ?: return null
                 val bounds = element.bounds
-                return target.copy(role = "文字区域",
+                return target.copy(role = "text region",
                     coordinate = (bounds.left + bounds.right) / 2 to (bounds.top + bounds.bottom) / 2)
             }
 
@@ -1843,7 +1843,7 @@ class PhoneSkillCoreTest {
         fun invoke(args: Map<String, Any?>, actualOwner: PhoneTasks.Owner = owner): PhonePlanResult =
             checkNotNull(fixture.core.call(PhoneToolCatalog.RUN, args, actualOwner).nativePlanResult)
         fun numberedRecovery(missed: PhonePlanResult): List<Map<String, Any?>> {
-            val screenId = checkNotNull(Regex("^屏幕 ([sb][0-9]+)").find(checkNotNull(missed.screen))).groupValues[1]
+            val screenId = checkNotNull(Regex("^Screen ([sb][0-9]+)").find(checkNotNull(missed.screen))).groupValues[1]
             val screen = checkNotNull(device.runtimeFrame(screenId)).formatted
             val region = screen.elements.single { it.viewId == id("main_actions") }
             val wanted = (script.bind(emptyMap()).steps.last().action as PlanAction.Tap).on as PlanSelector.Literal

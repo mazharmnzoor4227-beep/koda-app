@@ -59,12 +59,12 @@ internal class ScriptedPhoneModel {
             after = found + text.length
         }
         outputChars += output.text.length
-        val id = Regex("屏幕 ([sb][0-9]+)").find(output.text)?.groupValues?.get(1) ?: return
-        val delta = "编号不变）" in output.text
+        val id = Regex("Screen ([sb][0-9]+)").find(output.text)?.groupValues?.get(1) ?: return
+        val delta = "ids unchanged)" in output.text
         if (!delta) visible.clear()
         screenId = id
         for (line in output.text.lines()) {
-            if (!Regex("^\\s*(?:列表\\s+|[+⚠]*)\\[[0-9]+]").containsMatchIn(line)) continue
+            if (!Regex("^\\s*(?:List\\s+|[+⚠]*)\\[[0-9]+]").containsMatchIn(line)) continue
             for (element in Regex("[+⚠]*\\[([0-9]+)]\\s*([^\\[]*)").findAll(line)) {
                 visible[element.groupValues[1].toInt()] = element.groupValues[2].trim()
             }
@@ -222,9 +222,9 @@ internal object PhoneDeviceBenchmarks {
             BenchmarkScenario("form-submit", form, listOf(change("type", "name", named, "Alice"), change("type", "city", filled, "Shanghai"), change("tap", "submit", done)),
                 listOf(read, ModelStep("type", "Name", args = mapOf("text" to "Alice")), ModelStep("type", "City", args = mapOf("text" to "Shanghai")), ModelStep("tap", "提交", expect = "Completed"))),
             BenchmarkScenario("toggle-setting", settings, listOf(change("tap", "switch", enabled).copy(eventsMs = emptyList(), readyMs = 0)),
-                listOf(read, ModelStep("tap", "Daily reminder", expect = "Daily reminder · 开"))),
+                listOf(read, ModelStep("tap", "Daily reminder", expect = "Daily reminder · on"))),
             BenchmarkScenario("paged-list", listPage(1), (2..4).map { change("scroll", "list", listPage(it)) },
-                listOf(read) + (2..4).map { ModelStep("scroll", "可下滑", args = mapOf("direction" to "down"), expect = "Page $it item 5") }),
+                listOf(read) + (2..4).map { ModelStep("scroll", "scroll down", args = mapOf("direction" to "down"), expect = "Page $it item 5") }),
             BenchmarkScenario("cold-start-popup", done, listOf(DeviceTransition("open", next = popup, readyMs = 900, eventsMs = listOf(300, 900)),
                 change("tap", "skip", search), change("tap", "browse", results)),
                 listOf(ModelStep("open", args = mapOf("app" to DeviceFrame.PACKAGE), expect = "Launch advertisement"), ModelStep("tap", "Skip"), ModelStep("tap", "Browse", expect = "Search results"))),
@@ -232,12 +232,12 @@ internal object PhoneDeviceBenchmarks {
                 listOf(read, ModelStep("tap", "Next page", expect = "Loading", intermediateResponse = true),
                     ModelStep("screen", expect = "Search results", thinkMs = 500))),
             BenchmarkScenario("continuous-feed", listPage(1), listOf(change("scroll", "list", listPage(2)).copy(eventsMs = (1..40).map { it * 100L })),
-                listOf(read, ModelStep("scroll", "可下滑", args = mapOf("direction" to "down"), expect = "Page 2 item 5"))),
+                listOf(read, ModelStep("scroll", "scroll down", args = mapOf("direction" to "down"), expect = "Page 2 item 5"))),
             BenchmarkScenario("duplicate-buttons", duplicate, listOf(change("tap", "details_b", page(Item("selected", "South details")))),
                 listOf(read, ModelStep("tap", "Details", occurrence = 1, expect = "South details"))),
             BenchmarkScenario("keyboard-obscures", editor, listOf(change("type", "message", keyboard, "hello"),
                 DeviceTransition("key", next = entered, key = PhoneAction.GlobalKey.BACK), change("tap", "done", done)),
-                listOf(read, ModelStep("type", "Message", args = mapOf("text" to "hello"), expect = "键盘弹出"), ModelStep("key", args = mapOf("key" to "back"), expect = "键盘收起"), ModelStep("tap", "Done", expect = "Completed"))),
+                listOf(read, ModelStep("type", "Message", args = mapOf("text" to "hello"), expect = "keyboard shown"), ModelStep("key", args = mapOf("key" to "back"), expect = "keyboard hidden"), ModelStep("tap", "Done", expect = "Completed"))),
             BenchmarkScenario("mid-task-confirmation", compose, listOf(change("tap", "edit", compose), change("tap", "send", done)),
                 listOf(read, ModelStep("tap", "Edit"), ModelStep("tap", "发送", expect = "Completed")), confirmationDelays = listOf(0, 700)),
         ) + extendedScenarios()
@@ -292,15 +292,15 @@ internal object PhoneDeviceBenchmarks {
             BenchmarkScenario("web-filter", filter, listOf(change("tap", "filter", filtered)),
                 listOf(read, ModelStep("tap", "只看圆形", expect = "筛选后 2 项", expectInOrder = listOf("圆形 A", "圆形 C")))),
             BenchmarkScenario("collect-until", listPage(1), (2..3).map { change("scroll", "list", listPage(it)) },
-                listOf(read, ModelStep("collect", "可下滑", args = mapOf("max_pages" to 5, "until" to "Page 3 item 4"),
+                listOf(read, ModelStep("collect", "scroll down", args = mapOf("max_pages" to 5, "until" to "Page 3 item 4"),
                     expect = "收集到 15 条（读取 3 页", expectInOrder = listOf("Page 1 item 1", "Page 2 item 1", "Page 3 item 1")))),
             BenchmarkScenario("collect-repeat-stop", listPage(1), List(2) { change("scroll", "list", listPage(1)) },
-                listOf(read, ModelStep("collect", "可下滑", args = mapOf("max_pages" to 10),
-                    expect = "收集到 5 条（读取 3 页，停下原因：没有读到更多条目，可能已经到底"))),
+                listOf(read, ModelStep("collect", "scroll down", args = mapOf("max_pages" to 10),
+                    expect = "收集到 5 条（读取 3 页，停下原因：No more items were read; this may already be the end"))),
             BenchmarkScenario("background-read", shelf, emptyList(),
                 listOf(read.copy(args = mapOf("background" to true), expect = "仓格 P：17")), screen = PhoneScreen.BACKGROUND),
             BenchmarkScenario("background-collect-one", listPage(1), emptyList(),
-                listOf(read.copy(args = mapOf("background" to true)), ModelStep("collect", "可下滑",
+                listOf(read.copy(args = mapOf("background" to true)), ModelStep("collect", "scroll down",
                     args = mapOf("max_pages" to 1), expect = "收集到 5 条（读取 1 页，停下原因：pageLimit")),
                 screen = PhoneScreen.BACKGROUND),
             BenchmarkScenario("visual-empty-handoff", noFrame, emptyList(),

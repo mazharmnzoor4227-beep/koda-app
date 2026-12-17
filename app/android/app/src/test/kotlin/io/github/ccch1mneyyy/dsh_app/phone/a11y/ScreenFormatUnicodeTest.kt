@@ -21,7 +21,7 @@ class ScreenFormatUnicodeTest {
         assertEquals(expected, screen.elements.single().label)
         assertEquals(raw, screen.elements.single().fullText)
         assertEquals("Published screen text must survive UTF-8 without replacement", screen.text, received)
-        assertTrue(received.contains("[1] 按钮 $expected"))
+        assertTrue(received.contains("[1] Button $expected"))
     }
 
     @Test fun clippingDoesNotSplitASupplementaryCharacterInAPublishedLabel() {

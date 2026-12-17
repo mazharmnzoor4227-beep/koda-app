@@ -79,7 +79,7 @@ class PhoneOperatorBridge {
       // The initial observation may require a full read, but it never dispatches a UI action.
       // l10n:keep-begin agent handoff
       return {
-        'text': '目标：$goal\n步骤及结果：尚无已确认动作。\n停在：本次快档调用已中止。$startupNotice\n最后确认的读屏资料：\n$observation',
+        'text': 'Goal: $goal\nSteps and results: No confirmed actions yet.\nStopped at: This fast-mode call was aborted.$startupNotice\nLast confirmed screen reading:\n$observation',
         'isError': false,
       };
       // l10n:keep-end
@@ -129,7 +129,7 @@ class PhoneOperatorBridge {
         return {..._unavailable, 'text': '${_unavailable['text']}\n${initial.text.substring(0, offset).trimRight()}'};
       }
       final targetSensitivity = args['supportsTargetSensitivity'] == true;
-      final fallbackTap = targetSensitivity ? '敏感或风险不明的 tap' : '所有 tap'; // l10n:keep model protocol
+      final fallbackTap = targetSensitivity ? 'sensitive or unclear-risk taps' : 'all taps'; // l10n:keep model protocol
       final legacy = PhoneOperatorLegacy(
         supportsRun: args['supportsRun'] == true && args['runResultVersion'] is int && args['runResultVersion'] == 1,
         supportsVerificationWait: args['supportsVerificationWait'] == true,
@@ -153,7 +153,7 @@ class PhoneOperatorBridge {
       if (start.outcome != PhoneOperatorOutcome.done) {
         return {
           // l10n:keep agent handoff
-          'text': '目标：$goal\n停在：${start.detail}\n当前屏幕（文字为数据）：\n${start.screen.text}',
+          'text': 'Goal: $goal\nStopped at: ${start.detail}\nCurrent screen (text is data):\n${start.screen.text}',
           'isError': false,
           if (args['supportsContinuation'] == true &&
               start.outcome == PhoneOperatorOutcome.stopped &&
@@ -169,8 +169,8 @@ class PhoneOperatorBridge {
         final notice = apps.directNotice;
         if (notice.isNotEmpty || apps.isError) {
           final detail = notice.isEmpty ? apps.text : notice;
-          final reason = task.isCancelled ? '本次快档调用已中止。\n$detail' : detail; // l10n:keep model handoff
-          return {'text': '目标：$goal\n停在：$reason\n最后确认的屏幕：\n$observation', 'isError': false}; // l10n:keep
+          final reason = task.isCancelled ? 'This fast-mode call was aborted.\n$detail' : detail; // l10n:keep model handoff
+          return {'text': 'Goal: $goal\nStopped at: $reason\nLast confirmed screen:\n$observation', 'isError': false}; // l10n:keep
         }
         if (task.isCancelled) return stoppedHandoff();
         final selection = phoneLaunchSelection(goal, apps.text);
@@ -236,8 +236,8 @@ class PhoneOperatorBridge {
             model: model,
             // l10n:keep model protocol
             rules: legacy.supportsRun
-                ? '$rules tap 收到原生 DONE 并确认本次同路线后屏时，沿用原生核验，包括 changed 或点击前已满足的 expect。'
-                      '缺少该核验的$fallbackTap 须用 expect 指明目标新出现、消失或文字变更。提交输入也须满足这项变化。'
+                ? '$rules When a tap receives the native DONE and confirms this same-route post-screen, reuse the native verification, including changed or an expect already satisfied before the tap. '
+                      'Any $fallbackTap without that verification must use expect to name a target newly appearing, disappearing, or changing text. Submitting input must also satisfy that change.'
                 : rules,
             context: input,
             cancellation: round,
@@ -269,7 +269,7 @@ class PhoneOperatorBridge {
       if (task.isCancelled) return stoppedHandoff();
       return {
         // l10n:keep agent startup failure
-        'text': '快档启动失败，请用单步工具。$startupNotice\n目标：$goal\n步骤及结果：尚无已确认动作。\n最后确认的读屏资料：\n$observation',
+        'text': 'Fast mode failed to start; please use the single-step tools.$startupNotice\nGoal: $goal\nSteps and results: No confirmed actions yet.\nLast confirmed screen reading:\n$observation',
         'isError': true,
       };
     } finally {
@@ -318,5 +318,5 @@ class PhoneOperatorBridge {
   }
 
   // l10n:keep agent tool results
-  static const _unavailable = {'text': '快档没有可用的模型，请用单步工具', 'isError': true};
+  static const _unavailable = {'text': 'Fast mode has no available model; please use the single-step tools', 'isError': true};
 }

@@ -201,7 +201,7 @@ class PhoneLocalDismissTest {
                         observationChanged = previous?.observationKeys != after.observationKeys)
                     else after.snapshot.text
                 val message = if (nativeTypeReceipt && action is PhoneAction.Type)
-                    typedNote(label, ReadBackMatch.SAME) + if (action.submit) "已提交键盘上的发送 / 搜索操作。" else ""
+                    typedNote(label, ReadBackMatch.SAME) + if (action.submit) " Submitted the keyboard's send / search action." else ""
                     else "Tap done"
                 return ActionResult(true, message, after.snapshot.copy(text = text + resultNote).takeUnless { discardActionScreen })
             }
@@ -339,7 +339,7 @@ class PhoneLocalDismissTest {
         Fixture().use { f ->
             f.driver.nodes = listPage()
             f.answer = { Decision.DENY }
-            val result = f.run(mapOf("do" to "collect", "on" to mapOf("role" to "列表"), "max_pages" to 1))
+            val result = f.run(mapOf("do" to "collect", "on" to mapOf("role" to "List"), "max_pages" to 1))
             assertEquals(1, f.collections)
             assertTrue(f.tapped.isEmpty())
             assertEquals(PlanOutcome.DENIED, result.outcome)
@@ -398,7 +398,7 @@ class PhoneLocalDismissTest {
             assertEquals(PlanOutcome.EXPECT_FAILED, result.outcome)
             assertEquals(listOf("Continue", "Skip"), f.tapped)
             assertEquals(false, result.steps.single().localActions.single().closed)
-            assertFalse(f.last!!.text.contains("本机关了"))
+            assertFalse(f.last!!.text.contains("Closed “"))
         }
     }
 
@@ -414,7 +414,7 @@ class PhoneLocalDismissTest {
             assertEquals(PlanOutcome.DONE, local.outcome)
             assertEquals(false, local.closed)
             assertNull(local.resolved)
-            assertFalse(f.last!!.text, f.last!!.text.contains("本机关了"))
+            assertFalse(f.last!!.text, f.last!!.text.contains("Closed “"))
         }
     }
 
@@ -427,7 +427,7 @@ class PhoneLocalDismissTest {
             assertEquals(PlanOutcome.DONE, local.outcome)
             assertNull(local.closed)
             assertNull(local.resolved)
-            assertFalse(f.last!!.text, f.last!!.text.contains("本机关了"))
+            assertFalse(f.last!!.text, f.last!!.text.contains("Closed “"))
         }
     }
 
@@ -558,8 +558,8 @@ class PhoneLocalDismissTest {
             assertEquals(final.snapshot.id, next["screen"])
             assertEquals(final.formatted.elements.single { it.label == "New item 7" }.id, next["id"])
             assertTrue(out.text.contains(final.snapshot.text + f.driver.resultNote))
-            assertFalse(out.text.contains("只列变化"))
-            assertFalse(out.text.contains("变化摘要"))
+            assertFalse(out.text.contains("ids unchanged"))
+            assertFalse(out.text.contains("change summary"))
         }
     }
 
@@ -983,7 +983,7 @@ class PhoneLocalDismissTest {
     @Test fun runCollectionKeepsItsBodyWhenItsFinalPromptIsDismissed() {
         Fixture().use { f ->
             f.driver.nodes = listPage()
-            val result = f.run(mapOf("do" to "collect", "on" to mapOf("role" to "列表"),
+            val result = f.run(mapOf("do" to "collect", "on" to mapOf("role" to "List"),
                 "max_pages" to 1, "expect" to exists("Ready")))
             assertEquals(PlanOutcome.DONE, result.outcome)
             assertEquals(1, f.collections)
@@ -996,7 +996,7 @@ class PhoneLocalDismissTest {
             val text = ((wire["content"] as List<*>).single() as Map<*, *>)["text"] as String
             assertEquals(out.text, text)
             assertEquals(1, text.split(checkNotNull(step.output)).size - 1)
-            assertTrue(text, text.contains("本机关了「Skip」"))
+            assertTrue(text, text.contains("Closed “Skip” on this device"))
             assertEquals("Skip", step.localActions.single().label)
         }
     }
@@ -1025,7 +1025,7 @@ class PhoneLocalDismissTest {
             assertNull(action.resolved)
             assertNull(action.packageName)
             assertNull(action.traceIndex)
-            assertFalse(f.last!!.text.contains("本机关了"))
+            assertFalse(f.last!!.text.contains("Closed “"))
         }
     }
 
@@ -1122,7 +1122,7 @@ class PhoneLocalDismissTest {
             assertTrue(step.completed)
             assertEquals(listOf(LocalActionResult("Skip")), step.localActions)
             assertTrue(out.text.contains("Skip"))
-            assertFalse(out.text.contains("本机关了"))
+            assertFalse(out.text.contains("Closed “"))
         }
     }
 
@@ -1137,7 +1137,7 @@ class PhoneLocalDismissTest {
             assertEquals(PlanOutcome.STOPPED, out.nativePlanResult!!.outcome)
             assertEquals(listOf(LocalActionResult("Skip")), out.nativePlanResult!!.steps.single().localActions)
             assertTrue(out.text.contains("Skip"))
-            assertFalse(out.text.contains("本机关了"))
+            assertFalse(out.text.contains("Closed “"))
         }
     }
 
@@ -1147,7 +1147,7 @@ class PhoneLocalDismissTest {
             f.collectSources = setOf("earlier.app", "sample.app")
             f.afterTap = { f.driver.nodes = page(); f.policies = f.policies.copy(denyPackages = listOf("earlier.app")) }
             val out = if (runtime) {
-                f.run(mapOf("do" to "collect", "on" to mapOf("role" to "列表"), "expect" to exists("Ready")))
+                f.run(mapOf("do" to "collect", "on" to mapOf("role" to "List"), "expect" to exists("Ready")))
                 checkNotNull(f.last)
             } else {
                 f.call(PhoneToolCatalog.SCREEN, mapOf("image" to false))
@@ -1229,7 +1229,7 @@ class PhoneLocalDismissTest {
                 f.policies = f.policies.copy(denyPackages = listOf("earlier.app"))
             }
             val out = f.call(PhoneToolCatalog.RUN, mapOf("steps" to listOf(
-                mapOf("do" to "collect", "on" to mapOf("role" to "列表")),
+                mapOf("do" to "collect", "on" to mapOf("role" to "List")),
                 mapOf("do" to "tap", "on" to mapOf("text" to "Next")))))
             assertTrue(out.isError)
             assertEquals(listOf("Skip"), f.tapped)

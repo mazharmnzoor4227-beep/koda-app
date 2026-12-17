@@ -127,7 +127,7 @@ class _ModelChannelsPageState extends ConsumerState<ModelChannelsPage> {
     final users = [
       for (final target in all.targets)
         if (channel.uses.contains(target.backend)) target.label,
-      if (channel.dsh != null) 'DSH',
+      if (channel.dsh != null) 'KODA',
     ];
     return [
       if (channel.keyTail case final tail?) '…$tail',
@@ -184,7 +184,7 @@ class _ModelChannelsPageState extends ConsumerState<ModelChannelsPage> {
               ),
             ListPageRow(
               leading: const AgentMark.dsh(),
-              title: 'DSH',
+              title: 'KODA',
               subtitle: l10n.modelChannelsDshHint,
               chevron: true,
               onTap: () => push(MaterialPageRoute<void>(builder: (_) => const ProvidersPage())),

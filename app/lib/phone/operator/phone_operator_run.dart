@@ -28,7 +28,7 @@ bool _requiresChange(Map<String, Object?> condition) => switch (condition) {
 };
 
 bool _conflictingWriteFrame(String raw, String prefix) {
-  if (_headerStart.hasMatch(raw) && !raw.startsWith('屏幕 $prefix')) return true;
+  if (_headerStart.hasMatch(raw) && !raw.startsWith('Screen $prefix') && !raw.startsWith('屏幕 $prefix')) return true;
   final lines = const LineSplitter().convert(raw);
   if (_ambiguousHeaders(lines)) return true;
   final start = lines.indexWhere(_header.hasMatch);
@@ -47,7 +47,7 @@ Future<PhoneOperatorStepResult> _runOne(
 ) async {
   // l10n:keep-begin operator handoff reasons
   if (_otherRunPlane(step.json, before.id[0])) {
-    return PhoneOperatorStepResult(PhoneOperatorOutcome.unknown, before, detail: '目标编号属于另一屏幕路线');
+    return PhoneOperatorStepResult(PhoneOperatorOutcome.unknown, before, detail: 'Target id belongs to a different screen route');
   }
   PhoneOperatorScreen screen = current;
   String? data;
@@ -57,7 +57,7 @@ Future<PhoneOperatorStepResult> _runOne(
   PhoneOperatorStepResult unknown() => PhoneOperatorStepResult(
     PhoneOperatorOutcome.unknown,
     screen,
-    detail: '原生未确认本段结果，勿重试动作',
+    detail: 'Native side did not confirm the result of this segment; do not retry the action',
     data: data,
     withholdCollected: withholdCollected,
     sourceReadDenied: sourceReadDenied,
@@ -82,7 +82,7 @@ Future<PhoneOperatorStepResult> _runOne(
         sourceReadDenied || outcome == PhoneOperatorOutcome.denied || outcome == PhoneOperatorOutcome.sensitive;
     final raw = plan?['screen'];
     var after = raw is String ? _Frame.parse(raw) : null;
-    final source = after?.id[0] ?? (raw is String ? RegExp(r'^屏幕 ([sb])\d+').firstMatch(raw)?.group(1) : null);
+    final source = after?.id[0] ?? (raw is String ? RegExp(r'^(?:Screen|屏幕) ([sb])\d+').firstMatch(raw)?.group(1) : null);
     if (after != null && (after.id[0] != before.id[0] || sourceReadDenied && _protectedScreen(after.text))) {
       after = null;
     }
@@ -91,7 +91,7 @@ Future<PhoneOperatorStepResult> _runOne(
     final digest =
         !conflictingWriteFrame &&
         raw is String &&
-        raw.startsWith('屏幕 ${before.id[0]}') &&
+        (raw.startsWith('Screen ${before.id[0]}') || raw.startsWith('屏幕 ${before.id[0]}')) &&
         _header.hasMatch(raw.split('\n').first) &&
         const LineSplitter().convert(raw).any(_delta.hasMatch);
     if (after != null) screen = after;
@@ -135,12 +135,12 @@ Future<PhoneOperatorStepResult> _runOne(
         after != null;
     final settleDetail = actionConfirmed && outcome == PhoneOperatorOutcome.done && reply.postScreenConfirmed &&
             after != null && row['waited_for'] == 'timeout' && step.json['expect'] == null && step.json['until'] == null
-        ? '屏幕还在变化。'
+        ? 'The screen is still changing.'
         : '';
     final risk =
         step.json['submit'] == true ||
         step.action == 'tap' && (outcome != PhoneOperatorOutcome.done || reply.targetSensitive != false);
-    const effectNotice = '动作已执行，效果未核实，勿重试';
+    const effectNotice = 'Action executed; effect unverified. Do not retry';
     // A later SCREEN can supply a public frame, but cannot attest what the native observation checked.
     final verifiedObservation = step.verificationOnly && actionConfirmed && reply.postScreenConfirmed &&
         outcome == PhoneOperatorOutcome.done && after != null && !after.partial;
@@ -163,7 +163,7 @@ Future<PhoneOperatorStepResult> _runOne(
             sourceReadDenied || step.action == 'type' && outcome == PhoneOperatorOutcome.stopped
                 ? reply.directNotice : reply.text,
           if (actionConfirmed && risk) effectNotice,
-          if (unconfirmedPost) retainBeforeWrite ? '动作后屏幕未确认；所附为动作前最后确认的屏幕，勿重试动作' : '动作后屏幕未确认，勿重试动作',
+          if (unconfirmedPost) retainBeforeWrite ? 'Post-action screen not confirmed; attached is the last confirmed screen from before the action. Do not retry the action' : 'Post-action screen not confirmed; do not retry the action',
         ].join('\n'),
         data: data,
         withholdCollected: withholdCollected,
@@ -268,7 +268,7 @@ Future<PhoneOperatorStepResult> _runOne(
       return PhoneOperatorStepResult(
         outcome,
         screen,
-        detail: candidates is List && candidates.isNotEmpty ? '候选：${jsonEncode(candidates)}' : '目标不唯一',
+        detail: candidates is List && candidates.isNotEmpty ? 'Candidates: ${jsonEncode(candidates)}' : 'Target is not unique',
         data: data,
         warnings: warnings,
       );
@@ -288,7 +288,7 @@ Future<PhoneOperatorStepResult> _runOne(
               acknowledged && row['skipped'] == false && !reply.writeNotDispatched && !reply.postScreenConfirmed &&
               !sourceReadDenied && !conflictingWriteFrame && source == before.id[0] &&
               raw is String && _headerStart.hasMatch(raw))
-            '输入操作已获系统确认。',
+            'Input action confirmed by the system.',
           if (after == null && handoffText.isNotEmpty) handoffText,
           if (actionConfirmed && risk) effectNotice,
         ].join('\n'),
@@ -332,7 +332,7 @@ Future<PhoneOperatorStepResult> _runOne(
           PhoneOperatorOutcome.unknown,
           current,
           data: data,
-          detail: digest ? '未取得完整后屏，勿重试动作。所附为上次完整读屏；本次公开差异：\n$raw' : '未取得可靠后屏，勿重试动作。所附为上次完整读屏',
+          detail: digest ? 'Did not obtain a complete post-screen; do not retry the action. Attached is the last complete screen reading; public differences this time:\n$raw' : 'Did not obtain a reliable post-screen; do not retry the action. Attached is the last complete screen reading',
           // Native already ran it: the continuation must still see it as done.
           actionConfirmed: actionConfirmed,
           effectUnverified: actionConfirmed && risk,
@@ -358,7 +358,7 @@ Future<PhoneOperatorStepResult> _runOne(
       return PhoneOperatorStepResult(
         PhoneOperatorOutcome.unknown,
         screen,
-        detail: missingTapBaseline ? effectNotice : '派发前预期已成立；$effectNotice',
+        detail: missingTapBaseline ? effectNotice : 'Expectation already held before dispatch; $effectNotice',
         actionConfirmed: true,
         effectUnverified: true,
         warnings: warnings,
@@ -370,7 +370,7 @@ Future<PhoneOperatorStepResult> _runOne(
       return PhoneOperatorStepResult(
         PhoneOperatorOutcome.unknown,
         screen,
-        detail: risk ? effectNotice : '动作已执行，后屏未确认，勿重试',
+        detail: risk ? effectNotice : 'Action executed; post-screen not confirmed. Do not retry',
         data: data,
         actionConfirmed: true,
         effectUnverified: risk,

@@ -41,7 +41,7 @@ class LocalOcrCodeRegionsTest {
             LocalOcrResult.Line("等待短信", 10, 45, 100, 65))
         assertFalse(result.hasPoints)
         assertTrue(result.elements.isEmpty())
-        assertTrue(result.text.contains("已省略整张截图"))
+        assertTrue(result.text.contains("the whole screenshot was omitted"))
         assertTrue(result.text.contains("等待短信"))
         assertTrue(result.text.contains("返回"))
     }

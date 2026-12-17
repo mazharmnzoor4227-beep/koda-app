@@ -5,20 +5,20 @@ import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 
 // The compact screen text the model reads:
 //
-//   屏幕 s7·高德地图·竖屏·键盘收起·共 12 项（歧义原文加引号）
-//   顶部
-//    [1] 按钮 返回
-//    [2] 输入框 "" = "瑞幸咖啡" · 已聚焦
-//   列表 [4] "" · 可下滑
+//   屏幕 s7·高德地图·portrait·keyboard hidden·共 12 项 (ambiguous text quoted)
+//   Top
+//    [1] Button 返回
+//    [2] Input "" = "瑞幸咖啡" · focused
+//   List [4] "" · scroll down
 //    [5] 瑞幸咖啡(科技园店) · 4.6分 · 320m · 营业中
-//      [6] 按钮 路线   [7] 按钮 电话
-//   底部
-//    [11] 标签 综合排序 · 已选   [12] 标签 距离优先
+//      [6] Button 路线   [7] Button 电话
+//   Bottom
+//    [11] Tab 综合排序 · selected   [12] Tab 距离优先
 //
 // Rules: one element per "interactive or has text" node, layout nodes folded, a
 // clickable row takes the text of its non-interactive descendants (TalkBack's
 // reading unit); text → contentDescription → hint → view-id tail; 60 chars per
-// label, ~3000 per page with "…另有 N 项"; zones 顶部 / 中部 / 底部 by position, one
+// label, ~3000 per page with "…另有 N 项"; zones Top / Middle / Bottom by position, one
 // indent level per scrollable; `⚠` where SafetyGate will ask, `+` on what is new
 // since the previous snapshot; password contents never rendered. Plain Kotlin.
 
@@ -29,7 +29,7 @@ class ScreenInput(
     val screenWidth: Int,
     val screenHeight: Int,
     val keyboardShown: Boolean?,
-    /** Top-most first; the last one is the main window, the others render as 弹窗. */
+    /** Top-most first; the last one is the main window, the others render as Popup. */
     val windows: List<UiWindow>,
     val detail: Boolean = false,
     /** Element keys of the previous snapshot of the same app (`+` marks); null = no marks. */
@@ -153,14 +153,14 @@ object ScreenFormat {
     private const val NEW_RATIO_LIMIT = 0.6
     // A terminal header marker distinguishes this grammar from old literal quote characters.
     // l10n:keep model screen format
-    private const val QUOTED_LABELS = "（歧义原文加引号）"
+    private const val QUOTED_LABELS = " (ambiguous text quoted)"
     // Raw labels can otherwise imitate a role, including a parenthesized input description.
     // l10n:keep model screen format
-    private val rolePrefix = Regex("^(?:输入框\\(|(?:输入框|列表|按钮|开关|勾选框|单选|滑块|下拉框|链接|标签|文本|标题|图片)(?: |（|$))")
+    private val rolePrefix = Regex("^(?:(?:Input|输入框)\\(|(?:Input|List|Button|Switch|Checkbox|Radio|Slider|Dropdown|Link|Tab|Text|Title|Image|输入框|列表|按钮|开关|勾选框|单选|滑块|下拉框|链接|标签|文本|标题|图片)(?: |（|\\(|$)")
     private val coordinateSuffix = Regex(" @-?\\d+,-?\\d+$")
 
     // l10n:keep model screen format
-    const val POOR_TREE_NOTE = "提示：本页文字很少（游戏、自绘界面常见）。能看图的模型可以 screen 加 image；否则请用户协助。"
+    const val POOR_TREE_NOTE = "Note: very little text on this page (common in games/custom UI). A vision model can use screen with image; otherwise ask the user for help."
 
     fun format(input: ScreenInput): FormattedScreen = format(input, LABEL_CAP, toolHints = true)
 
@@ -188,7 +188,7 @@ object ScreenFormat {
             if (index < windows.size - 1) {
                 if (items.isEmpty()) continue
                 // l10n:keep model screen format
-                lines += Line.Header(if (window.title.isNullOrBlank()) "弹窗" else "弹窗 · ${clip(clean(window.title) ?: "", 20)}")
+                lines += Line.Header(if (window.title.isNullOrBlank()) "Popup" else "Popup · ${clip(clean(window.title) ?: "", 20)}")
                 emit(items, 2, lines, reserved = false, list = null, parent = null)
             } else {
                 zones(items, input.screenHeight, lines)
@@ -202,7 +202,7 @@ object ScreenFormat {
         // 另一个方向;这时 publish() 已经给了一条更准确的说明。
         if (poor && !input.unreadable && toolHints) notes += POOR_TREE_NOTE
 
-        // Page budget: keep the 底部 zone (navigation) and cut the middle with a hint.
+        // Page budget: keep the Bottom zone (navigation) and cut the middle with a hint.
         val headerLen = 40 + QUOTED_LABELS.length + (input.appLabel?.length ?: 0) + notes.sumOf { it.length + 1 }
         val lengths = lines.map { it.estimate(input.detail, labelCap) }
         val total = headerLen + lengths.sum()
@@ -237,21 +237,21 @@ object ScreenFormat {
             ids.keys.count { it.kind != ElementKind.LIST && keyOf[it] !in prev }.toDouble() / count <= NEW_RATIO_LIMIT
 
         // l10n:keep model screen format
-        val orientation = if (input.screenWidth > input.screenHeight) "横屏" else "竖屏"
+        val orientation = if (input.screenWidth > input.screenHeight) "landscape" else "portrait"
         // l10n:keep model screen format
         val keyboard = when (input.keyboardShown) {
-            true -> "键盘弹出"
-            false -> "键盘收起"
+            true -> "keyboard shown"
+            false -> "keyboard hidden"
             // l10n:keep model screen format
-            null -> "键盘状态未知"
+            null -> "keyboard state unknown"
         }
         // l10n:keep model screen format
-        val app = clean(input.appLabel) ?: input.packageName ?: "未知应用"
+        val app = clean(input.appLabel) ?: input.packageName ?: "unknown app"
         // l10n:keep model screen format
-        header.append("屏幕 ${input.screenId}·$app·$orientation·$keyboard·共 $count 项$QUOTED_LABELS")
+        header.append("Screen ${input.screenId}·$app·$orientation·$keyboard·$count items$QUOTED_LABELS")
         for (note in notes) header.append('\n').append(note)
         // l10n:keep model screen format
-        if (count == 0) header.append('\n').append("（没有可读的元素）")
+        if (count == 0) header.append('\n').append("(no readable elements)")
         for (line in kept) {
             header.append('\n')
             header.append(line.render(ids, input.detail, labelCap) { item -> markNew && item.kind != ElementKind.LIST && keyOf[item] !in prev })
@@ -377,7 +377,7 @@ object ScreenFormat {
         var list: Item? = null
         var parent: Item? = null
         // l10n:keep model screen format
-        val sensitive: String? = if (kind == ElementKind.ITEM && (node.clickable || node.longClickable || node.checkable) && role != "文本")
+        val sensitive: String? = if (kind == ElementKind.ITEM && (node.clickable || node.longClickable || node.checkable) && role != "Text")
             SensitiveWords.confirmHit(label, node.viewId) else null
 
         fun fingerprint(): String {
@@ -411,7 +411,7 @@ object ScreenFormat {
             if (kind != ElementKind.LIST) for (sub in subs) {
                 if (sub.kind == ElementKind.LIST) sub.subs.forEach { if (it.label.isNotEmpty()) parts += it.label }
                 // l10n:keep model screen format
-                else if (sub.role == "文本" || sub.role == "图片" || sub.role == "标题" || sub.role == "") { if (sub.label.isNotEmpty()) parts += sub.label }
+                else if (sub.role == "Text" || sub.role == "Image" || sub.role == "Title" || sub.role == "") { if (sub.label.isNotEmpty()) parts += sub.label }
             }
             return clip(parts.distinct().joinToString(" · "), FULL_CAP)
         }
@@ -484,23 +484,23 @@ object ScreenFormat {
             if (own == null) children
             else listOf(text(node, window, own, parentClass)) +
                 // l10n:keep model screen format
-                children.filterNot { it.kind == ElementKind.ITEM && it.subs.isEmpty() && it.role == "文本" && it.label == own }
+                children.filterNot { it.kind == ElementKind.ITEM && it.subs.isEmpty() && it.role == "Text" && it.label == own }
         }
     }
 
     private fun text(node: UiNode, window: UiWindow, label: String, parentClass: String?): Item {
         val role = when {
             // l10n:keep model screen format
-            node.heading -> "标题"
+            node.heading -> "Title"
             // l10n:keep model screen format
-            role(node, true, parentClass) == "标签" -> "标签" // e.g. the selected bottom tab, often not clickable
+            role(node, true, parentClass) == "Tab" -> "Tab" // e.g. the selected bottom tab, often not clickable
             // l10n:keep model screen format
-            node.text.isNullOrBlank() && isImage(node) -> "图片"
+            node.text.isNullOrBlank() && isImage(node) -> "Image"
             // l10n:keep model screen format
-            else -> "文本"
+            else -> "Text"
         }
         // l10n:keep model screen format
-        val states = if (node.selected) listOf("已选") else emptyList()
+        val states = if (node.selected) listOf("selected") else emptyList()
         return Item(node, window, ElementKind.ITEM, role, label, states, null, emptyList(), null, false)
     }
 
@@ -511,22 +511,22 @@ object ScreenFormat {
         val secret = secretWord != null && !node.password
         val role = when {
             // l10n:keep model screen format
-            node.password -> "输入框(密码，不可代填)"
+            node.password -> "Input(password, do not fill)"
             // l10n:keep model screen format
-            secret -> "输入框(${secretLabel(secretWord)}，不可代填)"
+            secret -> "Input(${secretLabel(secretWord)}, do not fill)"
             // l10n:keep model screen format
-            else -> "输入框"
+            else -> "Input"
         }
         val content = if (node.password || secret || node.showingHint) null else clean(node.text)
         val states = mutableListOf<String>()
         // Only a shown hint proves the field empty: some apps never expose a field's text (vivo's
         // calculator display reads "" while showing 12+30), and 「空」 there reads as "my taps did nothing".
         // l10n:keep model screen format
-        if (content == null && !node.password && !secret && node.showingHint) states += "空"
+        if (content == null && !node.password && !secret && node.showingHint) states += "empty"
         // l10n:keep model screen format
-        if (node.focused) states += "已聚焦"
+        if (node.focused) states += "focused"
         // l10n:keep model screen format
-        if (!node.enabled) states += "不可用"
+        if (!node.enabled) states += "disabled"
         return Item(node, window, ElementKind.INPUT, role, name, states, content, emptyList(), null, secret)
     }
 
@@ -542,16 +542,16 @@ object ScreenFormat {
             val right = node.scroll and Scroll.RIGHT != 0 || forward
             val left = node.scroll and Scroll.LEFT != 0 || backward
             // l10n:keep model screen format
-            listOfNotNull(when { left && right -> "可左右滑"; right -> "可右滑"; left -> "可左滑"; else -> null })
+            listOfNotNull(when { left && right -> "scroll left/right"; right -> "scroll right"; left -> "scroll left"; else -> null })
         } else {
             val down = node.scroll and Scroll.DOWN != 0 || forward
             val up = node.scroll and Scroll.UP != 0 || backward
             // l10n:keep model screen format
-            listOfNotNull(when { up && down -> "可上下滑"; down -> "可下滑"; up -> "可上滑"; else -> null })
+            listOfNotNull(when { up && down -> "scroll up/down"; down -> "scroll down"; up -> "scroll up"; else -> null })
         }
         val label = clean(node.desc) ?: ""
         // l10n:keep model screen format
-        return Item(node, window, ElementKind.LIST, "列表", label, states, null, subs, null, false, horizontal)
+        return Item(node, window, ElementKind.LIST, "List", label, states, null, subs, null, false, horizontal)
     }
 
     private fun action(node: UiNode, window: UiWindow, parentClass: String?): List<Item> {
@@ -595,33 +595,33 @@ object ScreenFormat {
 
         var role = role(node, own != null, parentClass)
         // l10n:keep model screen format
-        if (checkRole != null && (role == "" || role == "按钮" || role == "勾选框")) role = checkRole
+        if (checkRole != null && (role == "" || role == "Button" || role == "Checkbox")) role = checkRole
         // l10n:keep model screen format
-        if (label == null && role.isEmpty()) role = "按钮"
+        if (label == null && role.isEmpty()) role = "Button"
         val states = mutableListOf<String>()
         val check = checkNode
         when {
             check == null -> {}
             // l10n:keep model screen format
-            role == "开关" -> states += if (check.checked) "开" else "关"
+            role == "Switch" -> states += if (check.checked) "on" else "off"
             // l10n:keep model screen format
-            role == "勾选框" || role == "单选" -> states += if (check.checked) "✓" else "空"
+            role == "Checkbox" || role == "Radio" -> states += if (check.checked) "✓" else "empty"
             // l10n:keep model screen format
-            check.checked -> states += "已勾选"
+            check.checked -> states += "checked"
         }
         // l10n:keep model screen format
-        if (node.selected) states += "已选"
+        if (node.selected) states += "selected"
         // l10n:keep model screen format
-        if (role == "滑块" && node.rangeCurrent != null) {
+        if (role == "Slider" && node.rangeCurrent != null) {
             val max = node.rangeMax
             states += if (max != null && max > 0f && max <= 1000f && max != 100f) "${fmt(node.rangeCurrent)}/${fmt(max)}" else "${fmt(node.rangeCurrent)}"
         }
         clean(node.stateDesc)?.let { sd ->
             // l10n:keep model screen format
-            if (role != "开关" && role != "勾选框" && role != "单选" && sd.length <= 10 && sd != label && sd !in states) states += sd
+            if (role != "Switch" && role != "Checkbox" && role != "Radio" && sd.length <= 10 && sd != label && sd !in states) states += sd
         }
         // l10n:keep model screen format
-        if (!node.enabled) states += "不可用"
+        if (!node.enabled) states += "disabled"
         val sources = (if (own == null) textSources else emptyList()) + listOfNotNull(check.takeUnless { it === node })
         // The absorbed check's label was appended last. Preserve its original child boundaries.
         val parts = when {
@@ -641,30 +641,30 @@ object ScreenFormat {
         val hint = node.roleHint
         return when {
             // l10n:keep model screen format
-            cls.contains("Switch") || cls == "ToggleButton" || hint == "switch" || hint == "开关" -> "开关"
+            cls.contains("Switch") || cls == "ToggleButton" || hint == "switch" || hint == "开关" -> "Switch"
             // l10n:keep model screen format
-            cls == "CheckBox" || cls == "CheckedTextView" || hint == "checkbox" || hint == "复选框" -> "勾选框"
+            cls == "CheckBox" || cls == "CheckedTextView" || hint == "checkbox" || hint == "复选框" -> "Checkbox"
             // l10n:keep model screen format
-            cls == "RadioButton" || hint == "radio" || hint == "radiobutton" || hint == "单选按钮" -> "单选"
+            cls == "RadioButton" || hint == "radio" || hint == "radiobutton" || hint == "单选按钮" -> "Radio"
             // l10n:keep model screen format
-            cls == "SeekBar" || cls == "RatingBar" || cls.contains("Slider") || hint == "slider" || hint == "滑块" -> "滑块"
+            cls == "SeekBar" || cls == "RatingBar" || cls.contains("Slider") || hint == "slider" || hint == "滑块" -> "Slider"
             // l10n:keep model screen format
-            cls == "Spinner" || hint == "combobox" || hint == "popupbutton" || hint == "下拉列表" -> "下拉框"
+            cls == "Spinner" || hint == "combobox" || hint == "popupbutton" || hint == "下拉列表" -> "Dropdown"
             // l10n:keep model screen format
-            hint == "link" || hint == "链接" -> "链接"
+            hint == "link" || hint == "链接" -> "Link"
             // l10n:keep model screen format
             cls.contains("TabView") || cls.endsWith("\$Tab") || cls == "Tab" || hint == "tab" || hint == "标签" ||
                 cls.contains("NavigationItemView") || cls.contains("NavigationBarItemView") ||
                 // l10n:keep model screen format
-                (parentClass != null && (parentClass.contains("TabWidget") || parentClass.contains("TabLayout") || parentClass.contains("BottomNavigation"))) -> "标签"
+                (parentClass != null && (parentClass.contains("TabWidget") || parentClass.contains("TabLayout") || parentClass.contains("BottomNavigation"))) -> "Tab"
             // l10n:keep model screen format
-            node.checkable -> "勾选框"
+            node.checkable -> "Checkbox"
             // l10n:keep model screen format
-            cls == "Button" || cls == "ImageButton" || cls.endsWith("Button") || hint == "button" || hint == "按钮" -> "按钮"
+            cls == "Button" || cls == "ImageButton" || cls.endsWith("Button") || hint == "button" || hint == "按钮" -> "Button"
             // l10n:keep model screen format
-            isImage(node) -> "按钮"
+            isImage(node) -> "Button"
             // l10n:keep model screen format
-            ownText && node.children.isEmpty() -> "按钮"
+            ownText && node.children.isEmpty() -> "Button"
             else -> ""
         }
     }
@@ -690,7 +690,7 @@ object ScreenFormat {
             override fun estimate(detail: Boolean, labelCap: Int) = 30
             override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) =
                 // l10n:keep model screen format
-                " ".repeat(indent / 2) + if (toolHints) "…另有 $count 项，用 collect 或 scroll" else "…另有 $count 项"
+                " ".repeat(indent / 2) + if (toolHints) "…$count more items, use collect or scroll" else "…$count more items"
         }
 
         class Row(indent: Int, reserved: Boolean, val row: List<Item>) : Line(indent, reserved) {
@@ -709,7 +709,7 @@ object ScreenFormat {
     }
 
     // l10n:keep model screen format
-    private enum class Zone(val title: String) { TOP("顶部"), MIDDLE("中部"), BOTTOM("底部") }
+    private enum class Zone(val title: String) { TOP("Top"), MIDDLE("Middle"), BOTTOM("Bottom") }
 
     private fun zones(items: List<Item>, screenHeight: Int, out: MutableList<Line>) {
         val h = screenHeight.coerceAtLeast(1)
@@ -724,7 +724,7 @@ object ScreenFormat {
         val byZone = items.groupBy(::zone)
         byZone[Zone.TOP]?.let { out += Line.Header(Zone.TOP.title); emit(it, 2, out, false, null, null) }
         byZone[Zone.MIDDLE]?.let { middle ->
-            // A list in the middle stands as its own header (the example's `列表 [4] 可下滑`).
+            // A list in the middle stands as its own header (the example's `List [4] scroll down`).
             var needHeader = true
             var run = mutableListOf<Item>()
             fun flush() { if (run.isNotEmpty()) { if (needHeader) out += Line.Header(Zone.MIDDLE.title); needHeader = false; emit(run, 2, out, false, null, null); run = mutableListOf() } }
@@ -777,7 +777,7 @@ object ScreenFormat {
         val sb = StringBuilder()
         if (item.kind == ElementKind.LIST) {
             // l10n:keep model screen format
-            sb.append("列表 [").append(id).append(']')
+            sb.append("List [").append(id).append(']')
         } else {
             if (isNew) sb.append('+')
             if (item.sensitive != null) sb.append('⚠')
@@ -796,7 +796,7 @@ object ScreenFormat {
 
     private fun displayLabel(label: String): String {
         // l10n:keep model screen format
-        val quote = label.isEmpty() || label == "(无文字)" || rolePrefix.containsMatchIn(label) ||
+        val quote = label.isEmpty() || label == "(no text)" || rolePrefix.containsMatchIn(label) ||
             label != label.trim() || label.contains("  ") ||
             label.contains(" · ") || label.endsWith(" ·") || label.contains(" = ") || label.endsWith(" =") ||
             coordinateSuffix.containsMatchIn(label) || label.any {
@@ -832,13 +832,13 @@ object ScreenFormat {
 
     private fun secretLabel(word: String) = when (word) {
         // l10n:keep model screen format
-        "支付密码" -> "支付密码"
+        "支付密码" -> "payment password"
         // l10n:keep model screen format
-        "密码", "password", "passcode", "passwd", "pwd" -> "密码"
+        "密码", "password", "passcode", "passwd", "pwd" -> "password"
         // l10n:keep model screen format
-        "安全码", "cvv", "cvc" -> "安全码"
+        "安全码", "cvv", "cvc" -> "security code"
         // l10n:keep model screen format
-        else -> "验证码"
+        else -> "verification code"
     }
 
     private fun fmt(value: Float) = if (value == value.toLong().toFloat()) value.toLong().toString() else "%.1f".format(value)

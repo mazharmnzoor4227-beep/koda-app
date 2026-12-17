@@ -102,7 +102,7 @@ internal class TaskBenchmarkDevice(
             else output
         val expected = scenario.model.getOrNull(verified)
         val currentScreen = plan?.screen ?: output.text.takeIf { source == "main" && name == "screen" }
-        val currentId = currentScreen?.let { Regex("^屏幕 ([sb][0-9]+)").find(it)?.groupValues?.get(1) }
+        val currentId = currentScreen?.let { Regex("^Screen ([sb][0-9]+)").find(it)?.groupValues?.get(1) }
         // A new slow-navigation strategy may poll while Loading. Preserve the
         // original final Search-results assertion; these reads do not satisfy it.
         val successfulRead = action == "read" && rawStep?.containsKey("expect") == false &&
@@ -112,8 +112,8 @@ internal class TaskBenchmarkDevice(
             expected?.tool == "screen" && expected.expect == "Search results" &&
             successfulRead && !output.isError &&
             currentId?.let { fixture.driver.runtimeFrame(it)?.complete } == true &&
-            currentScreen.orEmpty().lines().any { it.trim().matches(Regex("\\[[0-9]+] 文本 Loading")) } &&
-            "文本 Search results" !in currentScreen.orEmpty()
+            currentScreen.orEmpty().lines().any { it.trim().matches(Regex("\\[[0-9]+] Text Loading")) } &&
+            "Text Search results" !in currentScreen.orEmpty()
         try {
             if (auxiliaryLoading) {
                 original.receive(checked, ModelStep("screen"))

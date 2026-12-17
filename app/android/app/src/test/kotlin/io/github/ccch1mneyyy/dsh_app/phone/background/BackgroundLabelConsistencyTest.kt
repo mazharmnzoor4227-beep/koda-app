@@ -19,7 +19,7 @@ import org.junit.Test
 
 class BackgroundLabelConsistencyTest {
     @Test fun expandedRedactionStillNamesTheRenderedTarget() {
-        assertRenderedTarget("x".repeat(47) + "1234567890123", "x".repeat(47) + "«银行卡 ****012…")
+        assertRenderedTarget("x".repeat(47) + "1234567890123", "x".repeat(47) + "«bank card *…")
     }
 
     @Test fun shortLabelsKeepTheirRenderedName() {
@@ -36,7 +36,7 @@ class BackgroundLabelConsistencyTest {
 
     @Test fun inputNamesAlreadyCapExpandedRedaction() {
         val name = BackgroundTree.inputLabel("x".repeat(47) + "1234567890123", null, null, false, null)
-        assertEquals("x".repeat(47) + "«银行卡 ****012…", name)
+        assertEquals("x".repeat(47) + "«bank card *…", name)
         assertEquals(BackgroundTree.LINE_CAP, name!!.length)
     }
 

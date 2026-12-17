@@ -168,7 +168,7 @@ bool isArtifactPath(String path) {
 const phoneStorageGuestPath = '/sdcard';
 
 /// The folder the local engine's instructions send output files to.
-const phoneOutputDir = '$phoneStorageGuestPath/Download/DSH-Go';
+const phoneOutputDir = '$phoneStorageGuestPath/Download/KODA';
 
 /// How an artifact was found.
 enum ArtifactOrigin {
@@ -713,7 +713,7 @@ class FilesChannel {
   /// [saveWindowDismissed].
   Future<String> saveToDownloads(String hostPath, {required String name, required String mime}) async =>
       await channel.invokeMethod<String>('saveToDownloads', {'path': hostPath, 'name': name, 'mime': mime}) ??
-      'Download/DSH-Go/$name';
+      'Download/KODA/$name';
 
   /// Page sizes (PDF points) of a PDF on this phone.
   Future<List<({int width, int height})>> pdfInfo(String hostPath) async {

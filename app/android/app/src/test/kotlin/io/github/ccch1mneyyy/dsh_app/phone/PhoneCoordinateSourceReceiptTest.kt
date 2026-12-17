@@ -96,7 +96,7 @@ class PhoneCoordinateSourceReceiptTest {
                 assertEquals(checked + 1, sourceChecks)
                 assertEquals(asked + 1, confirmations)
                 assertTrue(result.text, result.text.contains(SafetyGate.denied("cover.app")))
-                assertFalse(result.text, result.text.contains("可能已有部分效果"))
+                assertFalse(result.text, result.text.contains("may have had a partial effect"))
                 assertEquals("refused:deny-list", core.log.last()!!.decision)
                 assertTrue(tasks.isCurrent(owner)); assertFalse(tasks.isStopped())
             }
@@ -134,8 +134,8 @@ class PhoneCoordinateSourceReceiptTest {
             if (tool == PhoneToolCatalog.SCROLL) args["direction"] = "down"
             val result = core.call(tool, args)
             assertTrue(result.isError); assertEquals(before + 1, main.writes)
-            assertTrue(result.text, result.text.contains("可能已有部分效果"))
-            assertTrue(result.text, result.text.contains("不要自动重试"))
+            assertTrue(result.text, result.text.contains("may have had a partial effect"))
+            assertTrue(result.text, result.text.contains("do not retry automatically"))
         }
     }
 
@@ -150,7 +150,7 @@ class PhoneCoordinateSourceReceiptTest {
         }
         val result = coordinate(background = true)
         assertTrue(result.isError); assertEquals(1, background.writes)
-        assertTrue(result.text, result.text.contains("可能已有部分效果"))
-        assertTrue(result.text, result.text.contains("不要自动重试"))
+        assertTrue(result.text, result.text.contains("may have had a partial effect"))
+        assertTrue(result.text, result.text.contains("do not retry automatically"))
     }
 }

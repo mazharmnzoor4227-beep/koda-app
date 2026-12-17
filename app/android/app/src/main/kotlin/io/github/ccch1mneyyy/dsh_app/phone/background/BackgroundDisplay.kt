@@ -243,17 +243,17 @@ class BackgroundDisplay internal constructor(
     override fun availability(): Availability {
         if (Build.VERSION.SDK_INT < BackgroundPolicy.MIN_SDK)
             // l10n:keep agent screen protocol
-            return Availability(false, "不打扰模式需要 Android 14 或更高版本")
+            return Availability(false, "Background mode needs Android 14 or later")
         val channel = resourceIo.peer() ?: channelProvider()
         if (channel == null || !channel.alive())
             // l10n:keep agent screen protocol
-            return Availability(false, "不打扰模式的特权通道未就绪")
+            return Availability(false, "The background mode privileged channel is not ready")
         return Availability(true)
     }
 
     private fun channel(): PrivilegedChannel =
         // l10n:keep agent screen protocol
-        resourceIo.peer() ?: channelProvider() ?: throw IllegalStateException("背景屏通道未就绪")
+        resourceIo.peer() ?: channelProvider() ?: throw IllegalStateException("Background screen channel is not ready")
 
     override fun open(target: PhoneAppIdentity): ActionResult = open(target) { true }
 
@@ -312,7 +312,7 @@ class BackgroundDisplay internal constructor(
                 response
             }
             // Decode on the invocation thread: condition sampling must neither lose its scope nor re-enter the IO lane.
-            val result = toResult(response, target, "已在后台屏打开") // l10n:keep agent screen protocol
+            val result = toResult(response, target, "Opened on the background screen") // l10n:keep agent screen protocol
             val confirmed = result.ok && TargetIdentity.backgroundOpenConfirmed(target,
                 response.get(Proto.OK), response.get(Proto.BACKGROUND_OPEN_EVIDENCE), response.get(Proto.DISPLAY_ID),
                 response.get(Proto.TARGET_IDENTITY_VERSION), response.get(Proto.PKG), response.get(Proto.TARGET_UID))
@@ -445,7 +445,7 @@ class BackgroundDisplay internal constructor(
     override fun coordinateTarget(action: PhoneAction.TapXY): VisualTarget? {
         if (!coordinateEpochCurrent()) return null
         val scope = coordinateImage.acceptedScope(action.screenId) ?: return null
-        if (latest?.elements.isNullOrEmpty()) return VisualTarget(null, TargetInfo(action.screenId, 0, "坐标", "", // l10n:keep native role
+        if (latest?.elements.isNullOrEmpty()) return VisualTarget(null, TargetInfo(action.screenId, 0, "Coordinates", "", // l10n:keep native role
             scope.packageName, null, isPassword = false, isSecretField = false, isEditable = false), unreadable = true)
         if (action.gesture != PhoneAction.CoordinateGesture.TAP) return null
         coordinateImage.sensitiveTargetAt(action.screenId, action.x, action.y)?.let {
@@ -513,7 +513,7 @@ class BackgroundDisplay internal constructor(
         val checkRead = scope?.request?.deadlineElapsedMs?.let {
             { target: PhoneAppIdentity ->
                 if (!canRead(target.packageName)) throw BackgroundCollect.ReadStopped(
-                    "本页内容不允许读取", CollectRejection.READ_REFUSED) // l10n:keep agent collect result
+                    "Reading this page's content is not allowed", CollectRejection.READ_REFUSED) // l10n:keep agent collect result
                 if (!activeAllowed()) throw BackgroundCollect.ReadStopped(PhoneTasks.STOPPED_MESSAGE)
             }
         }
@@ -608,14 +608,14 @@ class BackgroundDisplay internal constructor(
         val peer = resourceIo.peer()
         if (step.relation != relation || target == null || peer == null || !navigationSupported ||
             target.packageName != step.app.packageName || target.uid != step.app.uid || !existingReplayTarget(target))
-            return io.github.ccch1mneyyy.dsh_app.phone.Either.Left("原后台屏或公共导航能力不可用，未执行；不会另开应用或切到主屏。") // l10n:keep
+            return io.github.ccch1mneyyy.dsh_app.phone.Either.Left("The original background screen or shared navigation capability is unavailable, so nothing was executed; no other app will be opened and there will be no switch to the main screen.") // l10n:keep
         val request = navigationRequest(step, null)
         val parsed = checkNotNull(BackgroundNavigationProtocol.request(request.keySet(), request::get))
         val response = dispatch({ navigationCurrent(target, peer) }) {
             scopedCall(peer, request, it)
         } ?: return io.github.ccch1mneyyy.dsh_app.phone.Either.Left(PhoneTasks.STOPPED_MESSAGE)
         val facts = navigationFacts(response, target, parsed)
-            ?: return io.github.ccch1mneyyy.dsh_app.phone.Either.Left("后台公共导航前读未获完整核验，未执行。") // l10n:keep
+            ?: return io.github.ccch1mneyyy.dsh_app.phone.Either.Left("The pre-read for background shared navigation was not fully verified, so nothing was executed.") // l10n:keep
         return resourceIo.commitObservation {
             check(currentTarget == target && resourceIo.peer() === peer) { Reasons.of("foregroundChanged") }
             io.github.ccch1mneyyy.dsh_app.phone.Either.Right(BackgroundNavigationPlan(step, target, peer, facts))
@@ -650,7 +650,7 @@ class BackgroundDisplay internal constructor(
 
     /** Private evidence only: no public screen, coordinate or focus publication or model ledger. */
     private fun navigationScreen(facts: BackgroundNavigationProtocol.Facts, target: PhoneAppIdentity): ScreenSnapshot =
-        ScreenSnapshot("private-bg-${java.util.UUID.randomUUID()}", "后台公共导航：${facts.selected}", // l10n:keep
+        ScreenSnapshot("private-bg-${java.util.UUID.randomUUID()}", "Background shared navigation: ${facts.selected}", // l10n:keep
             null, target.packageName, readPackages = setOf(target.packageName))
 
     private inner class BackgroundNavigationPlan(private val step: io.github.ccch1mneyyy.dsh_app.phone.SkillReplayStep,
@@ -660,7 +660,7 @@ class BackgroundDisplay internal constructor(
         private var closed = false
         override val before = navigationScreen(inspected, originalTarget)
         override val alreadySatisfied = inspected.selected == "nav_more"
-        override val target = if (alreadySatisfied) null else TargetInfo(before.id, 1, "按钮", inspected.label, // l10n:keep
+        override val target = if (alreadySatisfied) null else TargetInfo(before.id, 1, "Button", inspected.label, // l10n:keep
             originalTarget.packageName, null, false, false, false, "${originalTarget.packageName}:id/nav_more")
         @Volatile override var attempted = false
             private set
@@ -671,7 +671,7 @@ class BackgroundDisplay internal constructor(
         override fun close() { synchronized(this) { closed = true } }
         override fun perform(allowed: () -> Boolean): ActionResult {
             synchronized(this) {
-                if (used || closed) return ActionResult(false, "原后台路线步骤已使用或失效，没有再次操作。") // l10n:keep
+                if (used || closed) return ActionResult(false, "The original background route step has already been used or has expired, so no further action was taken.") // l10n:keep
                 used = true
             }
             val request = navigationRequest(step, inspected)
@@ -687,7 +687,7 @@ class BackgroundDisplay internal constructor(
                 }
             } ?: return ActionResult(false, PhoneTasks.STOPPED_MESSAGE)
             val facts = navigationFacts(response, originalTarget, parsed)
-                ?: return ActionResult(false, "后台路线回执不完整，结果未知；不要重复动作。") // l10n:keep
+                ?: return ActionResult(false, "The background route receipt is incomplete and the result is unknown; do not repeat the action.") // l10n:keep
             attempted = facts.attempted
             dispatchUncertain = false // Only the complete matching typed receipt settles this fact.
             if (!allowed()) return ActionResult(false, PhoneTasks.STOPPED_MESSAGE)
@@ -697,7 +697,7 @@ class BackgroundDisplay internal constructor(
                     check(!closed) { "Original navigation plan was closed" }
                     post = if (facts.post == "satisfied") io.github.ccch1mneyyy.dsh_app.phone.SkillReplayPost.SATISFIED
                     else io.github.ccch1mneyyy.dsh_app.phone.SkillReplayPost.DIFFERENT
-                ActionResult(true, "后台公共导航取得同请求后置核验；不证明应用外部业务成功。", // l10n:keep
+                ActionResult(true, "Background shared navigation obtained post-action verification for the same request; this does not prove the app's external business succeeded.", // l10n:keep
                     navigationScreen(facts, originalTarget), navigationWitness =
                     io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillNavigationWitness(
                         step.app.uid, step.app.version, step.app.updated, step.app.signers))
@@ -733,10 +733,10 @@ class BackgroundDisplay internal constructor(
         // An old number keeps its original package and UID even if another app was observed later.
         val target = native?.target ?: currentTarget
         // l10n:keep agent screen protocol
-        if (target == null) return ActionResult(false, "后台屏还没有打开应用").beforeWrite()
+        if (target == null) return ActionResult(false, "No app has been opened on the background screen yet").beforeWrite()
         if (action is PhoneAction.Key && action.key != PhoneAction.GlobalKey.BACK) {
             // l10n:keep agent screen protocol
-            return ActionResult(false, "后台屏不支持该系统键，未执行；请用返回或打开指定应用")
+            return ActionResult(false, "The background screen does not support that system key, so nothing was executed; use Back or open a specific app")
         }
         // Explicit element ids are checked by PhoneCore before perform; collect owns its internal scrolls.
         if (action is PhoneAction.Scroll && action.elementId == null && action.screenId != latest?.id) {
@@ -772,7 +772,7 @@ class BackgroundDisplay internal constructor(
                 request.putString(Proto.TEXT, action.text)
                 request.putBoolean(Proto.SUBMIT, action.submit)
                 if (action.requiresPreparedFocus) request.putBoolean(Proto.REQUIRE_PREPARED_FOCUS, true)
-                // 解除限制 › 密码和验证码: the privileged side refuses such inputs unless told so.
+                // Lift restrictions > Passwords and verification codes: the privileged side refuses such inputs unless told so.
                 request.putBoolean(Proto.ALLOW_SECRET, PhoneRegistry.unlocks().secretFields)
             }
             is PhoneAction.Scroll -> {
@@ -864,8 +864,8 @@ class BackgroundDisplay internal constructor(
                 selectorResolvedRecordable = selected?.selectorResolvedRecordable,
                 selectorReadPackages = selected?.selectorReadPackages.orEmpty())
             return ActionResult(false,
-                if (inputApplied) "文字已输入，搜索焦点已变化，等待确认原输入框的提交。" // l10n:keep agent input receipt
-                else "搜索输入状态已变化，等待确认原输入框的输入和提交。", // l10n:keep agent input receipt
+                if (inputApplied) "Text has been entered and search focus has changed; waiting to confirm the submit in the original input field." // l10n:keep agent input receipt
+                else "The search input state has changed; waiting to confirm the input and submit in the original input field.", // l10n:keep agent input receipt
                 pendingSearchSubmit = BackgroundSearchSubmit(peer, target, actual, token, inputApplied,
                     deadlineElapsedMs, after, publicationId, activeAllowed))
         }
@@ -885,7 +885,7 @@ class BackgroundDisplay internal constructor(
                 response.get(Proto.TREE_COMPLETE) == true && response.get(Proto.SECURE) == false &&
                 response.get(Proto.FRAME_NOT_READY) == false && BackgroundDispatchObservation.readableTree(target.packageName, response::get)
         }
-        val result = toResult(response, target, "已在后台屏执行", textAction = action is PhoneAction.Type,
+        val result = toResult(response, target, "Executed on the background screen", textAction = action is PhoneAction.Type,
             after = after.takeUnless { noInputFrame }, keepBoundReferences = optionalMissing != null)
         if (optionalMissing != null) {
             var skipped = false
@@ -974,11 +974,11 @@ class BackgroundDisplay internal constructor(
                 }
             } catch (error: Exception) { clearSnapshot(); throw error }
                 ?: return ActionResult(false, if (inputApplied)
-                    "输入框已接受文字请求，本次没有继续提交。请先核对，不要自动重复输入或提交。" // l10n:keep agent input receipt
+                    "The input field accepted the text request, and no submit followed this time. Check first; do not automatically repeat the input or submit." // l10n:keep agent input receipt
                     else PhoneTasks.STOPPED_MESSAGE)
             // A refusal from the second RPC cannot withdraw the first RPC's accepted text.
             if (inputApplied) reply.putBoolean(Proto.ACCEPTED, true)
-            toResult(reply, app, "已在原输入框提交", textAction = true, after = after) // l10n:keep agent input receipt
+            toResult(reply, app, "Submitted in the original input field", textAction = true, after = after) // l10n:keep agent input receipt
         }
     }
 
@@ -1001,14 +1001,14 @@ class BackgroundDisplay internal constructor(
     private fun performCoordinates(action: PhoneAction.TapXY, target: PhoneAppIdentity, allowed: () -> Boolean, after: AfterRead,
                                    deadlineElapsedMs: Long?): ActionResult {
         // l10n:keep agent coordinate protocol
-        if (!coordinateSupported) return ActionResult(false, "当前后台通道不支持截图坐标，请更新并重新连接；未执行，也不会转到主屏。")
+        if (!coordinateSupported) return ActionResult(false, "The current background channel does not support screenshot coordinates; update and reconnect. Nothing was executed, and there will be no switch to the main screen.")
         if (!allowed()) return ActionResult(false, PhoneTasks.STOPPED_MESSAGE)
         if (!coordinateEpochCurrent()) return ActionResult(false, Reasons.of("staleSnapshot"), staleSnapshot = true)
         val swipe = action.gesture == PhoneAction.CoordinateGesture.SWIPE
         val secretPath = coordinateImage.secretAlong(action.screenId, action.x, action.y,
             if (swipe) action.x2 ?: action.x else action.x, if (swipe) action.y2 ?: action.y else action.y)
         if (secretPath && !PhoneRegistry.unlocks().secretFields)
-            return ActionResult(false, "截图手势经过已遮罩的密码 / 验证码区域，不代操作。请交给用户。") // l10n:keep agent safety result
+            return ActionResult(false, "The screenshot gesture passes through a masked password / verification-code area, so it will not be operated for the user. Hand it to the user.") // l10n:keep agent safety result
         var outOfBounds = false
         val gesture = action.gesture.name.lowercase()
         val image = coordinateImage.take(action.screenId) { candidate ->
@@ -1017,10 +1017,10 @@ class BackgroundDisplay internal constructor(
             points.fits(candidate.width, candidate.height).also { outOfBounds = !it }
         } ?: return if (outOfBounds) {
             // l10n:keep agent coordinate protocol
-            ActionResult(false, "坐标超出原截图范围；本次未执行，请修正坐标后重试。")
+            ActionResult(false, "The coordinates are outside the original screenshot; nothing was executed this time. Correct the coordinates and retry.")
         } else {
             // l10n:keep agent coordinate protocol
-            ActionResult(false, "没有本任务最近一次已返回图片的后台坐标凭据。请显式 screen(image:true, background:true) 后核对；仍无凭据请用元素操作或交给用户，不要盲点。")
+            ActionResult(false, "There is no background coordinate credential from this task's most recently returned image. Explicitly use screen(image:true, background:true) and check; if there is still no credential, use element actions or hand it to the user, and do not tap blindly.")
         }
         val request = Bundle().apply {
             deadlineElapsedMs?.let { putLong(Proto.ACTION_DEADLINE_ELAPSED_MS, it) }
@@ -1055,8 +1055,8 @@ class BackgroundDisplay internal constructor(
             // l10n:keep agent coordinate protocol
             val deadlineReached = response.getString(Proto.ERROR) == "deadlineReached"
             val message = if (deadlineReached) Reasons.of("deadlineReached", null, actionAttempted = result.attempted)
-                else if (result.attempted) "后台坐标手势可能已经产生作用，但后续结果未确认。请用 screen(background:true) 核对后台屏，不要直接重试。" else
-                    "后台坐标动作在注入前被拒绝，原观察不再可用。如需核对后台屏，请用 screen(image:true, background:true) 读取新观察。"
+                else if (result.attempted) "The background coordinate gesture may already have taken effect, but the following result is unconfirmed. Check the background screen with screen(background:true); do not retry directly." else
+                    "The background coordinate action was rejected before injection, and the original observation is no longer usable. To check the background screen, read a new observation with screen(image:true, background:true)."
             return ActionResult(false, message, deadlineReached = deadlineReached)
         }
         // The peer copied these facts before injection. Set Changed's baseline before any
@@ -1073,7 +1073,7 @@ class BackgroundDisplay internal constructor(
         }
         if (snap == null) coordinateImage.invalidateScope()
         // l10n:keep agent coordinate protocol
-        return ActionResult(true, "后台坐标手势已结束（不表示业务成功）" + backgroundVisualNote(result.change), snap)
+        return ActionResult(true, "Background coordinate gesture finished (this does not mean the business succeeded)" + backgroundVisualNote(result.change), snap)
     }
 
     override fun foregroundPackage(): String? = currentTarget?.packageName
@@ -1220,7 +1220,7 @@ class BackgroundDisplay internal constructor(
             clearSnapshot()
             val now = response.getString(Proto.FG_PKG)
             // l10n:keep agent target identity
-            val detail = if (now == null) "后台屏上现在没有应用界面" else "后台屏上现在是 $now"
+            val detail = if (now == null) "There is no app interface on the background screen now" else "The background screen now shows $now"
             return ActionResult(false, Reasons.withDetail(message, detail), staleSnapshot = undispatched)
         }
         if (!ok) clearSnapshot(keepBoundReferences)
@@ -1253,7 +1253,7 @@ class BackgroundDisplay internal constructor(
     private fun actionVisualNote(value: Any?): String {
         val note = backgroundVisualNote(value)
         // The native receipt describes its first post-action frame, before App-side settling.
-        return if (actionWaits.get() != null && note.isNotEmpty()) "；动作后首帧" + note.removePrefix("；") else note // l10n:keep
+        return if (actionWaits.get() != null && note.isNotEmpty()) "; first frame after the action: " + note.removePrefix("；") else note // l10n:keep
     }
 
     private fun snapshot(response: Bundle, target: PhoneAppIdentity, markNew: Boolean, publishImage: Boolean = true,
@@ -1284,14 +1284,14 @@ class BackgroundDisplay internal constructor(
         if (response.getBoolean(Proto.SECURE)) {
             previousLabels = emptySet()
             // l10n:keep agent screen protocol
-            val text = "屏幕 $id · 后台屏 · 应用隐藏了无障碍内容，已交还用户" + switched
+            val text = "Screen $id · background screen · The app hid its accessibility content; handed back to the user" + switched
             return@commitObservation ScreenSnapshot(id, text, appLabel, pkg, hidden = true, readPackages = setOf(pkg))
                 .also { rememberRuntime(it, response, emptyList(), target) }
         }
         if (response.getBoolean(Proto.FRAME_NOT_READY)) {
             previousLabels = emptySet()
             // l10n:keep agent screen protocol
-            val text = "屏幕 $id · 后台屏\n" + Reasons.of("frameNotReady") + switched
+            val text = "Screen $id · background screen\n" + Reasons.of("frameNotReady") + switched
             return@commitObservation ScreenSnapshot(id, text, appLabel, pkg, secure = false, poorTree = true, readPackages = setOf(pkg))
                 .also { rememberRuntime(it, response, emptyList(), target) }
         }
@@ -1315,11 +1315,11 @@ class BackgroundDisplay internal constructor(
             treeComplete = response.get(Proto.TREE_COMPLETE) as? Boolean) + switched
         if (response.getBoolean(Proto.IMAGE_OMITTED)) {
             // l10n:keep agent screen protocol
-            text += "\n（本页含敏感输入或控件树未完整读取，已省略截图；可继续使用已脱敏的文字信息）"
+            text += "\n(This page contains sensitive input or the control tree was not fully read, so the screenshot was omitted; the redacted text information can still be used)"
         }
         if (response.getBoolean(Proto.IMAGE_UNAVAILABLE)) {
             // l10n:keep agent screen protocol
-            text += "\n提示：本次未取得可用截图，只有文字；不能使用 tap_xy 或 OCR。"
+            text += "\nNote: no usable screenshot was obtained this time, only text; tap_xy and OCR cannot be used."
         }
         val nativeText = text
         previousLabels = elements.map { it.label }.filter { it.isNotEmpty() }.toSet()
@@ -1340,10 +1340,10 @@ class BackgroundDisplay internal constructor(
         coordinateOcrEpoch = ocrOnlyEpoch
         if (coordinate != null) {
             // l10n:keep agent coordinate protocol
-            text += "\n截图坐标范围：${coordinate.width}×${coordinate.height}像素；仅在本次实际收到这张截图时使用；原图有可读原生控件树时图龄上限为${ImageObservation.TTL_MS / 1_000}秒，否则为${ImageObservation.UNREADABLE_TTL_MS / 1_000}秒，均从原截图采集时刻起算；每张图只供一次坐标手势；点击按目标及当前授权判断是否确认，敏感目标、长按和滑动仍按现有规则确认。"
+            text += "\nScreenshot coordinate range: ${coordinate.width}×${coordinate.height} pixels; use only when this screenshot was actually received this time; when the original image has a readable native control tree, the image age limit is ${ImageObservation.TTL_MS / 1_000} seconds, otherwise ${ImageObservation.UNREADABLE_TTL_MS / 1_000} seconds, both counted from when the original screenshot was captured; each image allows only one coordinate gesture; whether a tap needs confirmation is judged by the target and current authorization, and sensitive targets, long presses, and swipes are still confirmed under the existing rules."
         } else if (image != null && coordinateSupported) {
             // l10n:keep agent coordinate protocol
-            text += "\n本次截图没有可用坐标凭据（窗口、隐私、几何或帧条件未满足）。请用元素操作或交给用户。"
+            text += "\nThis screenshot has no usable coordinate credential (window, privacy, geometry, or frame conditions were not met). Use element actions or hand it to the user."
         }
         val nativeOcrTargets = if (coordinate != null && localText != null) elements.mapNotNull { element ->
             val bounds = eligible[element.id] ?: return@mapNotNull null
@@ -1392,7 +1392,7 @@ class BackgroundDisplay internal constructor(
         scope?.stop === parentReadDeadlineStop && !caller.isInterrupted && mayUse() && !resourceIo.previewClosed()
 
     private fun readRuntimeResponse(invalidateOnFailure: Boolean = true, pixels: Boolean = false, allowPending: Boolean = false): Bundle? {
-        val target = currentTarget ?: throw IllegalStateException("后台屏还没有打开应用") // l10n:keep
+        val target = currentTarget ?: throw IllegalStateException("No app has been opened on the background screen yet") // l10n:keep
         val request = Bundle().apply {
             putString(Proto.OP, Proto.OP_OBSERVE); putString(Proto.OWNER, ownerToken)
             putTarget(this, target); putOpened(this)
@@ -1551,18 +1551,18 @@ class BackgroundDisplay internal constructor(
     private fun shownNote(shown: PhoneAppIdentity, appLabel: String?, placement: String?): String {
         val opened = openedTarget ?: return ""
         if (opened.packageName == shown.packageName) return ""
-        val name = appLabel?.let { "「$it」（${shown.packageName}）" } ?: shown.packageName
+        val name = appLabel?.let { "\"$it\" (${shown.packageName})" } ?: shown.packageName
         // l10n:keep agent target identity
-        return "\n注意：后台屏上现在是$name，不是当初打开的 ${opened.packageName}" + placementNote(placement) +
+        return "\nNote: the background screen now shows $name, not the ${opened.packageName} that was opened originally" + placementNote(placement) +
             // l10n:keep agent target identity
-            "。上面的内容和元素属于现在这个应用，操作按它自己的规则确认。"
+            ". The content and elements above belong to the current app, and actions are confirmed under its own rules."
     }
 
     private fun placementNote(placement: String?): String = when (placement) {
         // l10n:keep agent target identity
-        "leftDisplay" -> "；${openedTarget?.packageName} 已离开后台屏，现在在主屏上（可能已在主屏运行，或不支持在后台屏运行），可改在主屏操作，或请用户在主屏关掉它后重新打开"
+        "leftDisplay" -> "; ${openedTarget?.packageName} has left the background screen and is now on the main screen (it may already be running there, or may not support running on the background screen); operate on the main screen instead, or ask the user to close it on the main screen and then open it again"
         // l10n:keep agent target identity
-        "closed" -> "；${openedTarget?.packageName} 已经退出，需要时重新打开"
+        "closed" -> "; ${openedTarget?.packageName} has exited; reopen it when needed"
         else -> ""
     }
 
@@ -1580,9 +1580,9 @@ class BackgroundDisplay internal constructor(
         val id = "b${++counter}"
         previousLabels = emptySet()
         // l10n:keep agent target identity
-        ScreenSnapshot(id, "屏幕 $id · 后台屏 · 现在没有应用界面" + placementNote(response.getString(Proto.SHOWN_NOTE)) +
+        ScreenSnapshot(id, "Screen $id · background screen · There is no app interface now" + placementNote(response.getString(Proto.SHOWN_NOTE)) +
             // l10n:keep agent target identity
-            "。可以用 open 重新打开应用。", null, null).also { rememberRuntime(it, response, emptyList(), null) }
+            ". You can use open to reopen the app.", null, null).also { rememberRuntime(it, response, emptyList(), null) }
     }
 
     private fun idleSnapshot(): ScreenSnapshot {
@@ -1591,12 +1591,12 @@ class BackgroundDisplay internal constructor(
         coordinateImage.clear()
         val id = "b${++counter}"
         // l10n:keep agent screen protocol
-        return ScreenSnapshot(id, "屏幕 $id · 后台屏 · 空闲，用 open 打开应用", null, null).also {
+        return ScreenSnapshot(id, "Screen $id · background screen · Idle; use open to open an app", null, null).also {
             latest = Observation(BackgroundRuntime.frame(it, emptyList(), false, 0, null, null), emptyList(), null)
         }
     }
     companion object {
         // l10n:keep agent coordinate protocol
-        private const val COORDINATE_UNKNOWN = "后台坐标请求未获得可信回执，可能已产生作用。请用 screen(background:true) 核对后台屏，不要直接重试。"
+        private const val COORDINATE_UNKNOWN = "The background coordinate request received no trusted receipt and may already have taken effect. Check the background screen with screen(background:true); do not retry directly."
     }
 }

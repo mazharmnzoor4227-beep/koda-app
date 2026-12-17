@@ -145,3 +145,17 @@ jobs:
             ${{ steps.assets.outputs.out }}/${{ steps.assets.outputs.apk }}
             ${{ steps.assets.outputs.out }}/SHA256SUMS
           retention-days: 30
+
+      - name: Publish GitHub Release for in-app update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          out="${{ steps.assets.outputs.out }}"
+          apk="${{ steps.assets.outputs.apk }}"
+          if gh release view "v$VERSION_NAME" >/dev/null 2>&1; then
+            gh release upload "v$VERSION_NAME" "$out/$apk" "$out/SHA256SUMS" --clobber
+          else
+            gh release create "v$VERSION_NAME" "$out/$apk" "$out/SHA256SUMS" --title "KODA $VERSION_NAME" --notes "KODA $VERSION_NAME test build. Install over the previous version; data stays."
+          fi

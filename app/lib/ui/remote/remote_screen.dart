@@ -257,7 +257,7 @@ class _AccountCard extends ConsumerWidget {
       final available = ref.watch(relayBackendProvider).available;
       final server = account.server;
       return SettingsSection(
-        title: 'DSH Remote',
+        title: 'KODA Remote',
         // The credit's link takes taps in the margin below it, so it carries it.
         margin: available ? RelayCredit.sectionMargin : kSettingsGroupMargin,
         footer: available
@@ -275,7 +275,7 @@ class _AccountCard extends ConsumerWidget {
       title: Text(user.displayName),
       subtitle: Text(
         [
-          'DSH Remote',
+          'KODA Remote',
           if (user.provider case final p?) _providerName(p),
           // A self-hosted server is worth naming; the official one goes without.
           if (account.server.isNotEmpty && account.server != 'dsh.r2049.cn') account.server,
@@ -552,7 +552,7 @@ class _RelayHostsSection extends ConsumerWidget {
     final active = ref.watch(activeHostProvider);
     final notifier = ref.read(relayAccountProvider.notifier);
     return SettingsSection(
-      title: 'DSH Remote',
+      title: 'KODA Remote',
       footer: account.hostsFailed && account.hosts.isNotEmpty
           ? Text(l10n.remoteErrRefreshHosts, style: TextStyle(color: DshColors.of(context).danger))
           : account.hosts.length > 1

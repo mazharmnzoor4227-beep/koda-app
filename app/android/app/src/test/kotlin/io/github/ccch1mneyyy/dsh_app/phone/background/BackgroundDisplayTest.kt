@@ -319,7 +319,7 @@ class BackgroundDisplayTest {
         for (key in PhoneAction.GlobalKey.entries - PhoneAction.GlobalKey.BACK) {
             val result = display.perform(PhoneAction.Key("b1", key))
             assertFalse(key.name, result.ok)
-            assertEquals("后台屏不支持该系统键，未执行；请用返回或打开指定应用", result.message)
+            assertEquals("The background screen does not support that system key, so nothing was executed; use Back or open a specific app", result.message)
         }
     }
 }

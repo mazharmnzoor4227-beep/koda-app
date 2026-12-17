@@ -61,12 +61,12 @@ class PhoneEngineExitTest {
         override fun collect(screenId: String, listElementId: Int, maxPages: Int, until: String?): CollectResult {
             synchronized(workerThreads) { workerThreads += Thread.currentThread().name }
             for (page in 1..maxPages) {
-                if (Thread.currentThread().isInterrupted) return CollectResult(emptyList(), page - 1, "已停止", null)
+                if (Thread.currentThread().isInterrupted) return CollectResult(emptyList(), page - 1, "Stopped", null)
                 scrolls.incrementAndGet()
                 scrolling.countDown()
                 CountDownLatch(1).await() // Engine stop interrupts the in-flight page.
             }
-            return CollectResult(listOf("item"), maxPages, "达到页数上限", null)
+            return CollectResult(listOf("item"), maxPages, "Reached the page limit", null)
         }
         override fun target(screenId: String, elementId: Int): TargetInfo? = null
         override fun perform(action: PhoneAction) = error("unexpected action")

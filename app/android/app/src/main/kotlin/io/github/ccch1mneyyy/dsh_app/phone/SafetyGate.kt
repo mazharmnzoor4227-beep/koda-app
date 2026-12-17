@@ -10,9 +10,9 @@ data class PhonePolicies(
     val confirmEveryWritePackages: List<String> = SafetyRules.DEFAULT_CONFIRM_EVERY_WRITE,
     val confirmMode: ConfirmMode = ConfirmMode.ASK,
     val unlocks: PhoneUnlocks = PhoneUnlocks(),
-    /** 始终允许: the master switch for [alwaysAllowPackages]. Off by default. */
+    /** Always allow: the master switch for [alwaysAllowPackages]. Off by default. */
     val alwaysAllowEnabled: Boolean = false,
-    /** 始终允许的 App: set only from 设置 › 手机操控 › 始终允许, never from a confirmation. */
+    /** Always-allow apps: set only from Settings › Phone control › Always allow, never from a confirmation. */
     val alwaysAllowPackages: List<String> = emptyList(),
     /** Allows local dismissal of known ordinary prompts during a wait. */
     val autoDismissEnabled: Boolean = true,
@@ -54,7 +54,7 @@ data class PhonePolicies(
 }
 
 /**
- * 解除限制: hard rules the person lifted one by one, at their own risk, behind a confirmation
+ * Lifted restrictions: hard rules the person lifted one by one, at their own risk, behind a confirmation
  * page in the app. Each is off by default, and anything missing or unreadable reads as off: a
  * value that isn't a boolean keeps [base]'s, and stored policies are read on top of the
  * defaults. Changed only by a `setPolicies` that names it (the app sends nothing else with it).
@@ -64,7 +64,7 @@ data class PhoneUnlocks(
     val systemPages: Boolean = false,
     /** Password, verification-code and payment-code inputs. Typed values never reach a log. */
     val secretFields: Boolean = false,
-    /** DSH Go's own screens (not its overlay, which the screen reader never sees). */
+    /** KODA's own screens (not its overlay, which the screen reader never sees). */
     val ownApp: Boolean = false,
 ) {
     val any: Boolean get() = systemPages || secretFields || ownApp
@@ -97,10 +97,10 @@ data class PhoneUnlocks(
  * those are where one wrong tap costs money or an account, and what prompt injection aims at.
  */
 enum class ConfirmMode(val wire: String) {
-    /** 每次都询问 (default): first step in each app, sensitive words, every-write apps, tap_xy. */
+    /** Ask every time (default): first step in each app, sensitive words, every-write apps, tap_xy. */
     ASK("ask"),
 
-    /** 本轮允许 = 本轮不再询问: the same 本轮允许 button waives the rest of this turn. */
+    /** Allow for this task = do not ask again this turn: the same button waives the rest of this turn. */
     TASK("task"),
 
     /** Confirmation waiver; hard rules still apply. */
@@ -118,7 +118,7 @@ enum class ConfirmMode(val wire: String) {
  */
 object SafetyRules {
     const val OWN_PACKAGE = "io.github.ccch1mneyyy.dsh_app"
-    internal const val OWN_APP_NO_PAGING = "这是 DSH 自己的界面，只读当前这一页，不翻页。" // l10n:keep agent result
+    internal const val OWN_APP_NO_PAGING = "This is KODA's own interface; read only this page, do not page through it." // l10n:keep agent result
     internal fun isOwnCollectPackage(pkg: String?, installedPackage: String): Boolean =
         pkg == OWN_PACKAGE || pkg == installedPackage
 
@@ -171,23 +171,28 @@ object SafetyRules {
 
     fun isSystemPackage(pkg: String?): Boolean = pkg != null && pkg in SYSTEM_PACKAGES
 
-    /** Banks, brokers, payment: neither read nor write by default. Wrong guesses just never match. */
+    /** Pakistani banks and wallets: neither read nor write by default. Wrong guesses just never match. */
     val DEFAULT_DENY = listOf(
-        // payment
-        "com.eg.android.AlipayGphone", "com.unionpay", "com.chinatelecom.bestpayclient", "com.jd.jrapp",
-        "cn.gov.pbc.dcep", "com.paypal.android.p2pmobile", "com.mybank.android.phone", "com.webank.wemoney",
-        // banks
-        "com.icbc", "com.chinamworld.main", "com.android.bankabc", "com.chinamworld.bocmbci", "com.bankcomm.Bankcomm",
-        "cmb.pb", "com.cmbchina.ccd.pluto.cmbActivity", "com.yitong.mbank.psbc", "cn.com.spdb.mobilebank.per",
-        "cn.com.cmbc.newmbank", "com.ecitic.bank.mobile", "com.cebbank.mobile.cemb", "com.pingan.paces.ccms",
-        "com.cgbchina.xpt", "com.bankofbeijing.mobilebanking",
-        // brokers
-        "com.hexin.plat.android", "com.eastmoney.android.berlin", "com.lphtsccft", "com.xueqiu.android",
-        "cn.futu.trader", "com.tigerbrokers.stock",
+        // wallets / payments (Pakistan)
+        "pk.com.telenor.phoenix", // Easypaisa
+        "com.techlogix.mobilinkcustomer", // JazzCash
+        "com.sadapay.app", "com.nayapay.app", "com.zindigi.app",
+        "com.upaisa.app", "pk.com.ufone.upaisa",
+        "com.paypal.android.p2pmobile",
+        // banks (Pakistan)
+        "com.hbl.android.hblmobilebanking", "com.hbl.hblmobile",
+        "com.meezanbank.mobilebanking", "com.ubl.digital",
+        "com.mcb.mobilebanking", "com.abl.mobilebanking",
+        "com.bankalfalah.mobilebanking", "com.faysalbank.mobilebanking",
+        "com.askaribank.mobilebanking", "com.nbp.mobilebanking",
+        "com.standardchartered.mobilebanking.pk", "com.hsbc.hsbcbankpk",
+        "com.jsbank.mobilebanking", "com.silkbank.mobilebanking",
+        "com.soneri.mobilebanking", "com.bop.mobilebanking",
+        "com.finca.mobilebanking", "com.khushhalibank.mobilebanking",
     )
 
-    /** WeChat: readable, every write confirmed. */
-    val DEFAULT_CONFIRM_EVERY_WRITE = listOf("com.tencent.mm")
+    /** WhatsApp: readable, every write confirmed. */
+    val DEFAULT_CONFIRM_EVERY_WRITE = listOf("com.whatsapp", "com.whatsapp.w4b")
 
     fun quoteText(text: String, max: Int = 60): String {
         val t = text.replace('\n', ' ').trim()
@@ -219,9 +224,9 @@ class SafetyGate(
             val request: ConfirmRequest,
             val packageName: String?,
             val reason: String,
-            /** This step only: no 本轮允许 offer. */
+            /** This step only: no allow-for-this-task offer. */
             internal val onlyOnce: Boolean = false,
-            /** 本轮 allow key (app + kind); null when this question offers no round grant. */
+            /** This-task allow key (app + kind); null when this question offers no round grant. */
             internal val grant: String? = null,
         ) : Verdict
     }
@@ -234,7 +239,7 @@ class SafetyGate(
     }
 
     // l10n:keep agent safety result
-    fun labelOf(pkg: String?, appLabel: String?) = appLabel ?: pkg ?: "当前应用"
+    fun labelOf(pkg: String?, appLabel: String?) = appLabel ?: pkg ?: "current app"
 
     /** Reads (screen, collect, the screen attached to results): own app and deny list refuse. */
     fun checkRead(pkg: String?, appLabel: String?): Verdict.Refuse? = checkRead(policies(), pkg, appLabel)
@@ -253,7 +258,7 @@ class SafetyGate(
     fun checkOpen(pkg: String, appLabel: String?): Verdict.Refuse? {
         val p = policies()
         // l10n:keep agent safety result
-        if (isOwnPackage(pkg) && !p.unlocks.ownApp) return Verdict.Refuse("DSH 自己不需要用 open 打开。", "own-app")
+        if (isOwnPackage(pkg) && !p.unlocks.ownApp) return Verdict.Refuse("KODA does not need to open itself.", "own-app")
         if (pkg in p.denyPackages) return Verdict.Refuse(denied(labelOf(pkg, appLabel)), "deny-list")
         return null
     }
@@ -274,7 +279,7 @@ class SafetyGate(
         val shown = pending.entries.joinToString("\n") { (pkg, label) ->
             if (label.isNullOrBlank() || label == pkg) pkg else "${SafetyRules.quoteText(label)} · $pkg"
         }
-        val sentence = uiText.get("phone_confirm_plan_apps", "允许 DSH 在本任务中操作以下应用？\n%1\$s", shown) // l10n:keep test default
+        val sentence = uiText.get("phone_confirm_plan_apps", "Allow KODA to operate these apps during this task?\n%1\$s", shown) // l10n:keep test default
         return Verdict.Confirm(ConfirmRequest(sentence, null, null, firstInApp = false,
             appPackages = pending.keys.toSet()), null, "first-in-app")
     }
@@ -313,12 +318,12 @@ class SafetyGate(
         if (kind == WriteKind.SCROLL) return Verdict.Allow
         if (SafetyRules.isSystemPackage(pkg) && !lifted.systemPages) {
             // l10n:keep agent safety result
-            return Verdict.Refuse("「$app」限制此操作。可继续读屏，列表可尝试 scroll。需点击或输入时用 handoff 交给用户。", "system-page")
+            return Verdict.Refuse("“$app” restricts this action. You can keep reading the screen, and lists can try scroll. Use handoff to give tapping or typing to the user.", "system-page")
         }
         val secret = SafetyRules.isSecretTarget(target)
         if (secret && !lifted.secretFields) {
             // l10n:keep agent safety result
-            return Verdict.Refuse("密码 / 验证码 / 支付框不代填也不代点。请 handoff 让用户输入。", "secret-field")
+            return Verdict.Refuse("Password / verification-code / payment fields are never filled or tapped for the user. Please handoff so the user can enter it.", "secret-field")
         }
         // Everything above is a hard rule (or one the person lifted); everything below only asks.
         val unreadableCoordinate = kind == WriteKind.TAP_XY && visual?.unreadable == true
@@ -348,15 +353,15 @@ class SafetyGate(
             (coordinate?.gesture ?: PhoneAction.CoordinateGesture.TAP) == PhoneAction.CoordinateGesture.TAP &&
             !everyWrite && word == null && pkg != null && tasks.isApproved(pkg)
         if (!retryOnce && !unreadableCoordinate && (waived(p) || approvedCoordinate || (!forceOnce && roundGranted(p, pkg, reason)))) return Verdict.Allow
-        val actionApp = appLabel ?: pkg ?: uiText.get("phone_current_app", "当前应用") // l10n:keep test default
+        val actionApp = appLabel ?: pkg ?: uiText.get("phone_current_app", "current app") // l10n:keep test default
         val action = describe(kind, target, actionApp, if (secret) SafetyRules.MASK else typed, submit, point, coordinate, inputApplied) +
             if (kind == WriteKind.TAP_XY && screen == PhoneScreen.BACKGROUND)
-                uiText.get("phone_confirm_background_coordinate", "。这是最近后台截图的位置，请核对目标。此确认卡不含原截图。") else "" // l10n:keep test default
+                uiText.get("phone_confirm_background_coordinate", ". This is a location in the latest background screenshot. Check the target. This confirmation does not contain the original image.") else "" // l10n:keep test default
         if (retryOnce) return confirmationOnce(action, pkg, appLabel, reason)
         if (unreadableCoordinate) return confirmationOnce(
-            uiText.get("phone_confirm_unreadable_coordinate", "这是读不到内容的页面上的坐标手势。%1\$s", action), // l10n:keep test default
+            uiText.get("phone_confirm_unreadable_coordinate", "This is a coordinate gesture on a page whose content cannot be read. %1\$s", action), // l10n:keep test default
             pkg, appLabel, "tap_xy")
-        val sentence = if (reason == "first-in-app") uiText.get("phone_confirm_first_app", "允许 DSH 在本任务中操作「%1\$s」？第一步：%2\$s", actionApp, action) else action // l10n:keep test default
+        val sentence = if (reason == "first-in-app") uiText.get("phone_confirm_first_app", "Allow KODA to control “%1\$s” for this task? First step: %2\$s", actionApp, action) else action // l10n:keep test default
         return Verdict.Confirm(
             ConfirmRequest(sentence = sentence, appLabel = appLabel ?: pkg, packageName = pkg, firstInApp = firstInApp),
             pkg,
@@ -365,7 +370,7 @@ class SafetyGate(
         )
     }
 
-    /** 本轮 → 始终: either grant answers without asking. */
+    /** This task → always: either grant answers without asking. */
     private fun roundGranted(p: PhonePolicies, pkg: String?, reason: String): Boolean =
         tasks.hasGrant(pkg, reason) || (p.alwaysAllowEnabled && pkg != null && pkg in p.alwaysAllowPackages)
 
@@ -396,19 +401,19 @@ class SafetyGate(
         if (waived() || tasks.isApproved(visualScope.packageName) || tasks.hasVisualGrant(owner, visualScope)) return Verdict.Allow
         val app = labelOf(visualScope.packageName, t.appLabel)
         val sentence = if (visualScope.screen == PhoneScreen.MAIN)
-            uiText.get("phone_confirm_visual_main", "允许本任务在「%1\$s」当前窗口内，对明确识别的普通目标使用截图点击？未知或敏感目标仍逐次确认。", app) // l10n:keep test default
-        else uiText.get("phone_confirm_visual_background", "允许本任务在「%1\$s」当前后台任务范围内，对明确识别的普通目标使用截图点击？未知或敏感目标仍逐次确认；本卡不含原截图。", app) // l10n:keep test default
+            uiText.get("phone_confirm_visual_main", "Allow this task to use screenshot taps on clearly identified ordinary targets in the current window of “%1\$s”? Unknown or sensitive targets still require individual confirmation.", app) // l10n:keep test default
+        else uiText.get("phone_confirm_visual_background", "Allow this task to use screenshot taps on clearly identified ordinary targets in the current background task scope of “%1\$s”? Unknown or sensitive targets still require individual confirmation. This card does not include the original screenshot.", app) // l10n:keep test default
         return Verdict.Confirm(ConfirmRequest(sentence, t.appLabel ?: t.packageName, t.packageName,
             firstInApp = false, allowRound = false, visualScope = visualScope), t.packageName, "first-visual")
     }
 
-    /** Nothing more to ask: 始终免确认, or 本任务免确认 already granted for this task. */
+    /** Nothing more to ask: always-allow confirmation waiver, or this-task waiver already granted. */
     fun waived(p: PhonePolicies = policies()): Boolean =
         p.confirmMode == ConfirmMode.ALWAYS || (p.confirmMode == ConfirmMode.TASK && tasks.isWaived)
 
     /**
      * A plain confirmation the core needs outside [checkWrite] (moving an app to the background
-     * screen, or an unknown intent handler). 本轮允许 answers the same app and kind for this turn.
+     * screen, or an unknown intent handler). Allow-for-this-task answers the same app and kind for this turn.
      */
     fun confirmation(sentence: String, pkg: String?, appLabel: String?, reason: String,
                      acceptAppGrant: Boolean = false): Verdict {
@@ -436,18 +441,18 @@ class SafetyGate(
     }
 
     private fun ask(v: Verdict.Confirm, scope: SerialWorker.Scope, admittedOwner: PhoneTasks.Owner?): Result {
-        val g = gate() ?: return Result.No(PhoneTasks.NO_CONFIRM_MESSAGE + "。", "refused:no-gate")
+        val g = gate() ?: return Result.No(PhoneTasks.NO_CONFIRM_MESSAGE + ".", "refused:no-gate")
         val owner = admittedOwner ?: tasks.activeOwner() ?: return stopped()
         val decision = scope.userWait { g.confirm(v.request.copy(owner = owner)) }
         // A real tap is not authority over a task that replaced the one being asked about.
         if (!tasks.isCurrent(owner)) return stopped()
         if (v.onlyOnce && decision != Decision.ALLOW_ONCE && decision != Decision.DENY && decision != Decision.TIMEOUT &&
             decision != Decision.STOP && decision != Decision.UNAVAILABLE)
-            return Result.No("确认返回了本请求不提供的权限，未继续操作；不要自动重试。", "denied") // l10n:keep
+            return Result.No("The confirmation returned a permission this request did not offer, so the action was not continued; do not retry automatically.", "denied") // l10n:keep
         if (v.request.visualScope != null && decision == Decision.ALLOW_APP_FOR_TASK)
-            return Result.No("确认返回了本请求不提供的权限，未继续操作；不要自动重试。", "denied") // l10n:keep
+            return Result.No("The confirmation returned a permission this request did not offer, so the action was not continued; do not retry automatically.", "denied") // l10n:keep
         if (v.request.appPackages.isNotEmpty() && decision in setOf(Decision.ALLOW_ONCE, Decision.ALLOW_VISUAL_FOR_TASK))
-            return Result.No("确认返回了本请求不提供的权限，未继续操作；不要自动重试。", "denied") // l10n:keep
+            return Result.No("The confirmation returned a permission this request did not offer, so the action was not continued; do not retry automatically.", "denied") // l10n:keep
         return when (decision) {
             Decision.ALLOW_VISUAL_FOR_TASK -> {
                 val visual = v.request.visualScope
@@ -463,20 +468,20 @@ class SafetyGate(
                 if (tasks.confirmIfCurrent(owner, packages = approved, waiveTask = waive, grant = v.grant))
                     Result.Go("confirmed-app") else stopped()
             }
-            Decision.DENY -> Result.No(PhoneTasks.CANCELLED_MESSAGE + "。", "denied")
-            Decision.TIMEOUT -> Result.No("确认等待已超时，用户尚未回应；这条手机动作没有执行。请先告知用户，等待其回应后再继续。", "denied") // l10n:keep agent confirmation result
+            Decision.DENY -> Result.No(PhoneTasks.CANCELLED_MESSAGE + ".", "denied")
+            Decision.TIMEOUT -> Result.No("The confirmation wait timed out and the user has not responded yet; this phone action was not executed. Tell the user first and wait for their response before continuing.", "denied") // l10n:keep agent confirmation result
             Decision.STOP -> {
-                tasks.stopIfCurrent(owner, "用户在确认时选择了停止")
-                Result.No(PhoneTasks.STOPPED_MESSAGE + "。", "stopped")
+                tasks.stopIfCurrent(owner, "The user chose to stop at the confirmation")
+                Result.No(PhoneTasks.STOPPED_MESSAGE + ".", "stopped")
             }
-            Decision.UNAVAILABLE -> Result.No(PhoneTasks.NO_CONFIRM_MESSAGE + "。", "refused:no-gate")
+            Decision.UNAVAILABLE -> Result.No(PhoneTasks.NO_CONFIRM_MESSAGE + ".", "refused:no-gate")
         }
     }
 
-    private fun stopped() = Result.No(PhoneTasks.STOPPED_MESSAGE + "。", "stopped")
+    private fun stopped() = Result.No(PhoneTasks.STOPPED_MESSAGE + ".", "stopped")
 
     /**
-     * The screen the model gets back: replaced by a one-line refusal for DSH itself, deny-listed
+     * The screen the model gets back: replaced by a one-line refusal for KODA itself, deny-listed
      * apps and hidden accessibility content. Native card/ID text still withholds the image.
      * OCR masking is qualified separately, only for its exact returned text and encoded frame.
      */
@@ -490,33 +495,33 @@ class SafetyGate(
             s.packageName != null && s.packageName in p.denyPackages -> denied(labelOf(s.packageName, s.appLabel))
             sourceRefusal != null -> sourceRefusal.message
             // l10n:keep agent safety result
-            s.hidden -> "当前应用隐藏了无障碍内容，无法读取或操作。请 handoff。"
+            s.hidden -> "The current app has hidden its accessibility content, so it cannot be read or operated. Please handoff."
             s.ocrPublication != null && !s.ocrPublication.matches(s) ->
                 // l10n:keep agent safety result
-                return withoutVisual(s, "本机识别的屏幕、文字或图片来源已变化，未保留视觉操作；请重新观察。")
+                return withoutVisual(s, "The on-device recognized screen, text or image source has changed, so no visual action was kept; please observe again.")
             s.secure -> return withoutVisual(s, SCREENSHOT_BLOCKED)
             s.image != null && s.imageReadPackages.any { checkRead(p, it, null) != null } ->
                 // l10n:keep agent safety result
-                return withoutVisual(s, "提示：截图范围包含当前不允许读取的应用，这次没有附截图。")
+                return withoutVisual(s, "Note: the screenshot area includes an app that may not be read right now, so no screenshot was attached this time.")
             s.image != null && s.ocrPublication?.let { it.requiresImageMask && !it.imageRedacted(s) } == true ->
                 // l10n:keep agent safety result
-                return withoutVisual(s, "本机识别涉及敏感文字，但未确认同帧遮罩，已省略截图和视觉操作。")
+                return withoutVisual(s, "On-device recognition involves sensitive text, but same-frame masking was not confirmed, so the screenshot and visual action were omitted.")
             // l10n:keep agent safety result
-            s.image != null && ("«银行卡" in imageText || "«身份证" in imageText) ->
+            s.image != null && ("«bank card" in imageText || "«ID card" in imageText) ->
                 // l10n:keep agent safety result
-                return withoutVisual(s, "提示：本屏有银行卡号或身份证号，这次没有附截图。")
+                return withoutVisual(s, "Note: this screen has a bank card or ID number, so no screenshot was attached this time.")
             else -> return s
         }
         val app = s.appLabel?.let { " · $it" } ?: ""
         // l10n:keep agent safety result
-        return s.copy(text = "屏幕 ${s.id}$app\n$refusal", image = null, imageMime = null, focus = null, ocrPublication = null)
+        return s.copy(text = "Screen ${s.id}$app\n$refusal", image = null, imageMime = null, focus = null, ocrPublication = null)
     }
 
     private fun withoutVisual(s: ScreenSnapshot, note: String): ScreenSnapshot {
         val text = when {
             s.ocrPublication == null -> s.text
             s.ocrPublication.sameText(s) -> s.ocrPublication.readOnlyText
-            else -> "屏幕 ${s.id}" // l10n:keep agent screen header
+            else -> "Screen ${s.id}" // l10n:keep agent screen header
         }
         return s.copy(text = if (text.endsWith(note)) text else text + "\n" + note,
             image = null, imageMime = null, ocrPublication = null,
@@ -524,34 +529,34 @@ class SafetyGate(
     }
 
     private fun describe(kind: WriteKind, t: TargetInfo?, app: String, typed: String?, submit: Boolean, point: Pair<Int, Int>?, coordinate: PhoneAction.TapXY?, inputApplied: Boolean = false): String {
-        val label = t?.label?.takeIf { it.isNotBlank() }?.let { SafetyRules.quoteText(it, 30) } ?: t?.role?.let(uiText::role) ?: uiText.get("phone_confirm_element", "元素") // l10n:keep test default
+        val label = t?.label?.takeIf { it.isNotBlank() }?.let { SafetyRules.quoteText(it, 30) } ?: t?.role?.let(uiText::role) ?: uiText.get("phone_confirm_element", "element") // l10n:keep test default
         if (kind == WriteKind.TYPE && submit && inputApplied) {
             val input = t?.inputLabel?.takeIf { it.isNotBlank() }?.let { SafetyRules.quoteText(it, 30) } ?: label
-            return uiText.get("phone_confirm_existing_submit", "文字已输入到「%1\$s」的「%2\$s」：\"%3\$s\"。仅发送 / 提交这些现有文字。", // l10n:keep test default
+            return uiText.get("phone_confirm_existing_submit", "“%3\$s” is already in “%2\$s” in “%1\$s”. Send / submit only that text", // l10n:keep test default
                 app, input, if (typed == SafetyRules.MASK) typed else SafetyRules.quoteText(typed ?: ""))
         }
         return when (kind) {
-            WriteKind.TAP -> uiText.get("phone_confirm_tap", "在「%1\$s」点「%2\$s」", app, label) // l10n:keep test default
-            WriteKind.LONG_TAP -> uiText.get("phone_confirm_long_tap", "在「%1\$s」长按「%2\$s」", app, label) // l10n:keep test default
-            WriteKind.TYPE -> uiText.get("phone_confirm_type", "在「%1\$s」的「%2\$s」输入：\"%3\$s\"", app, label, if (typed == SafetyRules.MASK) typed else SafetyRules.quoteText(typed ?: "")) + if (submit) uiText.get("phone_confirm_submit", "，然后发送 / 提交") else "" // l10n:keep test default
+            WriteKind.TAP -> uiText.get("phone_confirm_tap", "Tap “%2\$s” in “%1\$s”", app, label) // l10n:keep test default
+            WriteKind.LONG_TAP -> uiText.get("phone_confirm_long_tap", "Press and hold “%2\$s” in “%1\$s”", app, label) // l10n:keep test default
+            WriteKind.TYPE -> uiText.get("phone_confirm_type", "Type “%3\$s” in “%2\$s” in “%1\$s”", app, label, if (typed == SafetyRules.MASK) typed else SafetyRules.quoteText(typed ?: "")) + if (submit) uiText.get("phone_confirm_submit", ", then send / submit") else "" // l10n:keep test default
             WriteKind.TAP_XY -> when (coordinate?.gesture) {
-                PhoneAction.CoordinateGesture.LONG -> uiText.get("phone_confirm_coordinate_long", "在「%1\$s」长按截图位置 (%2\$s, %3\$s)", app, point?.first.toString(), point?.second.toString())
-                PhoneAction.CoordinateGesture.SWIPE -> uiText.get("phone_confirm_coordinate_swipe", "在「%1\$s」从 (%2\$d,%3\$d) 滑动到 (%4\$d,%5\$d)，%6\$d 毫秒", app, coordinate.x, coordinate.y, coordinate.x2 ?: -1, coordinate.y2 ?: -1, coordinate.durationMs)
-                else -> uiText.get("phone_confirm_tap_xy", "在「%1\$s」点截图上的位置 (%2\$s, %3\$s)", app, point?.first.toString(), point?.second.toString())
+                PhoneAction.CoordinateGesture.LONG -> uiText.get("phone_confirm_coordinate_long", "Long press (%2\$s, %3\$s) on the screenshot in “%1\$s”", app, point?.first.toString(), point?.second.toString())
+                PhoneAction.CoordinateGesture.SWIPE -> uiText.get("phone_confirm_coordinate_swipe", "Swipe from (%2\$d,%3\$d) to (%4\$d,%5\$d) in “%1\$s”, for %6\$d ms", app, coordinate.x, coordinate.y, coordinate.x2 ?: -1, coordinate.y2 ?: -1, coordinate.durationMs)
+                else -> uiText.get("phone_confirm_tap_xy", "Tap (%2\$s, %3\$s) on the screenshot in “%1\$s”", app, point?.first.toString(), point?.second.toString())
             } // l10n:keep test defaults
-            WriteKind.SCROLL -> uiText.get("phone_confirm_scroll", "在「%1\$s」滚动", app) // l10n:keep test default
-            WriteKind.KEY -> uiText.get("phone_confirm_key", "按系统键") // l10n:keep test default
+            WriteKind.SCROLL -> uiText.get("phone_confirm_scroll", "Scroll in “%1\$s”", app) // l10n:keep test default
+            WriteKind.KEY -> uiText.get("phone_confirm_key", "Press a system key") // l10n:keep test default
         }
     }
 
     companion object {
         // l10n:keep agent screenshot result
-        private const val SCREENSHOT_BLOCKED = "提示：这个窗口禁止截屏，只有文字，没有截图；不能使用 tap_xy 或 OCR。"
+        private const val SCREENSHOT_BLOCKED = "Note: this window forbids screenshots, so there is text only and no screenshot; tap_xy and OCR cannot be used."
         // l10n:keep agent safety result
-        private const val OWN_WRITE = "这是 DSH 自己的界面，不操作。" // l10n:keep agent safety result
-        const val OWN_APP = "这是 DSH 自己的界面，不读取也不操作。"
+        private const val OWN_WRITE = "This is KODA's own interface; do not operate it." // l10n:keep agent safety result
+        const val OWN_APP = "This is KODA's own interface; do not read or operate it."
         fun denied(app: String) =
             // l10n:keep agent safety result
-            "「$app」默认不碰（银行、券商、支付类）。要用就 handoff 给用户，或让用户在 设置 → 手机操控 → 应用名单 里解除。"
+            "“$app” is not touched by default (banking, brokerage and payment apps). Use handoff to give it to the user, or have the user lift this in Settings → Phone control → App rules."
     }
 }

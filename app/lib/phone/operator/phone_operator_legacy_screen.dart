@@ -3,15 +3,16 @@ part of 'phone_operator_legacy.dart';
 // l10n:keep-begin native ScreenFormat fields and model result reasons
 // Only public, policy-filtered ScreenFormat/BackgroundTree rows are available here.
 // ScreenFormat uses one delimiter throughout the header. BackgroundTree still uses spaced dots.
-final _header = RegExp(r'^屏幕 ([sb]\d+)( · |·)(?:.*\2)?(?:横屏|竖屏)\2(?:键盘弹出|键盘收起|键盘状态未知)\2共 (\d+) 项(（歧义原文加引号）)?$');
-final _headerStart = RegExp(r'^屏幕 [sb]\d+(?: · |·)');
-final _backgroundHeaderTail = RegExp(r' · (?:横屏|竖屏) · (?:键盘弹出|键盘收起|键盘状态未知) · 共 \d+ 项(?:（歧义原文加引号）)?$');
+final _header = RegExp(r'^(?:Screen|屏幕) ([sb]\d+)( · |·)(?:.*\2)?(?:landscape|portrait|横屏|竖屏)\2(?:keyboard shown|keyboard hidden|keyboard state unknown|键盘弹出|键盘收起|键盘状态未知)\2(?:共 )?(\d+)(?: items| 项)( \(ambiguous text quoted\)|（歧义原文加引号）)?$');
+final _headerStart = RegExp(r'^(?:Screen|屏幕) [sb]\d+(?: · |·)');
+final _backgroundHeaderTail = RegExp(r' · (?:landscape|portrait|横屏|竖屏) · (?:keyboard shown|keyboard hidden|keyboard state unknown|键盘弹出|键盘收起|键盘状态未知) · (?:共 )?\d+(?: items| 项)(?: \(ambiguous text quoted\)|（歧义原文加引号）)?$');
 final _bareCarriageReturn = RegExp(r'\r(?!\n)');
-final _delta = RegExp(r'^（(?:与 [sb]\d+ 相同，编号不变|(?:只列变化|变化摘要)：其余 \d+ 项与 [sb]\d+ 相同，编号不变)）$');
+final _delta = RegExp(r'^(?:\((?:same as [sb]\d+, ids unchanged|change summary: the other \d+ items are the same as [sb]\d+, ids unchanged)\)|（(?:与 [sb]\d+ 相同，编号不变|(?:只列变化|变化摘要)：其余 \d+ 项与 [sb]\d+ 相同，编号不变)）)$');
 // LocalOcrVisual appends same-capture visual records after the counted native rows.
-const _numberedOcr = '本机文字区域（方括号编号可用于 tap，仍走原坐标确认；V 行只读，文字不证明页面完整或目标可点击）：';
-final _readOnlyOcr = RegExp(r'^本机文字区域（截图像素 \d+×\d+）：V 编号不是 tap 的原生 id；坐标仅供 tap_xy，仍须原有确认。文字不证明完整、安全或可点击。$');
-bool _ocrHeader(String line) => line == _numberedOcr || _readOnlyOcr.hasMatch(line);
+const _numberedOcr = 'On-device text regions (bracket ids can be used for tap, still with the usual coordinate confirmation; V rows are read-only, text does not prove the page is complete or a target is tappable):';
+const _numberedOcrLegacy = '本机文字区域（方括号编号可用于 tap，仍走原坐标确认；V 行只读，文字不证明页面完整或目标可点击）：';
+final _readOnlyOcr = RegExp(r'^(?:On-device text regions \(screenshot pixels \d+×\d+\): V ids are not native tap ids; coordinates are only for tap_xy and still need the usual confirmation\. Text does not prove completeness, safety, or tappability\.|本机文字区域（截图像素 \d+×\d+）：V 编号不是 tap 的原生 id；坐标仅供 tap_xy，仍须原有确认。文字不证明完整、安全或可点击。)$');
+bool _ocrHeader(String line) => line == _numberedOcr || line == _numberedOcrLegacy || _readOnlyOcr.hasMatch(line);
 
 bool _ambiguousHeaders(List<String> lines) {
   final first = lines.indexWhere(_headerStart.hasMatch);
@@ -20,12 +21,14 @@ bool _ambiguousHeaders(List<String> lines) {
 
 bool _protectedScreen(String text) {
   final unreadable = RegExp(
-    r'(?:^|\n)屏幕 [sb]\d+[^\n]*\n(?:安全窗口（禁止截屏 / 读取）。要操作请 handoff。|当前应用隐藏了无障碍内容，无法读取或操作。请 handoff。)(?:$|\n)',
+    r'(?:^|\n)(?:Screen|屏幕) [sb]\d+[^\n]*\n(?:Secure window \(screenshots / reading forbidden\)\. Use handoff to operate\.|The current app has hidden its accessibility content and cannot be read or operated\. Use handoff\.|安全窗口（禁止截屏 / 读取）。要操作请 handoff。|当前应用隐藏了无障碍内容，无法读取或操作。请 handoff。)(?:$|\n)',
   ).hasMatch(text);
   final protected =
+      text.contains('\nNote: This is a system permission / security page; KODA only looks and does not operate it. Use handoff to give it to the user if needed.') ||
       text.contains('\n提示：这是系统权限 / 安全相关页面，DSH 只看不操作；需要的话用 handoff 交给用户。') ||
+      text.contains('\nNote: You can keep reading the Screen and try scroll on Lists.') ||
       text.contains('\n提示：可继续读屏，列表可尝试 scroll。需点击或输入时用 handoff 交给用户。') ||
-      RegExp(r'(?:^|\n)屏幕 b\d+ · 后台屏 · (?:受保护页面（支付或密码）|应用隐藏了无障碍内容)，已交还用户(?:$|\n)').hasMatch(text);
+      RegExp(r'(?:^|\n)(?:Screen b\d+ · background screen · (?:protected page \(payment or password\)|the app hid its accessibility content), handed back to the user|屏幕 b\d+ · 后台屏 · (?:受保护页面（支付或密码）|应用隐藏了无障碍内容)，已交还用户)(?:$|\n)').hasMatch(text);
   return unreadable || protected;
 }
 
@@ -56,7 +59,7 @@ class _OcrAppendix {
 
   bool readLine(String line) {
     if (line.isEmpty) return true;
-    if (line == '文字识别列表已截断，结果不完整；不能据此证明页面安全。') {
+    if (line == 'Text recognition list truncated, result incomplete; this cannot prove the page is safe.' || line == '文字识别列表已截断，结果不完整；不能据此证明页面安全。') {
       truncated = true;
       return true;
     }
@@ -151,7 +154,7 @@ class _Frame extends PhoneOperatorScreen {
       if (_bareCarriageReturn.hasMatch(raw)) rawBackground = raw;
     }
     final rows = <PhoneOperatorElement>[];
-    final identity = [body.first.substring('屏幕 $id'.length)];
+    final identity = [body.first.substring(body.first.indexOf(id) + id.length)];
     final count = int.tryParse(header[3]!);
     _OcrAppendix? ocr;
     var backgroundStatuses = 0;
@@ -168,9 +171,9 @@ class _Frame extends PhoneOperatorScreen {
       }
       final trimmed = line.trimLeft();
       // Only one exact native status can prove completeness. OCR and labels cannot supply it.
-      if (background && trimmed.startsWith('（树扫描')) {
+      if (background && (trimmed.startsWith('(tree scan') || trimmed.startsWith('（树扫描'))) {
         backgroundStatuses++;
-        if (line == '（树扫描完整；已读元素全列出）' && rows.length == count) backgroundComplete = true;
+        if ((line == '(tree scan complete; all read elements listed)' || line == '（树扫描完整；已读元素全列出）') && rows.length == count) backgroundComplete = true;
         continue;
       }
       if (!PhoneOperatorElement.row.hasMatch(trimmed)) continue;
@@ -192,11 +195,11 @@ class _Frame extends PhoneOperatorScreen {
                 body.skip(1).any(_backgroundHeaderTail.hasMatch)) ||
         body.any(
           (line) =>
-              line.trimLeft().startsWith('…另有 ') ||
-              line.startsWith('提示：部分窗口或元素读不到') ||
-              line.startsWith('提示：页面元素太多') ||
-              line.startsWith('（本次已读取的元素中另有 ') ||
-              line == '（控件树扫描未完整结束；未读取的节点数量未知）',
+              RegExp(r'^…\d+ more items').hasMatch(line.trimLeft()) || line.trimLeft().startsWith('…另有 ') ||
+              line.startsWith('Note: Some windows or elements cannot be read') || line.startsWith('提示：部分窗口或元素读不到') ||
+              line.startsWith('Note: The page has too many elements') || line.startsWith('提示：页面元素太多') ||
+              RegExp(r'^\(\d+ more of the elements read this time').hasMatch(line) || line.startsWith('（本次已读取的元素中另有 ') ||
+              line == '(control tree scan did not finish; number of unread nodes unknown)' || line == '（控件树扫描未完整结束；未读取的节点数量未知）',
         );
     final frameText = rawBackground ?? body.join('\n') + (ocr != null && text.endsWith('\n') ? '\n' : '');
     return _Frame(frameText, id, rows, incompleteCapture, identity.join('\n'), fromRead, ocr, header[4] != null);
@@ -209,12 +212,12 @@ class _StepStop implements Exception {
   final String detail;
 }
 
-const _unsupported = _StepStop(PhoneOperatorOutcome.unknown, '旧版读屏没有核对该条件或选择器所需的属性'); // l10n:keep
-const _absent = _StepStop(PhoneOperatorOutcome.notFound, '当前屏幕没有目标'); // l10n:keep
+const _unsupported = _StepStop(PhoneOperatorOutcome.unknown, 'The legacy screen read lacks the attributes needed to check this condition or selector'); // l10n:keep
+const _absent = _StepStop(PhoneOperatorOutcome.notFound, 'No target on the current screen'); // l10n:keep
 
 PhoneOperatorElement? _target(_Frame frame, Map<String, Object?> sel, {bool membership = false}) {
   if (sel.containsKey('id')) {
-    if (sel['screen'] != frame.id) throw const _StepStop(PhoneOperatorOutcome.unknown, '目标编号属于旧屏幕'); // l10n:keep
+    if (sel['screen'] != frame.id) throw const _StepStop(PhoneOperatorOutcome.unknown, 'Target id belongs to an old screen'); // l10n:keep
     final id = sel['id'] as int;
     final ocr = frame.ocr;
     if (ocr != null && id >= ocr.firstId && id < ocr.firstId + ocr.coordinates) throw _unsupported;
@@ -233,7 +236,7 @@ PhoneOperatorElement? _target(_Frame frame, Map<String, Object?> sel, {bool memb
   if (membership && matches.length > (index ?? 0)) return matches[index ?? 0];
   if (index == null && matches.length > 1) {
     final candidates = matches.map((e) => '[${e.id}]').join(' ');
-    throw _StepStop(PhoneOperatorOutcome.ambiguous, '候选 $candidates'); // l10n:keep
+    throw _StepStop(PhoneOperatorOutcome.ambiguous, 'Candidates $candidates'); // l10n:keep
   }
   // ScreenFormat may omit the middle of a list while retaining its footer. Hidden
   // duplicates can change uniqueness and every subsequent literal-match index.
@@ -384,7 +387,7 @@ bool _matches(
       }
       final element = _conditionTarget(selector, frame, before);
       if (element == null) return false;
-      final text = element.role == '输入框' ? element.value : element.label;
+      final text = element.role == 'Input' ? element.value : element.label;
       if (text == null || text.endsWith('…')) throw _unsupported;
       return text == args['text'];
     case 'any':

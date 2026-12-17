@@ -5,7 +5,7 @@
   "mcpUnrecognized": "Unrecognized entry; edit it on the host",
   "mcpNotEditable": "A connector provides this server, so it can’t be edited here",
   "mcpEnableFailed": "Couldn’t switch on the Connectors plugin",
-  "mcpUnsupported": "This host’s DSH can’t manage MCP servers here",
+  "mcpUnsupported": "This host’s KODA can’t manage MCP servers here",
   "mcpChangedElsewhere": "This server was just changed elsewhere. Close it and open it again",
   "mcpConflict": "The server list just changed. Try again",
   "mcpSignIn": "Sign-in",
@@ -122,7 +122,7 @@
     }
   },
   "mcpBlockedAppEntry": "The Codex app provides it, and it runs only in Codex",
-  "mcpBlockedTemplate": "It holds a ${…} expression DSH can’t keep",
+  "mcpBlockedTemplate": "It holds a ${…} expression KODA can’t keep",
   "mcpBlockedDirectory": "Its project folder no longer exists",
   "mcpBlockedTransport": "The {detail} connection type isn’t supported",
   "@mcpBlockedTransport": {
@@ -156,7 +156,7 @@
       }
     }
   },
-  "mcpBlockedDraft": "DSH doesn’t accept this configuration:",
+  "mcpBlockedDraft": "KODA doesn’t accept this configuration:",
   "connectorsOfficial": "Official connectors",
   "connectorFeishu": "Feishu",
   "connectorWecom": "WeCom",

@@ -30,7 +30,7 @@ class ScreenVerdictTest {
         val unconfirmed = ScreenVerdict.effect(observations, post, numberedTap = true,
             ok = false, scrolled = false, appReported = false)
         assertEquals(false, unconfirmed.screenChanged)
-        assertTrue(unconfirmed.note, unconfirmed.note.contains("未确认"))
+        assertTrue(unconfirmed.note, unconfirmed.note.contains("unconfirmed"))
 
         val other = ScreenVerdict.effect(observations, post, numberedTap = false,
             ok = true, scrolled = false, appReported = false)
@@ -64,7 +64,7 @@ class ScreenVerdictTest {
         val refused = ScreenVerdict.effect(observations, admitted, numberedTap = true,
             ok = false, scrolled = false, appReported = false, admittedTap = null)
         assertNull(refused.screenChanged)
-        assertTrue(refused.note, refused.note.contains("未确认"))
+        assertTrue(refused.note, refused.note.contains("unconfirmed"))
     }
 
     @Test fun returningToTheRetainedPageCanBeARealChangeAfterDispatch() {
@@ -96,11 +96,11 @@ class ScreenVerdictTest {
     @Test fun failedOrUnconfirmedActionCannotAcquireACompletedOrEndOfListClaim() {
         for (comparable in listOf(false, true)) for (changed in listOf(false, true)) {
             val note = unconfirmedActionNote(comparable, changed, null)
-            assertFalse(note.contains("动作已提交"))
-            assertFalse(note.contains("到头"))
+            assertFalse(note.contains("Action submitted"))
+            assertFalse(note.contains("at the end"))
             if (!comparable || !changed) {
-                assertTrue(note.contains("未确认"))
-                assertTrue(note.contains("不要自动重试"))
+                assertTrue(note.contains("unconfirmed"))
+                assertTrue(note.contains("do not retry automatically"))
             }
         }
         assertEquals(ScreenVerdict.KEYBOARD_HIDDEN,
@@ -129,8 +129,8 @@ class ScreenVerdictTest {
             for (changed in listOf(false, true)) {
                 val note = ScreenVerdict.note(comparable = false, changed = changed, keyboard = null, scrolled = scrolled)
                 assertEquals(ScreenVerdict.UNVERIFIABLE, note)
-                assertFalse(note, note.contains("没有明显变化"))
-                assertFalse(note, note.contains("到头"))
+                assertFalse(note, note.contains("No obvious change"))
+                assertFalse(note, note.contains("at the end"))
             }
         }
     }
@@ -139,8 +139,8 @@ class ScreenVerdictTest {
     @Test fun anAppReportedUpdateIsNotNoChange() {
         val note = ScreenVerdict.note(comparable = true, changed = false, keyboard = null, scrolled = false, appReported = true)
         assertEquals(ScreenVerdict.UNSEEN_CHANGE, note)
-        assertFalse(note, note.contains("没有明显变化"))
-        assertTrue(note, note.contains("不要直接重复"))
+        assertFalse(note, note.contains("No obvious change"))
+        assertTrue(note, note.contains("Do not repeat this step directly"))
         // List rows are in the tree: a scroll that left it unchanged did not move, whatever else redrew.
         assertEquals(ScreenVerdict.SCROLL_END, ScreenVerdict.note(comparable = true, changed = false, keyboard = null, scrolled = true, appReported = true))
         // A readable change or a missing comparison keeps its own verdict.

@@ -19,8 +19,8 @@ PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection
 ({PhoneLaunchApp app, List<PhoneLaunchApp> installed})? phoneLaunchSelection(String goal, String text) {
   // l10n:keep-begin public native app list and literal target expressions
   final lines = text.split('\n');
-  final count = RegExp(r'^共 (\d+) 个应用（名称 · 包名）：$').firstMatch(lines.first);
-  if (count == null || int.tryParse(count[1]!) != lines.length - 1) return null;
+  final count = RegExp(r'^(?:共 (\d+) 个应用（名称 · 包名）：|(\d+) apps? \(name · package\):)$').firstMatch(lines.first);
+  if (count == null || int.tryParse(count[1] ?? count[2]!) != lines.length - 1) return null;
   const directPrefix = r'^(?:请\s*|please\s+)?(?:打开|启动|进入|使用|用|在|(?:open|launch|use|using|in)\s+)\s*';
   const searchPrefix = r'^(?:please\s+)?(?:search for|look up|find)\s+[^,.;!?，。；！？]+\s+in\s+';
   final quotes = RegExp(
@@ -177,7 +177,7 @@ class PhoneOperatorPrelaunch {
           matchesApp: _matchesApp,
           screen: result.screen,
           verifies: (_) => false,
-          notice: '目标应用已打开，启动回执没有可读元素。请根据新屏幕核对，不要重复打开。', // l10n:keep
+          notice: 'The target app is open, but the launch receipt has no readable elements. Check against the new screen; do not open it again.', // l10n:keep
         ));
         return;
       }
@@ -197,7 +197,7 @@ class PhoneOperatorPrelaunch {
               matchesApp: _matchesApp,
               screen: result.screen,
               verifies: verifies,
-              notice: '目标应用已打开，但打开步骤的预期未核实。请核对当前屏幕，不要重复打开。', // l10n:keep
+              notice: 'The target app is open, but the open step expectation was not verified. Check the current screen; do not open it again.', // l10n:keep
             ));
             return;
           }

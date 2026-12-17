@@ -112,8 +112,8 @@ class ImageReadSourcesTest {
         assertTrue(formatted.textNodes >= ScreenFormat.POOR_TREE)
         assertFalse(formatted.poorTree)
         assertFalse(formatted.text.contains(card))
-        assertFalse(formatted.text.contains("«银行卡"))
-        assertTrue(ScreenMask.mask(card).startsWith("«银行卡"))
+        assertFalse(formatted.text.contains("«bank card"))
+        assertTrue(ScreenMask.mask(card).startsWith("«bank card"))
 
         // Controlled recognition at the actual borrowed-frame boundary; no bitmap/engine claim.
         fun recognized(texts: List<String>) = LocalOcrBoundary.read(true, true, 100, 200, 10L,

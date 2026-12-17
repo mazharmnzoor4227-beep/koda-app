@@ -9,16 +9,16 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
  * 「可能已经到头了」 after a scroll makes it give up on a list it never reached the end of.
  */
 internal object ScreenVerdict {
-    const val UNCHANGED = "界面没有明显变化。"
-    const val SCROLL_END = "内容没有变化，可能已经到头了。"
+    const val UNCHANGED = "No obvious change on screen."
+    const val SCROLL_END = "Content did not change; possibly already at the end."
     // l10n:keep agent screen result
-    const val UNVERIFIABLE = "（动作已提交，但无法验证结果：缺少足够的可读内容，可能受敏感视图策略限制。）"
+    const val UNVERIFIABLE = "(Action submitted, but the result cannot be verified: not enough readable content, possibly limited by the sensitive-view policy.)"
     // vivo's calculator: its display EditText always reads "" while the digits change on screen.
     // l10n:keep agent screen result
-    const val UNSEEN_CHANGE = "（读到的文字没变，但这个应用刚报告了界面更新：有些显示（比如计算器的数字屏）读屏读不到，" +
-        "不能据此认为没生效。能截图就截图核对；不能就按计划继续，最后请用户核对。不要直接重复这一步。）"
-    const val KEYBOARD_HIDDEN = "键盘已收起。"
-    const val KEYBOARD_SHOWN = "键盘已弹出。"
+    const val UNSEEN_CHANGE = "(The readable text did not change, but this app just reported a UI update: some displays (like a calculator readout) cannot be read by screen reading, " +
+        "so do not assume it had no effect. Verify with a screenshot if possible; otherwise continue the plan and ask the user to verify at the end. Do not repeat this step directly.)"
+    const val KEYBOARD_HIDDEN = "Keyboard hidden."
+    const val KEYBOARD_SHOWN = "Keyboard shown."
 
     /**
      * The sentence to append after 「已点击…」/「已返回…」. Empty when the tree changed (or the
@@ -68,4 +68,4 @@ internal object ScreenVerdict {
 /** No completed-request receipt: unchanged content is not evidence that scrolling reached its end. */
 internal fun unconfirmedActionNote(comparable: Boolean, changed: Boolean, keyboard: String?): String =
     keyboard ?: if (comparable && changed) "" else
-        "（本次结果仍未确认，请先核对屏幕，不要自动重试。）" // l10n:keep agent result
+        "(This result is still unconfirmed; check the screen first and do not retry automatically.)" // l10n:keep agent result

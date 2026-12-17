@@ -123,11 +123,11 @@ class PhoneSearchSubmitConsentTest {
 
     @Test fun aSearchChangeReceiptDistinguishesBeforeAndAfterTextEntry() {
         val before = Reasons.of("textSearchChanged", null, textAccepted = false)
-        assertTrue(before.contains("未输入或提交"))
+        assertTrue(before.contains("nothing was entered or submitted"))
         val after = Reasons.of("textSearchChanged", null, textAccepted = true)
-        assertTrue(after.contains("已接受文字请求"))
-        assertTrue(after.contains("未发起键盘提交"))
-        assertFalse(after.contains("未输入"))
-        assertTrue(after.contains("不要自动重复输入或提交"))
+        assertTrue(after.contains("accepted the text request"))
+        assertTrue(after.contains("no keyboard submit was sent"))
+        assertFalse(after.contains("nothing was entered"))
+        assertTrue(after.contains("do not automatically repeat the input or submit"))
     }
 }

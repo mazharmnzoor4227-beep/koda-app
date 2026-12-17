@@ -134,7 +134,7 @@ class PhoneSelectorTest {
         )
         val exact = PlanSelector.Literal(text = "继续", desc = "下一页", viewId = "example.app:id/next", role = "button")
         assertEquals(11, found(PhoneSelector.resolve(exact, screen)).element.ref)
-        assertEquals(11, found(PhoneSelector.resolve(exact.copy(role = "按钮"), screen)).element.ref)
+        assertEquals(11, found(PhoneSelector.resolve(exact.copy(role = "Button"), screen)).element.ref)
         for (miss in listOf(
             exact.copy(text = "继"), exact.copy(text = "Continue"), exact.copy(text = " 继续 "),
             exact.copy(desc = "其他页"), exact.copy(viewId = "next"), exact.copy(role = "tab"),
@@ -263,10 +263,10 @@ class PhoneSelectorTest {
         val plain = format(button("账户", 100))
         val described = format(button("账户", 100, desc = "\n银行卡 4111 1111 1111 1111\t"))
         assertEquals(plain.text, described.text)
-        assertEquals("银行卡 «银行卡 ****1111»", described.elements.single().description)
+        assertEquals("银行卡 «bank card ****1111»", described.elements.single().description)
         assertSame(SelectorResolution.NotFound,
             PhoneSelector.resolve(PlanSelector.Literal(desc = "银行卡 4111 1111 1111 1111"), described))
-        assertTrue(PhoneSelector.resolve(PlanSelector.Literal(desc = "银行卡 «银行卡 ****1111»"), described) is SelectorResolution.Found)
+        assertTrue(PhoneSelector.resolve(PlanSelector.Literal(desc = "银行卡 «bank card ****1111»"), described) is SelectorResolution.Found)
     }
 
     @Test fun inputValueIsIndependentFromItsNameAndKeepsReadableTextBeyondTheLabelBudget() {
@@ -308,7 +308,7 @@ class PhoneSelectorTest {
     @Test fun readableInputValuesUseTheSameMaskAsTheScreen() {
         val screen = format(UiNode(className = "android.widget.EditText", text = "4111 1111 1111 1111",
             hint = "卡号", editable = true, bounds = Box(0, 100, 400, 150)))
-        assertEquals("«银行卡 ****1111»", screen.elements.single().value)
+        assertEquals("«bank card ****1111»", screen.elements.single().value)
         assertFalse(screen.text.contains("4111 1111 1111 1111"))
     }
 

@@ -179,7 +179,7 @@ class PhoneA11yStatus {
   factory PhoneA11yStatus.fromMap(Map<Object?, Object?> m) =>
       PhoneA11yStatus(enabled: _flag(m['enabled']), serviceConnected: _flag(m['serviceConnected']));
 
-  /// The user turned DSH on in the system accessibility settings.
+  /// The user turned KODA on in the system accessibility settings.
   final bool enabled;
 
   /// The service is bound and answering (false right after a force stop).
@@ -754,7 +754,7 @@ class PhoneStatus {
 
 /// 设置 → 手机操控 → 悬浮条 (`overlayPrefs` / `setOverlayPrefs`): how opaque the
 /// ball is when idle, whether the island gets out of the way by itself (off
-/// unless the person turns it on), whether the screen's edge glows while DSH
+/// unless the person turns it on), whether the screen's edge glows while KODA
 /// works and whether the phone's own island shows the task instead of the
 /// floating bar (both on unless turned off), as OverlayPrefs.kt. A showing
 /// overlay follows changes at once.
@@ -776,7 +776,7 @@ class PhoneOverlayPrefs {
   /// Off: the island stays as the person left it and folds into the ball only by hand.
   static const defaultAutoCollapse = false;
 
-  /// On: the screen's edge glows while DSH operates the phone.
+  /// On: the screen's edge glows while KODA operates the phone.
   static const defaultEdgeGlow = true;
 
   /// On: where the phone has its own island (HyperOS, ColorOS, MagicOS), the task shows there.
@@ -929,7 +929,7 @@ class ScreenTestResult {
 
 // ── Policies ─────────────────────────────────────────────────────────────────
 
-/// What DSH may do in one app.
+/// What KODA may do in one app.
 enum AppRule {
   /// Neither read nor act (banks, payment by default).
   deny,
@@ -942,32 +942,8 @@ enum AppRule {
 }
 
 /// Labels for well-known packages, used when the native side sends none:
-/// the apps' own names in the app language.
-Map<String, String> get knownAppLabels => AppLocale.isEnglish ? _knownAppLabelsEn : _knownAppLabelsZh;
-
-// l10n:keep-begin the apps' Chinese names (what Chinese systems show)
-const _knownAppLabelsZh = <String, String>{
-  'com.eg.android.AlipayGphone': '支付宝',
-  'com.unionpay': '云闪付',
-  'com.tencent.mm': '微信',
-  'com.tencent.mobileqq': 'QQ',
-  'com.icbc': '中国工商银行',
-  'com.chinamworld.main': '中国建设银行',
-  'com.android.bankabc': '中国农业银行',
-  'com.chinamworld.bocmbci': '中国银行',
-  'cmb.pb': '招商银行',
-  'com.bankcomm.Bankcomm': '交通银行',
-  'com.yitong.mbank.psbc': '中国邮政储蓄银行',
-  'com.jd.jrapp': '京东金融',
-  'com.taobao.taobao': '淘宝',
-  'com.jingdong.app.mall': '京东',
-  'com.xunmeng.pinduoduo': '拼多多',
-  'com.sankuai.meituan': '美团',
-  'com.autonavi.minimap': '高德地图',
-  'com.ss.android.ugc.aweme': '抖音',
-  'com.xingin.xhs': '小红书',
-  'com.MobileTicket': '铁路12306',
-}; // l10n:keep-end
+/// English app names.
+Map<String, String> get knownAppLabels => _knownAppLabelsEn;
 
 const _knownAppLabelsEn = <String, String>{
   'com.eg.android.AlipayGphone': 'Alipay',
@@ -1003,11 +979,11 @@ enum PhoneUnlock {
   /// Password, verification-code and payment-code inputs.
   secretFields,
 
-  /// DSH Go's own screens.
+  /// KODA's own screens.
   ownApp,
 }
 
-/// How much the person is asked before DSH acts (`confirmMode`; the wire
+/// How much the person is asked before KODA acts (`confirmMode`; the wire
 /// value is the name). The hard rules refuse in every mode, unless lifted
 /// ([PhoneUnlock]).
 enum PhoneConfirmMode {
@@ -1764,7 +1740,7 @@ class PhoneChannel {
     }
   }
 
-  /// What DSH last said in [sessionId], the conversation driving the phone, for
+  /// What KODA last said in [sessionId], the conversation driving the phone, for
   /// the island's card (null forgets it). Best effort: an older native side ignores it.
   Future<void> setPhoneThought(String sessionId, String? text) async {
     try {

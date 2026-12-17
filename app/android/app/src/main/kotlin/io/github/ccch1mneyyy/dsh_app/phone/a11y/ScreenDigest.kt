@@ -14,11 +14,11 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
  */
 internal object ScreenDigest {
     // l10n:keep agent screen format
-    private const val NOTE = "提示："
+    private const val NOTE = "Note:"
     // l10n:keep agent screen format
-    private val ZONES = setOf("顶部", "中部", "底部")
+    private val ZONES = setOf("Top", "Middle", "Bottom", "顶部", "中部", "底部")
     // l10n:keep agent screen format matcher
-    private val ELEMENT_LINE = Regex("""^\s*(?:列表\s+|[+⚠]*)\[(\d+)\]""")
+    private val ELEMENT_LINE = Regex("""^\s*(?:(?:List|列表)\s+|[+⚠]*)\[(\d+)\]""")
     private val ELEMENT_ID = Regex("""(?:^|\s)[+⚠]*\[(\d+)\]""")
 
     fun text(previousId: String?, previous: FormattedScreen?, currentId: String, current: FormattedScreen, canReuse: Boolean = true, observationChanged: Boolean = false): String {
@@ -43,11 +43,11 @@ internal object ScreenDigest {
         // The text budget may have hidden the only changed element.
         if (changed.isEmpty() && observationChanged) return full
         // l10n:keep agent screen format
-        if (changed.isEmpty()) return "${headAndNotes(current)}\n（与 $previousId 相同，编号不变）"
+        if (changed.isEmpty()) return "${headAndNotes(current)}\n(same as $previousId, ids unchanged)"
         val keep = keepWithAncestors(current, changed)
         val out = changedLines(current, keep)
         // l10n:keep agent screen format
-        out.append("（变化摘要：其余 ${elements.size - changed.size} 项与 $previousId 相同，编号不变）")
+        out.append("(change summary: the other ${elements.size - changed.size} items are the same as $previousId, ids unchanged)")
         return out.toString().takeIf { it.length < full.length } ?: full
     }
 
@@ -74,7 +74,7 @@ internal object ScreenDigest {
         val keep = keepWithAncestors(current, changed.map { it.id })
         val out = changedLines(current, keep)
         // l10n:keep agent screen format
-        out.append("（变化摘要：其余 ${current.elements.size - changed.size} 项与 $previousId 相同，编号不变）")
+        out.append("(change summary: the other ${current.elements.size - changed.size} items are the same as $previousId, ids unchanged)")
         return out.toString().takeIf { it.length < current.text.length }
     }
 
@@ -95,7 +95,7 @@ internal object ScreenDigest {
         var zone: String? = null
         for ((index, line) in current.text.split('\n').withIndex()) {
             // l10n:keep a middle list is its own header, even when its row is unchanged
-            if (line.startsWith("列表 [")) zone = null
+            if (line.startsWith("List [") || line.startsWith("列表 [")) zone = null
             val id = ELEMENT_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull()
             when {
                 index == 0 || line.startsWith(NOTE) -> out.append(line).append('\n')

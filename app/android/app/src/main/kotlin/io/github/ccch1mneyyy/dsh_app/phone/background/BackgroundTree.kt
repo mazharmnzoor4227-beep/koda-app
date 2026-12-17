@@ -149,19 +149,19 @@ object BackgroundTree {
         return cap(redact(name)).takeIf { it.isNotBlank() }
     }
 
-    /** Mask bank-card / ID-card runs to «银行卡 ****1234» style. Pure. */
+    /** Mask bank-card / ID-card runs to «bank card ****1234» style. Pure. */
     fun redact(text: String): String {
         var out = text
         // Mainland ID card first (17 digits + digit/X), so the broader card pattern can't swallow it.
         out = Regex("(?<!\\d)\\d{17}[\\dXx](?!\\d)").replace(out) { m ->
             // l10n:keep model screen format and matchers
-            "«身份证 ****" + m.value.takeLast(4) + "»"
+            "«ID card ****" + m.value.takeLast(4) + "»"
         }
         // 13–19 digit card numbers (optionally spaced/dashed); greedy so a long run is taken whole.
         out = Regex("(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)").replace(out) { m ->
             val digits = m.value.filter(Char::isDigit)
             // l10n:keep model screen format and matchers
-            "«银行卡 ****" + digits.takeLast(4) + "»"
+            "«bank card ****" + digits.takeLast(4) + "»"
         }
         return out
     }
@@ -194,21 +194,21 @@ object BackgroundTree {
     ): String {
         val header = buildString {
             // l10n:keep model screen format and matchers
-            append("屏幕 ").append(screenId)
+            append("Screen ").append(screenId)
             // l10n:keep model screen format and matchers
-            if (background) append(" · 后台屏")
+            if (background) append(" · background screen")
             appLabel?.let { append(" · ").append(it) }
             // l10n:keep model screen format and matchers
-            append(" · ").append(if (portrait) "竖屏" else "横屏")
+            append(" · ").append(if (portrait) "portrait" else "landscape")
             // l10n:keep model screen format and matchers
-            append(" · ").append(if (keyboardUp) "键盘弹出" else "键盘收起")
+            append(" · ").append(if (keyboardUp) "keyboard shown" else "keyboard hidden")
             // l10n:keep model screen format and matchers
-            append(" · 共 ").append(elements.size).append(" 项")
+            append(" · ").append(elements.size).append(" items")
         }
         val lines = ArrayList<String>()
         lines.add(header)
         // l10n:keep model screen format and matchers
-        if (poorTree) lines.add("（本页文字信息不足，可能是游戏、画布或小程序）")
+        if (poorTree) lines.add("(not enough text info on this page, possibly a game, canvas, or mini program)")
         var lastRegion: Region? = null
         for (e in elements) {
             if (e.region != lastRegion) {
@@ -222,36 +222,36 @@ object BackgroundTree {
         // l10n:keep-begin bounded observation facts for the model and legacy consumer
         if (background) {
             val scan = when (treeComplete) {
-                true -> "树扫描完整"
-                false -> "树扫描未完整"
-                null -> "树扫描未知"
+                true -> "tree scan complete"
+                false -> "tree scan incomplete"
+                null -> "tree scan unknown"
             }
             val omitted = when {
-                totalOverflow == null && omittedByHost > 0 -> "至少 $omittedByHost 项已读元素未列出，总数未知"
-                totalOverflow == null -> "已读元素省略数未知"
-                totalOverflow > 0 -> "另有 $totalOverflow 项已读元素未列出"
-                else -> "已读元素全列出"
+                totalOverflow == null && omittedByHost > 0 -> "at least $omittedByHost read elements not listed, total unknown"
+                totalOverflow == null -> "number of omitted read elements unknown"
+                totalOverflow > 0 -> "$totalOverflow more read elements not listed"
+                else -> "all read elements listed"
             }
-            lines.add("（$scan；$omitted）")
+            lines.add("($scan; $omitted)")
         }
         if (totalOverflow != null && totalOverflow > 0) {
-            if (detailed) lines.add("（本次已读取的元素中另有 $totalOverflow 项未列出；未列出的元素没有可用编号）")
-            else if (!background) lines.add("  …另有 $totalOverflow 项，用 collect 或 scroll")
+            if (detailed) lines.add("($totalOverflow more of the elements read this time are not listed; unlisted elements have no usable id)")
+            else if (!background) lines.add("  …$totalOverflow more items, use collect or scroll")
         }
         // l10n:keep-end
         // This is the bounded accessibility scan, never a claim about all app/web content.
         // l10n:keep model screen format
-        if (detailed && treeComplete == false) lines.add("（控件树扫描未完整结束；未读取的节点数量未知）")
+        if (detailed && treeComplete == false) lines.add("(control tree scan did not finish; number of unread nodes unknown)")
         return lines.joinToString("\n")
     }
 
     private fun regionLabel(region: Region): String = when (region) {
         // l10n:keep model screen format and matchers
-        Region.TOP -> "顶部"
+        Region.TOP -> "Top"
         // l10n:keep model screen format and matchers
-        Region.MIDDLE -> "中部"
+        Region.MIDDLE -> "Middle"
         // l10n:keep model screen format and matchers
-        Region.BOTTOM -> "底部"
+        Region.BOTTOM -> "Bottom"
     }
 
     private fun renderLine(e: Element): String {

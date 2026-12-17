@@ -55,7 +55,7 @@ class PhoneCoordinateOnceTest {
             }?.let { VisualTarget(it.takeUnless { unreadable },
                 TargetInfo(id, 1, "button", label, pkg, "Example", secret, secret, secret), unreadable = unreadable) }
             override fun target(screenId: String, elementId: Int): TargetInfo? = ocrLabel?.takeIf { screenId == id }?.let {
-                TargetInfo(id, elementId, "文字区域", it, pkg, "Example", false, false, false, coordinate = 30 to 40)
+                TargetInfo(id, elementId, "text region", it, pkg, "Example", false, false, false, coordinate = 30 to 40)
             }
             override fun perform(action: PhoneAction) = perform(action) { true }
             override fun perform(action: PhoneAction, allowed: () -> Boolean): ActionResult {
@@ -227,7 +227,7 @@ class PhoneCoordinateOnceTest {
                     assertEquals(index + 1, f.reads)
                     assertEquals(index + 1, f.actions)
                     val request = f.asks.last()
-                    assertTrue(request.sentence.contains("读不到内容"))
+                    assertTrue(request.sentence.contains("cannot be read"))
                     assertFalse(request.firstInApp)
                     assertFalse(request.allowRound)
                     assertNull(request.visualScope)
@@ -282,7 +282,7 @@ class PhoneCoordinateOnceTest {
                 f.read()
                 assertFalse(f.core.call(PhoneToolCatalog.TAP, mapOf("screen" to f.id, "id" to 1)).isError)
                 assertEquals(index + 1, f.asks.size)
-                assertTrue(f.asks.last().sentence.contains("读不到内容"))
+                assertTrue(f.asks.last().sentence.contains("cannot be read"))
                 assertFalse(f.asks.last().allowRound)
                 assertEquals(index + 1, f.actions)
             }

@@ -39,7 +39,7 @@ class LocalOcrDedupTest {
         assertEquals(listOf("Next", "Continue"), result.elements.map { it.label })
         assertEquals(Box(60, 60, 80, 75), result.elements.first().bounds)
         assertTrue(PhoneSelector.resolve(PlanSelector.Literal(text = "Next"), result.appendTo(native())) is SelectorResolution.Ambiguous)
-        assertEquals(2, Regex("(?m)^\\[\\d+\\] 文字区域 ").findAll(result.text).count())
+        assertEquals(2, Regex("(?m)^\\[\\d+\\] text region ").findAll(result.text).count())
     }
 
     @Test fun missingGeometryDifferentWindowOrDifferentPackageNeverCollapsesATarget() {

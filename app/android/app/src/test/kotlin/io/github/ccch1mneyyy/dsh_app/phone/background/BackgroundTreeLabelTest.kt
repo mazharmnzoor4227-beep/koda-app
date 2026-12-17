@@ -36,7 +36,7 @@ class BackgroundTreeLabelTest {
         assertEquals("482913", label("482913"))
         assertEquals("取件码 482913", label("取件码 482913"))
         assertEquals("搜索", label(null, hint = "搜索"))
-        assertEquals("«银行卡 ****1111»", label("4111 1111 1111 1111"))
+        assertEquals("«bank card ****1111»", label("4111 1111 1111 1111"))
     }
 
     @Test fun inputNamesUseDescriptionsHintsAndResourceNamesWithoutEnteredText() {
@@ -49,7 +49,7 @@ class BackgroundTreeLabelTest {
         assertEquals("query", name(viewId = "sample.app:id/query"))
         assertNull(name())
         assertNull(name(description = " ", hint = "\n", viewId = ""))
-        assertEquals("Card «银行卡 ****1111»", name(description = "Card 4111 1111 1111 1111"))
+        assertEquals("Card «bank card ****1111»", name(description = "Card 4111 1111 1111 1111"))
         assertTrue(name(description = "x".repeat(100))!!.length <= BackgroundTree.LINE_CAP)
         val longName = name(description = "x".repeat(50) + " 4111 1111 1111 1111")!!
         assertFalse(longName.contains("4111"))
@@ -71,7 +71,7 @@ class BackgroundTreeLabelTest {
             listOf(Element(1, "按钮", label, Region.MIDDLE)), background = true, poorTree = false,
             overflow = 0, treeComplete = false)
         assertTrue(text.contains("[1] 按钮 $capped"))
-        assertEquals(1, text.lineSequence().count { it.startsWith("（树扫描") })
-        assertTrue(text.endsWith("（树扫描未完整；已读元素全列出）"))
+        assertEquals(1, text.lineSequence().count { it.startsWith("(tree scan") })
+        assertTrue(text.endsWith("(tree scan incomplete; all read elements listed)"))
     }
 }

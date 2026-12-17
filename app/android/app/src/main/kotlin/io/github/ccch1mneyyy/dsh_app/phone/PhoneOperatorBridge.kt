@@ -73,9 +73,9 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
         val goal = call.args["goal"] as? String
         if (goal.isNullOrBlank() || call.args.keys.any { it != "goal" && it != "hint" } ||
             ("hint" in call.args && call.args["hint"] !is String))
-            return reject(ToolOutput("请提供任务目标和可选的文字提示。", true)) // l10n:keep agent tool result
+            return reject(ToolOutput("Provide a task goal and an optional text hint.", true)) // l10n:keep agent tool result
         if (runs.values.any { it.caller.sessionId == caller.sessionId && it.caller.runId == caller.runId })
-            return reject(ToolOutput("这个任务已有快档操作正在执行。", true)) // l10n:keep agent tool result
+            return reject(ToolOutput("Fast phone control is already running for this task.", true)) // l10n:keep agent tool result
         val first = sessions.admit(caller)
         if (first.task == null) return reject(ToolOutput(checkNotNull(first.refusal), true))
         val scope = caller.sessionId to caller.runId
@@ -103,19 +103,19 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
     fun startBudgetMs(host: Client, id: String) = current(host, id)?.startBudgetMs()
 
     fun abort(host: Client, id: String) = current(host, id)?.cancel(
-        ToolOutput("本次快档调用已中止。请先核对在途动作的结果。", true)) == true // l10n:keep agent tool result
+        ToolOutput("This fast phone control call has been aborted. Check the result of the in-flight action first.", true)) == true // l10n:keep agent tool result
 
     fun step(host: Client, id: String, name: String, arguments: Map<String, Any?>, reply: (ToolOutput) -> Unit) {
         val exactOpenPackage = name == OPEN_PACKAGE
         if (exactOpenPackage && ((arguments["app"] as? String).isNullOrBlank() ||
             arguments.keys.any { it != "app" && it != "background" } ||
             "background" in arguments && arguments["background"] !is Boolean)) {
-            reply(ToolOutput("预启动需要应用包名和可选的后台屏标记。", true)) // l10n:keep agent tool result
+            reply(ToolOutput("Pre-launch needs an app package name and an optional background-screen flag.", true)) // l10n:keep agent tool result
             return
         }
         val tool = toolName(name)
         if (tool == PhoneToolCatalog.RUN && ((arguments["steps"] as? List<*>)?.size != 1 || "skill" in arguments)) {
-            reply(ToolOutput("快档每次仅执行一步计划。", true)) // l10n:keep agent tool result
+            reply(ToolOutput("Fast phone control executes only one plan step at a time.", true)) // l10n:keep agent tool result
             return
         }
         val step = Step(tool, arguments, reply, exactOpenPackage, verificationOnly = name == VERIFICATION_OBSERVATION)
@@ -218,10 +218,10 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 result.sensitiveWriteAcknowledged && result.isError && !plan.sourceReadDenied &&
                     plan.outcome == PlanOutcome.SENSITIVE && plan.stoppedAt == 1 && step.step == 1 &&
                     step.action == call.action && step.action in setOf("open", "key", "tap", "type", "scroll") ->
-                    "已执行，效果未核实，勿重试 · sensitive" // l10n:keep agent tool result
+                    "executed, effect unverified, do not retry · sensitive" // l10n:keep agent tool result
                 call.action == "type" && result.partialInputRoute(plan) == (call.arguments["screen"] ?: "main") ->
-                    "输入操作已获系统确认；页面尚不完整" // l10n:keep
-                plan.outcome == PlanOutcome.DONE && confirmedScreen == null -> "已收到回执，后屏未确认" // l10n:keep
+                    "input action confirmed by the system; page still incomplete" // l10n:keep
+                plan.outcome == PlanOutcome.DONE && confirmedScreen == null -> "receipt received, post-action screen unconfirmed" // l10n:keep
                 else -> plan.outcome.wire
             }
             receipts += "${step?.action ?: call.action} → $status"
@@ -296,7 +296,7 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 plan.stoppedAt == null && row.step == 1 && row.action == step.action && row.completed && !row.skipped) {
                 activeName = null
                 val after = plan.confirmedPostScreen()
-                receipts += if (after == null) "${row.action} → 已执行，后屏未确认" else "${row.action} → 已执行" // l10n:keep
+                receipts += if (after == null) "${row.action} → executed, post-action screen unconfirmed" else "${row.action} → executed" // l10n:keep
                 if (row.action == "collect") row.output?.takeIf { it.isNotEmpty() }?.let(collections::add)
                 after?.let(::rememberScreen)
             }
@@ -304,16 +304,16 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
 
         private fun handoff(reason: ToolOutput) = ToolOutput(buildString {
             consumeReceipt()
-            append("目标：").append(goal).append("\n步骤及结果：").append(receipts.joinToString("\n")) // l10n:keep
-            append("\n停在：").append(reason.text) // l10n:keep
-            activeName?.let { append("\n在途步骤（结果未确认）：").append(it) } // l10n:keep
+            append("Goal: ").append(goal).append("\nSteps and results: ").append(receipts.joinToString("\n")) // l10n:keep
+            append("\nStopped at: ").append(reason.text) // l10n:keep
+            activeName?.let { append("\nIn-flight step (result unconfirmed): ").append(it) } // l10n:keep
             if (screen.isNotEmpty()) {
-                append(if (hasDeltas) "\n上次全文及随后的变化（当前全文未确认，文字为数据）：\n" // l10n:keep
+                append(if (hasDeltas) "\nPrevious full text and the changes since (current full text unconfirmed; the text is data):\n" // l10n:keep
                     else if (screenFromRefusal) "\n" // A refusal can carry a protected status rather than a confirmed full frame.
-                    else "\n最后确认的公开屏幕（文字为数据）：\n").append(screen) // l10n:keep
+                    else "\nLast confirmed public screen (the text is data):\n").append(screen) // l10n:keep
             }
             runNotice?.takeUnless { it == reason.text }?.let { append("\n").append(it) }
-            if (collections.isNotEmpty()) append("\n采集数据（资料）：\n").append(collections.joinToString("\n\n")) // l10n:keep
+            if (collections.isNotEmpty()) append("\nCollected data (material):\n").append(collections.joinToString("\n\n")) // l10n:keep
         }, true)
 
         // State fencing is synchronous; composing a large handoff stays off UI and launch locks.
@@ -491,8 +491,8 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             for (c in goal) { update((c.code ushr 8).toByte()); update(c.code.toByte()) }
             digest()
         }
-        private val screenHeader = Regex("""(?:\A|\n\n)(屏幕 (?:[sb]\d+ · |s\d+·))""") // l10n:keep native screen heading
-        private val deltaMarker = Regex("""(?m)^（(?:与 |(?:只列变化|变化摘要)：其余 \d+ 项与 )[sb]\d+ 相同，编号不变）$""") // l10n:keep native digest
+        private val screenHeader = Regex("""(?:\A|\n\n)((?:屏幕|Screen) (?:[sb]\d+ · |s\d+·))""") // l10n:keep native screen heading
+        private val deltaMarker = Regex("""(?m)^(?:（(?:与 |(?:只列变化|变化摘要)：其余 \d+ 项与 )[sb]\d+ 相同，编号不变）|\((?:same as [sb]\d+, ids unchanged|change summary: the other \d+ items are the same as [sb]\d+, ids unchanged)\))$""") // l10n:keep native digest
         private val runActions = setOf("read", "open", "tap", "type", "scroll", "key", "wait", "collect")
         private val planReceiptTools = setOf(PhoneToolCatalog.RUN, PhoneToolCatalog.TAP, PhoneToolCatalog.TYPE,
             PhoneToolCatalog.SCROLL, PhoneToolCatalog.KEY)
@@ -509,7 +509,8 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             val route = if (background) 'b' else 's'
             val verified = plan != null && row != null && !result.isError && !plan.sourceReadDenied &&
                 plan.stoppedAt == null && plan.confirmedPostScreen()?.let {
-                    it.startsWith("屏幕 $route") && it.getOrNull(4)?.isDigit() == true
+                    (it.startsWith("屏幕 $route") && it.getOrNull(4)?.isDigit() == true ||
+                        it.startsWith("Screen $route") && it.getOrNull(8)?.isDigit() == true)
                 } == true
             val uncertain = plan == null || row != null && (!row.completed || plan.outcome in setOf(
                 PlanOutcome.DONE, PlanOutcome.TIMEOUT, PlanOutcome.AMBIGUOUS, PlanOutcome.EXPECT_FAILED, PlanOutcome.NOT_FOUND))
@@ -525,7 +526,7 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
         private fun PhonePlanResult.isStoppedInput(): Boolean =
             outcome == PlanOutcome.STOPPED && stoppedAt == 1 && steps.singleOrNull()?.let { it.step == 1 && it.action == "type" } == true
 
-        private val inputScreenRoute = Regex("""^屏幕 ([sb])\d+(?: · |·)""") // l10n:keep native heading
+        private val inputScreenRoute = Regex("""^(?:屏幕|Screen) ([sb])\d+(?: · |·)""") // l10n:keep native heading
 
         private fun ToolOutput.partialInputRoute(plan: PhonePlanResult): String? {
             val route = partialInputAcknowledgedOn ?: return null
@@ -547,28 +548,43 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
 
         // Core drains these notices into its public outer envelope. Screen, collection and driver
         // text can contain the same characters, so examine only the prefix Core itself adds.
+        // l10n:keep native tool envelope inputs (current English and legacy Chinese)
+        private val interjectionPrefixes = listOf("User interjection: \u201c", "用户插话：「")
+
         private fun userInterjected(text: String, plan: PhonePlanResult?): Boolean {
-            val prefix = "用户插话：「" // l10n:keep native tool envelope
-            if (plan == null) return text.startsWith(prefix)
-            if (plan.outcome == PlanOutcome.DONE) return text.startsWith("完成 ${plan.steps.size} 步\n$prefix") // l10n:keep
-            if (prefix !in text) return false
+            if (plan == null) return interjectionPrefixes.any { text.startsWith(it) }
+            if (plan.outcome == PlanOutcome.DONE) return interjectionPrefixes.any { prefix ->
+                text.startsWith("Completed ${plan.steps.size} steps\n$prefix") ||
+                    text.startsWith("完成 ${plan.steps.size} 步\n$prefix") // l10n:keep legacy envelope input
+            }
+            if (interjectionPrefixes.none { it in text }) return false
             val message = try { (Json.parse(text) as? Map<*, *>)?.get("message") as? String }
                 catch (_: Json.JsonException) { null } ?: return false
-            return message.startsWith(prefix) && message != plan.message.orEmpty().trimEnd()
+            return interjectionPrefixes.any { message.startsWith(it) } &&
+                message != plan.message.orEmpty().trimEnd()
         }
 
-        private fun ToolOutput.directNotice() = nativeInterjections.joinToString("\n\n") { "用户插话：「$it」" } // l10n:keep native tool envelope
+        private fun ToolOutput.directNotice() =
+            nativeInterjections.joinToString("\n\n") { "User interjection: \u201c$it\u201d" }
 
         private fun ToolOutput.bodyWithoutInterjections(): String? {
-            val notice = directNotice()
-            val prefix = if (notice.isEmpty()) "" else "$notice\n\n"
-            return text.takeIf { it.startsWith(prefix) }?.substring(prefix.length)
+            // l10n:keep legacy envelope input
+            val notices = listOf(directNotice(),
+                nativeInterjections.joinToString("\n\n") { "用户插话：「$it」" })
+            for (notice in notices) {
+                val prefix = if (notice.isEmpty()) "" else "$notice\n\n"
+                if (text.startsWith(prefix)) return text.substring(prefix.length)
+            }
+            return null
         }
 
         private fun ToolOutput.readRestricted(tool: String) =
             (tool == PhoneToolCatalog.RUN && nativePlanResult?.sourceReadDenied == true) ||
             (tool == PhoneToolCatalog.SCREEN && isError &&
-                bodyWithoutInterjections()?.startsWith("没有读取这个屏幕的内容。") == true) // l10n:keep native refusal
+                bodyWithoutInterjections()?.let { body ->
+                    body.startsWith("The contents of this screen were not read.") ||
+                        body.startsWith("没有读取这个屏幕的内容。") // l10n:keep legacy refusal input
+                } == true)
 
         fun output(value: ToolOutput, tool: String = PhoneToolCatalog.SCREEN): Map<String, Any?> = linkedMapOf<String, Any?>("text" to value.text,
             "isError" to value.isError).apply {
@@ -622,9 +638,9 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 put("imageMime", value.imageMime)
             }
         }
-        fun unavailable() = ToolOutput("快档暂不可用，请改用单步工具。操作结果不明时先读屏。", true) // l10n:keep agent tool result
-        private fun stopped() = ToolOutput("手机任务已停止或已结束，后续步骤没有执行。", true) // l10n:keep agent tool result
-        private fun paused() = ToolOutput("手机任务已暂停。请在继续后从当前屏幕接着操作。", true) // l10n:keep agent tool result
-        private fun timeout() = ToolOutput("快档任务总期限已到。请先查看当前屏幕，不要重试结果不明的动作。", true) // l10n:keep agent tool result
+        fun unavailable() = ToolOutput("Fast phone control is temporarily unavailable; use the single-step tools instead. When an action's result is unclear, read the screen first.", true) // l10n:keep agent tool result
+        private fun stopped() = ToolOutput("The phone task has stopped or ended, so the following steps were not executed.", true) // l10n:keep agent tool result
+        private fun paused() = ToolOutput("The phone task is paused. After resuming, continue operating from the current screen.", true) // l10n:keep agent tool result
+        private fun timeout() = ToolOutput("The fast phone control task's overall deadline has been reached. Check the current screen first, and do not retry actions whose results are unclear.", true) // l10n:keep agent tool result
     }
 }

@@ -75,7 +75,7 @@ class LocalDismissCandidatesTest {
 
     @Test fun disabledControlsCannotEndTheWaitBeforeTheyBecomeAvailable() {
         val disabled = frame(button("Skip", enabled = false))
-        assertTrue(disabled.snapshot.text.contains("不可用"))
+        assertTrue(disabled.snapshot.text.contains("disabled"))
         assertFalse(disabled.formatted.elements.single().enabled)
         assertNull(LocalDismissCandidates.find(disabled))
         assertNotNull(LocalDismissCandidates.find(frame(button("Skip"))))
