@@ -364,13 +364,13 @@ class WorkshopItemRow extends ConsumerWidget {
     final running = ref.watch(
       workshopInstallProvider.select((s) => s.busy && s.entry?.metadata.identity == meta.identity),
     );
-    final description = meta.description.trim();
+    final description = workshopDescriptionOf(meta);
     void open() => unawaited(showWorkshopItemSheet(context, item, onReport: onReport));
     return ListPageRow(
       leading: WorkshopEntryAvatar(item.entry),
       leadingWidth: 40,
       title: workshopTitleOf(meta, locale),
-      subtitle: [meta.author, if (description.isNotEmpty) description.split('\n').first].join(' · '),
+      subtitle: [workshopAuthorOf(meta), if (description.isNotEmpty) description.split('\n').first].join(' · '),
       trailing: WorkshopGetButton(
         state: running
             ? WorkshopGetState.running

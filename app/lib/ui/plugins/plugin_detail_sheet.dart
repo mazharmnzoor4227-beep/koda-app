@@ -15,6 +15,7 @@ import '../../links/plugin_links.dart' show marketPluginLink;
 import '../../state/market_stats.dart';
 import '../../state/plugins_state.dart';
 import '../../state/runtime_capabilities_state.dart';
+import '../../text/display_text.dart';
 import '../../update/version.dart';
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
@@ -139,12 +140,12 @@ class MarketPluginSheet extends ConsumerWidget {
     final source = _sourceText(latest);
     final displayTags = [
       for (final tag in entry.visibleLabels)
-        if (tag.id != 'featured') tag.title.resolve(locale),
+        if (tag.id != 'featured') ?cleanDisplayText(tag.title.resolve(locale)),
     ];
-    final features = [
+    final features = cleanDisplayTags([
       if (listing != null)
         for (final feature in listing.features) marketFeatureText(l10n, feature),
-    ];
+    ]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -176,7 +177,7 @@ class MarketPluginSheet extends ConsumerWidget {
               PluginHero(
                 avatar: PluginAvatar(name: plugin.name, title: title, icon: plugin.icon, size: 64),
                 title: title,
-                subtitle: [?plugin.author, ?entry.categoryTitleIn(locale)].join(' · '),
+                subtitle: [?cleanDisplayText(plugin.author), ?entry.categoryTitleIn(locale)].join(' · '),
                 badges: [
                   ...marketEntryBadges(context, entry),
                   if (status == MarketInstallStatus.updateAvailable)

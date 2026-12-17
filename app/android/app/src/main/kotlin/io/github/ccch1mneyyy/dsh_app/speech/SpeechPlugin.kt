@@ -136,6 +136,7 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                 capture?.pause = TurnPause.of(call.argument<String>("pause"))
                 result.success(null)
             }
+            "requestNotificationPermission" -> result.success(requestNotificationPermission())
             "callStop" -> {
                 endCall()
                 result.success(null)
@@ -263,6 +264,15 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
             if (!started) send("callBackground", "active" to false)
         }
         return "ok"
+    }
+
+    /** Android 13+ runtime permission for the ongoing-call notification; the FGS runs without it, unseen. */
+    private fun requestNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return true
+        val host = activity?.activity ?: return false
+        runCatching { host.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST) }
+        return false
     }
 
     private fun setCallBackground(on: Boolean, title: String?): Boolean {
@@ -402,6 +412,7 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
 
     companion object {
         private const val CHANNEL = "dsh/speech"
+        private const val NOTIFICATION_REQUEST = 3097
         private val HEADSETS = setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,

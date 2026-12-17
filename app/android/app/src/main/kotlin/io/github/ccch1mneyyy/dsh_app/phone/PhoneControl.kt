@@ -758,7 +758,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     /** Local Agent transport; the original managed admission/Core/Gate stay authoritative. */
     internal fun companionPhoneCall(caller: PhoneCaller, name: String, args: Map<String, Any?>,
                                     expectedEpoch: Long, domain: PhoneTaskSessions.CompanionDomain, isCurrent: () -> Boolean,
-                                    onStepReady: (String, () -> Unit) -> Unit): PhoneCallWork {
+                                    onStepReady: (String, () -> Unit) -> Unit,
+                                    voiceConfirmed: Boolean = false): PhoneCallWork {
         val admission = synchronized(companionRunLock) {
             if (companionRunEpoch != expectedEpoch) return PhoneCallWork({
                 McpServer.result(caller.callId, McpServer.toolResult(trace.call(null, caller, name, SystemClock.elapsedRealtime()) {
@@ -771,6 +772,9 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         val commit = PhoneReplyCommit()
         return PhoneCallWork(
             invoke = {
+                // Spoken yes on the live call: record it before the call runs
+                // so SafetyGate can match it to the pending voice confirm.
+                if (voiceConfirmed) prompts.approveVoiceConfirm(caller.sessionId)
                 var publish: (() -> Unit)? = null
                 val reply = server.runCall(caller.callId, name, args, caller, { tool, input, _ ->
                     val output = sessions.run(admission, tool, input)

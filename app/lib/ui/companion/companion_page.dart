@@ -974,7 +974,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   void _closer(int step) {
     _stage.command('emotion', {'name': 'happy', 'hold': 3200});
     _stage.command('action', {'name': 'hop'});
-    _remember('pet', '你觉得和对方又亲近了一些');
+    _remember('pet', 'You feel a little closer to them');
     if (!mounted || _attachment.running || _attachment.preparing || _ttsPending.isNotEmpty) return;
     final l10n = context.l10n;
     _say(switch (step) {
@@ -1094,12 +1094,12 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     // A hug is affection the way a pat is: the same event for her state.
     if (kind == 'pat' || kind == 'hug') _event('pet');
     _remember('pet', switch ((zone, kind)) {
-      (_, 'hug') => '对方刚才抱了抱你',
-      (_, 'tease') => '对方刚才连着戳你',
-      (_, 'shake') => '对方刚才摇晃手机，把你晃晕了',
-      (_, 'pat') => '对方刚才摸了摸你的头',
-      ('tail', _) => '对方刚才碰了你的尾巴',
-      ('face', _) => '对方刚才戳了戳你的脸',
+      (_, 'hug') => 'They just gave you a hug',
+      (_, 'tease') => 'They just poked you again and again',
+      (_, 'shake') => 'They just shook the phone and made you dizzy',
+      (_, 'pat') => 'They just patted your head',
+      ('tail', _) => 'They just touched your tail',
+      ('face', _) => 'They just poked your cheek',
       _ => null,
     });
     if (_running || _sending) return; // Her words first.
@@ -1137,10 +1137,10 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       _stage.command('activity', {'name': id, 'remainingMs': _localActivity[id]!.inMilliseconds});
     }
     _remember(id == 'snack' ? 'feed' : 'pet', switch (id) {
-      _ when invited => '你邀请对方陪你在海草软垫上歇一会儿，对方答应了',
-      'snack' => '对方刚才给你吃了一块点心',
-      'play' => '对方刚才陪你玩了泡泡球',
-      _ => '对方刚才让你在海草软垫上歇一会儿',
+      _ when invited => 'You invited them to rest with you on the seaweed cushion, and they agreed',
+      'snack' => 'They just gave you a snack',
+      'play' => 'They just played bubble ball with you',
+      _ => 'They just let you rest on the seaweed cushion',
     });
     if (_running || _sending) return;
     final l10n = context.l10n;
@@ -1645,7 +1645,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   void _renamedTo(String name) {
     if (!mounted || !_stageReady) return;
     final l10n = context.l10n;
-    const renamed = '对方刚给你起了新名字';
+    const renamed = 'They just gave you a new name';
     final detail = '$renamed「$name」';
     _remember('renamed', detail.runes.length <= 160 ? detail : renamed);
     _stage.command('emotion', {'name': 'happy', 'hold': 3200});

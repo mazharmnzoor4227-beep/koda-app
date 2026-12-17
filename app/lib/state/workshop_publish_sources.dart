@@ -20,9 +20,9 @@ import 'workshop_publication.dart';
 
 /// Recommended starter tags per Workshop kind (augmented by pack features for themes).
 const workshopRecommendedTagsByKind = <String, List<String>>{
-  'pet': ['像素', '萌宠', '动漫', '游戏', '原创', '桌面'],
-  'companion': ['Live2D', '原创', '同人', '治愈', '赛博'],
-  'theme': ['极简', '毛玻璃', '复古', '纸墨', '浅色', '深色'],
+  'pet': ['pixel', 'cute', 'anime', 'game', 'original', 'desktop'],
+  'companion': ['Live2D', 'original', 'fandom', 'cosy', 'cyber'],
+  'theme': ['minimal', 'glass', 'retro', 'paper', 'light', 'dark'],
 };
 
 /// Infers a recommended controlled category and tag suggestions from a parsed
@@ -66,23 +66,23 @@ const workshopRecommendedTagsByKind = <String, List<String>>{
 
   switch (pack.surfaces.preset) {
     case ThemeSurfacePreset.glass:
-      add('毛玻璃');
+      add('glass');
     case ThemeSurfacePreset.paper:
-      add('纸墨');
+      add('paper');
     case ThemeSurfacePreset.flat:
     case ThemeSurfacePreset.outlined:
-      add('极简');
+      add('minimal');
     case ThemeSurfacePreset.elevated:
-      add('卡片');
+      add('cards');
   }
-  if (isRetro) add('复古');
-  if (pack.typography.readingFont == 'serif' || pack.typography.headingFont == 'serif') add('衬线');
-  if (pack.typography.uiFont == 'mono' || pack.typography.readingFont == 'mono') add('等宽');
-  if (pack.surfaces.backdropImage != null) add('壁纸');
-  if (pack.surfaces.pattern != ThemeBackdropPattern.none) add('纹理');
-  if (pack.referencedFonts.isNotEmpty) add('自定义字体');
-  if (!pack.palette.light.isEmpty) add('浅色');
-  if (!pack.palette.dark.isEmpty) add('深色');
+  if (isRetro) add('retro');
+  if (pack.typography.readingFont == 'serif' || pack.typography.headingFont == 'serif') add('serif');
+  if (pack.typography.uiFont == 'mono' || pack.typography.readingFont == 'mono') add('monospace');
+  if (pack.surfaces.backdropImage != null) add('wallpaper');
+  if (pack.surfaces.pattern != ThemeBackdropPattern.none) add('texture');
+  if (pack.referencedFonts.isNotEmpty) add('custom-font');
+  if (!pack.palette.light.isEmpty) add('light');
+  if (!pack.palette.dark.isEmpty) add('dark');
   for (final fallback in workshopRecommendedTagsByKind['theme']!) {
     add(fallback);
   }

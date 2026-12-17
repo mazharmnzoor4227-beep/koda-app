@@ -8,6 +8,7 @@
 
 import '../../l10n/l10n.dart';
 import '../../state/workshop_catalog_state.dart' show workshopCategoryLabelForL10n;
+import '../../text/display_text.dart';
 import '../../workshop/workshop_models.dart';
 
 /// What [code] means, in a sentence. Null in, null out.
@@ -67,17 +68,34 @@ final _packCode = RegExp(r'^workshop_(?:companion|pet|theme|png|sheet|pack|zip|a
 String workshopExceptionText(L10n l10n, WorkshopException error) =>
     error.resultUnknown ? l10n.workshopErrorUnknownResult : workshopErrorLine(l10n, error.code);
 
-/// The release's title in [languageCode], else the other language's, else its id.
-String workshopTitleOf(WorkshopMetadata metadata, String languageCode) {
-  final own = metadata.title[languageCode]?.trim();
-  if (own != null && own.isNotEmpty) return own;
-  for (final other in metadata.title.values) {
-    if (other.trim().isNotEmpty) return other.trim();
-  }
-  return metadata.id;
-}
+/// The release's title to show. Community titles are often Chinese — even
+/// in the English field — so a title containing CJK script is never shown:
+/// the English title wins when displayable, then any displayable title,
+/// then a generic English label for the kind. The item itself stays listed
+/// and installable; only its rendered name changes.
+String workshopTitleOf(WorkshopMetadata metadata, String languageCode) =>
+    cleanDisplayText(metadata.title['en']) ??
+    cleanDisplayText(metadata.title[languageCode]) ??
+    metadata.title.values.map(cleanDisplayText).nonNulls.firstOrNull ??
+    switch (metadata.kind) {
+      'pet' => 'Community pet',
+      'companion' => 'Community companion',
+      'theme' => 'Community theme',
+      _ => 'Community item',
+    };
 
-/// 「像素宠物」 / 「伙伴」 / 「主题包」; an unknown kind shows as written.
+/// The author to show, or a generic English label when the catalog author
+/// name contains CJK script.
+String workshopAuthorOf(WorkshopMetadata metadata) => cleanDisplayText(metadata.author) ?? 'Community author';
+
+/// The description to show, or empty when it contains CJK script (callers
+/// render their usual no-description line).
+String workshopDescriptionOf(WorkshopMetadata metadata) => cleanDisplayText(metadata.description) ?? '';
+
+/// The tags to show: CJK tags are dropped, not translated.
+List<String> workshopTagsOf(WorkshopMetadata metadata) => cleanDisplayTags(metadata.tags);
+
+/// The kind's label; an unknown kind shows as written.
 String workshopKindText(L10n l10n, String kind) => switch (kind) {
   'pet' => l10n.workshopKindPet,
   'companion' => l10n.workshopKindCompanion,

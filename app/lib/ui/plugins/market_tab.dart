@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
 import '../../state/market_stats.dart';
 import '../../state/plugins_state.dart';
+import '../../text/display_text.dart';
 import '../common/capsule_chip.dart';
 import '../common/edge_fade.dart';
 import '../common/list_page_row.dart';
@@ -181,7 +182,7 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
                   ),
                   for (final c in categories)
                     _FilterChip(
-                      label: c.title.resolve(locale),
+                      label: cleanDisplayText(c.title.values['en']) ?? cleanDisplayText(c.title.resolve(locale)) ?? 'Category',
                       selected: filter.category == c.id,
                       onSelected: () => controller.setCategory(filter.category == c.id ? null : c.id),
                     ),
@@ -194,7 +195,7 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
                 children: [
                   for (final tag in tags)
                     _TagChip(
-                      label: tag.title.resolve(locale),
+                      label: cleanDisplayText(tag.title.values['en']) ?? cleanDisplayText(tag.title.resolve(locale)) ?? 'Tag',
                       selected: filter.tags.contains(tag.id),
                       onSelected: () => controller.toggleTag(tag.id),
                     ),
@@ -358,7 +359,7 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
                   ),
                   for (final c in categories)
                     _FilterChip(
-                      label: c.title.resolve(locale),
+                      label: cleanDisplayText(c.title.values['en']) ?? cleanDisplayText(c.title.resolve(locale)) ?? 'Category',
                       selected: filter.category == c.id,
                       onSelected: () => controller.setCategory(filter.category == c.id ? null : c.id),
                     ),
@@ -371,7 +372,7 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
                 children: [
                   for (final tag in tags)
                     _TagChip(
-                      label: tag.title.resolve(locale),
+                      label: cleanDisplayText(tag.title.values['en']) ?? cleanDisplayText(tag.title.resolve(locale)) ?? 'Tag',
                       selected: filter.tags.contains(tag.id),
                       onSelected: () => controller.toggleTag(tag.id),
                     ),
@@ -630,7 +631,7 @@ class MarketCard extends ConsumerWidget {
     final failed = job != null && job.phase == PluginInstallPhase.failed ? job.failure : null;
     final line = failed != null
         ? l10n.pluginsFailureDetails(failed.title)
-        : [?plugin.author, ?categoryTitle, ?description].join(' · ');
+        : [?cleanDisplayText(plugin.author), ?categoryTitle, ?description].join(' · ');
     final badges = [
       ...marketEntryBadges(context, entry),
       if (entry.featured) PluginBadge(l10n.pluginsFeatured, tone: PluginBadgeTone.featured),

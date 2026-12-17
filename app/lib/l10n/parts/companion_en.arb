@@ -702,7 +702,7 @@
   "companionMapChoiceWaiting": "The app chooser opened; not sure which map got the address yet.",
   "companionMapWaiting": "The map has not opened this time. The address is saved.",
   "companionMapQueued": "The address is saved. The map has not opened yet.",
-  "companionMapSyntax": "Give one full address, e.g. 在地图打开「文华路 18 号东门」 (pick one if there are several).",
+  "companionMapSyntax": "Give one full address, e.g. open 18 Wenhua Road East Gate in Maps (pick one if there are several).",
   "companionMapWhich": "Which address? Pick it in Errands.",
   "companionMapNoTarget": "No map was selected, so nothing has opened.",
   "companionMapSaveFailed": "I could not confirm whether the map opened. I will not retry automatically.",

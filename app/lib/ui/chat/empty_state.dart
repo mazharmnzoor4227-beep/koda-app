@@ -8,6 +8,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../pets/pet_signals.dart' show petTakesWhaleProvider;
 import '../../state/slim_mode_state.dart' show SlimFeature;
+import '../../text/display_text.dart';
 import '../common/expand_reveal.dart';
 import '../common/fade_in.dart';
 import '../common/pressable.dart';
@@ -453,7 +454,8 @@ class ChatEmptyState extends StatelessWidget {
         child: WhaleTail(still: true, height: (compact ? 20 : 26) * scale, color: scheme.primary),
       ),
     );
-    final glyph = emptySpec.heroGlyph;
+    // A community pack's CJK hero glyph is never shown; the badge stands in.
+    final glyph = cleanDisplayText(emptySpec.heroGlyph);
     // Display type carries the pack's heading font, weight and tracking.
     TextStyle glyphStyle(double size, Color color) =>
         theme.textTheme.displaySmall!.copyWith(fontSize: size * scale, height: 1.1, color: color);

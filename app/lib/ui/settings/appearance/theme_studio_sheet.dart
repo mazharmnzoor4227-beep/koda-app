@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../text/display_text.dart';
 import '../../../themes/theme_library.dart';
 import '../../common/app_sheet.dart';
 import '../../common/discard_guard.dart';
@@ -169,9 +170,9 @@ class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
                     shape: RoundedRectangleBorder(borderRadius: AppShape.radiusMd),
                     leading: _TemplateDot(pack: pack),
                     title: Text(pack.displayName(lang)),
-                    subtitle: pack.description.isNotEmpty
-                        ? Text(pack.description, maxLines: 1, overflow: TextOverflow.ellipsis)
-                        : null,
+                    subtitle: cleanDisplayText(pack.description) == null
+                        ? null
+                        : Text(cleanDisplayText(pack.description)!, maxLines: 1, overflow: TextOverflow.ellipsis),
                     onTap: () => Navigator.of(sheetContext).pop(pack),
                   ),
               ],

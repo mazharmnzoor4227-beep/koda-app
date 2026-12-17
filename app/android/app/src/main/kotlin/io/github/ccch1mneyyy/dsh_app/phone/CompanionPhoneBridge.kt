@@ -95,8 +95,13 @@ internal class CompanionPhoneBridge(
         val name = args?.get("name") as? String
         val input = args?.get("arguments") as? Map<*, *>
         val run = key?.let(runs::get)
+        // voiceConfirmed (live call only): Mazhar said yes out loud to the
+        // pending CONFIRM_BY_VOICE action; PhonePrompts matches it against
+        // that exact sentence, so the flag alone grants nothing.
+        val voiceConfirmed = args?.get("voiceConfirmed") == true
         if (args == null || key == null || callId == null || name !in names || input == null ||
-            args.keys != setOf("sessionId", "runId", "callId", "name", "arguments")) {
+            (args.keys != setOf("sessionId", "runId", "callId", "name", "arguments") &&
+                args.keys != setOf("sessionId", "runId", "callId", "name", "arguments", "voiceConfirmed"))) {
             result.success(failure(callId, "手机工具参数不完整，没有执行。")); return // l10n:keep agent error
         }
         if (run == null || !current(run) || key in ended) {
@@ -112,7 +117,7 @@ internal class CompanionPhoneBridge(
             val normalized = Json.parse(Json.write(input)) as Map<String, Any?>
             val arguments = if (name == PhoneToolCatalog.SCREEN) normalized + ("image" to false) else normalized
             control.companionPhoneCall(PhoneCaller(key.session, key.run, callId, 1), name!!, arguments, run.epoch, domain,
-                { current(run) }, { reply, publish -> step.set(Step(reply, publish)) })
+                { current(run) }, { reply, publish -> step.set(Step(reply, publish)) }, voiceConfirmed)
         } catch (_: Exception) {
             result.success(failure(callId, "手机暂时无法接纳这一条，没有重新排队。")); return // l10n:keep agent error
         }

@@ -10,6 +10,7 @@ import '../../speech/call/voice_call.dart' show CallPhase;
 import '../../speech/read_aloud.dart';
 import '../../state/provider_presets.dart';
 import '../../state/shared_gemini_key.dart';
+import '../../voice/voice_bridge.dart';
 import '../providers/provider_form_page.dart';
 import '../shell/koda_painter.dart';
 import '../theme/motion.dart';
@@ -98,6 +99,10 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   }
 
   Future<void> _startCall(String key, {required String model, required bool allowFallbackRetry}) async {
+    // Ask for the microphone up front (the controller only reports a denial);
+    // native re-checks before opening capture either way.
+    await MethodChannelVoiceBridge().requestPermission();
+    if (!mounted) return;
     ref.read(readAloudProvider.notifier).stop();
     ref.read(liveCallActiveProvider.notifier).setActive(true);
     _call?.dispose();
@@ -154,7 +159,12 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     _still = AppMotion.reduced(context);
     final palette = CallPalette.of(Theme.of(context).colorScheme, light: false);
 
-    return Scaffold(
+    // Back must not kill a live call (dispose hangs up): he leaves with Home /
+    // app switch and the call + phone control keep running behind other apps;
+    // the End button is the way out.
+    return PopScope(
+      canPop: phase == GeminiLivePhase.idle || phase == GeminiLivePhase.error || phase == GeminiLivePhase.ended,
+      child: Scaffold(
       backgroundColor: const Color(0xFF090B10),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -188,6 +198,7 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -447,7 +447,7 @@ class SafetyGate(
         // A real tap is not authority over a task that replaced the one being asked about.
         if (!tasks.isCurrent(owner)) return stopped()
         if (v.onlyOnce && decision != Decision.ALLOW_ONCE && decision != Decision.DENY && decision != Decision.TIMEOUT &&
-            decision != Decision.STOP && decision != Decision.UNAVAILABLE)
+            decision != Decision.STOP && decision != Decision.UNAVAILABLE && decision != Decision.VOICE_ASK)
             return Result.No("The confirmation returned a permission this request did not offer, so the action was not continued; do not retry automatically.", "denied") // l10n:keep
         if (v.request.visualScope != null && decision == Decision.ALLOW_APP_FOR_TASK)
             return Result.No("The confirmation returned a permission this request did not offer, so the action was not continued; do not retry automatically.", "denied") // l10n:keep
@@ -475,6 +475,17 @@ class SafetyGate(
                 Result.No(PhoneTasks.STOPPED_MESSAGE + ".", "stopped")
             }
             Decision.UNAVAILABLE -> Result.No(PhoneTasks.NO_CONFIRM_MESSAGE + ".", "refused:no-gate")
+            // Live call: no card was shown and nothing ran. The exact action
+            // travels back so the agent can ask out loud; a spoken yes
+            // re-issues the same call with voice_confirmed:true, which the
+            // gate matches against this pending action. Hard rules above
+            // (deny list, secrets) never reach here.
+            Decision.VOICE_ASK -> Result.No(
+                "CONFIRM_BY_VOICE: this action needs Mazhar's confirmation and was NOT executed: ${v.request.sentence} " +
+                    "Ask him out loud in his language whether to do exactly this. Only if he clearly says yes, call the same tool again " +
+                    "with the same arguments plus voice_confirmed:true. If he says no or is unsure, do not call it again.",
+                "voice-ask",
+            ) // l10n:keep agent confirmation result
         }
     }
 

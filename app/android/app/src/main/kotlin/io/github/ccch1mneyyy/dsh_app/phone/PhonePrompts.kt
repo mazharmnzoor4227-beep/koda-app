@@ -28,6 +28,41 @@ class PhonePrompts(
     private var activity: Activity? = null
     private var display: Pair<PromptTicket, () -> Unit>? = null
 
+    // Live-call voice confirmation: a confirm on a live-call session does not
+    // block on a card the person may not see (another app is in front, hands
+    // free). It records the exact pending sentence and answers VOICE_ASK at
+    // once; the agent asks out loud and, after a spoken yes, re-issues the
+    // same call with voiceConfirmed, which [approveVoiceConfirm] records.
+    // The re-issued confirm then matches sentence + approval, consumes both,
+    // and allows exactly that one action. No approval, no match, or expiry
+    // simply asks again — it can never widen into a task/app grant.
+    private val voiceLock = Any()
+    private val voicePending = HashMap<String, Pair<String, Long>>()
+    private val voiceApproved = HashMap<String, Long>()
+
+    private fun isLiveCall(sessionId: String?): Boolean = sessionId?.contains(":livecall-") == true
+
+    fun approveVoiceConfirm(sessionId: String) {
+        synchronized(voiceLock) { voiceApproved[sessionId] = SystemClock.elapsedRealtime() + VOICE_CONFIRM_MS }
+    }
+
+    /** ALLOW_ONCE when this exact sentence was asked and approved by voice; VOICE_ASK otherwise. */
+    private fun voiceConfirm(sessionId: String, sentence: String): Decision = synchronized(voiceLock) {
+        val now = SystemClock.elapsedRealtime()
+        val pending = voicePending[sessionId]
+        val approvedUntil = voiceApproved[sessionId] ?: 0L
+        if (pending != null && pending.first == sentence && pending.second > now && approvedUntil > now) {
+            voicePending.remove(sessionId)
+            voiceApproved.remove(sessionId)
+            Decision.ALLOW_ONCE
+        } else {
+            voicePending[sessionId] = sentence to (now + VOICE_CONFIRM_MS)
+            // A stale approval for a different action must not carry over.
+            if (pending?.first != sentence) voiceApproved.remove(sessionId)
+            Decision.VOICE_ASK
+        }
+    }
+
     fun attachActivity(owner: Any, next: Activity?) {
         if (next == null && activityOwner !== owner) return
         if (activity !== next) display?.first?.activityDetached()
@@ -73,6 +108,13 @@ class PhonePrompts(
         if (Looper.myLooper() == Looper.getMainLooper()) return Decision.UNAVAILABLE
         val taskOwner = request.owner ?: task.activeOwner() ?: return Decision.STOP
         if (!task.isCurrent(taskOwner)) return Decision.STOP
+        // Live call: ask by voice instead of blocking on a card (see above).
+        // Plan-app grants (appPackages) keep the card: one spoken yes must
+        // not approve a list of apps.
+        if (isLiveCall(sessionId) && request.appPackages.isEmpty()) {
+            if (!enabled() || locked()) return Decision.UNAVAILABLE
+            return voiceConfirm(sessionId!!, request.sentence)
+        }
         val shown = request.copy(sentence = labelled(sessionId, request.sentence))
         // A plan grant must show every package it will approve, including after the session label.
         val text = if (shown.appPackages.isEmpty()) shown.sentence.take(4096) else shown.sentence
@@ -111,6 +153,11 @@ class PhonePrompts(
         if (Looper.myLooper() == Looper.getMainLooper()) return HandoffResult.UNAVAILABLE
         val taskOwner = owner ?: return HandoffResult.UNAVAILABLE
         if (!task.isCurrent(taskOwner)) return HandoffResult.UNAVAILABLE
+        // Live call with no accessibility overlay: a handoff card would land
+        // in a notification or yank KODA to the front and block the call for
+        // minutes. Fail fast so the agent speaks the reason instead. With
+        // the overlay, the card shows over the other app and Continue works.
+        if (isLiveCall(sessionId) && PhoneRegistry.overlayGate == null) return HandoffResult.UNAVAILABLE
         val ticket = arbiter.begin(null, task, PromptContent(PromptKind.HANDOFF, labelled(sessionId, reason).take(4096), cause = cause, sessionId = sessionId,
                 takeover = PhoneControl.peek()?.takeOverCandidate(takeover)),
             timeoutMs.coerceIn(1, 600_000), { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return HandoffResult.UNAVAILABLE
@@ -258,6 +305,7 @@ class PhonePrompts(
     }
 
     companion object {
+        private const val VOICE_CONFIRM_MS = 180_000L
         private const val ACTION_OPEN = "io.github.ccch1mneyyy.dsh_app.phone.OPEN_PROMPT"
         private const val EXTRA_NONCE = "phone_prompt_nonce"
         fun unavailable(reason: String) = PromptResult(PromptOutcome.UNAVAILABLE, PromptSurface.NONE, reason).toMap()

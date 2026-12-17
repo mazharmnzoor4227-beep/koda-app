@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
+import '../text/display_text.dart';
 import '../workshop/workshop_client.dart';
 import '../workshop/workshop_models.dart';
 import '../workshop/workshop_repository.dart';
@@ -101,8 +102,9 @@ class WorkshopCatalogState {
       if (kind != WorkshopKindFilter.all && m.kind != kind.name) continue;
       if (category != null && m.category != category) continue;
       for (final raw in m.tags) {
-        final trimmed = raw.trim();
-        if (trimmed.isEmpty) continue;
+        // CJK tag chips are never shown (English-only UI).
+        final trimmed = cleanDisplayText(raw);
+        if (trimmed == null) continue;
         final key = trimmed.toLowerCase();
         counts[key] = (counts[key] ?? 0) + 1;
         display.putIfAbsent(key, () => trimmed);
@@ -114,7 +116,7 @@ class WorkshopCatalogState {
         return byCount != 0 ? byCount : display[a]!.compareTo(display[b]!);
       });
     final top = [for (final key in keys.take(limit)) display[key]!];
-    if (tag case final selected? when selected.trim().isNotEmpty) {
+    if (tag case final selected? when cleanDisplayText(selected) != null) {
       final selKey = selected.trim().toLowerCase();
       if (!top.any((t) => t.toLowerCase() == selKey)) {
         top.insert(0, selected.trim());

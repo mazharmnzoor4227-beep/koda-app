@@ -383,6 +383,18 @@ const _sourceBucketLabels = {'npm', 'git'};
 /// (`stars-100`, `stars-1000`) and redundant source-type buckets (`npm`, `git`).
 bool isNoisyMarketLabel(String id) => _starsBucketLabel.hasMatch(id) || _sourceBucketLabels.contains(id);
 
+/// A catalog text to show: the [locale] variant when displayable, else any
+/// displayable variant (English first), else null. Community indexes often
+/// carry Chinese in every variant — even the one labelled English — and the
+/// UI is English-only, so CJK text is never resolved for display. Catalog
+/// data and installs are untouched; only rendering changes.
+String? _cleanLocalizedText(LocalizedText? text, String locale) {
+  if (text == null) return null;
+  return cleanDisplayText(text.resolve(locale)) ??
+      cleanDisplayText(text.values['en']) ??
+      text.values.values.map(cleanDisplayText).nonNulls.firstOrNull;
+}
+
 /// One market entry with what the list needs precomputed.
 class MarketEntry {
   MarketEntry(
@@ -418,7 +430,8 @@ class MarketEntry {
   /// Whether the latest version installs directly from a Git repository.
   bool get isGitSource => plugin.latest.source is MarketGitSource;
 
-  String? categoryTitleIn(String locale) => category?.title.resolve(locale) ?? categoryTitle;
+  String? categoryTitleIn(String locale) =>
+      _cleanLocalizedText(category?.title, locale) ?? cleanDisplayText(categoryTitle);
 
   /// The official sidecar's word on the pinned version; null outside the
   /// official index or when the sidecar doesn't list it.
@@ -437,11 +450,15 @@ class MarketEntry {
     _ => null,
   };
 
-  /// The sidecar's title in [locale], else the index's.
-  String title([String locale = 'zh']) => listing?.title?.resolve(locale) ?? plugin.displayTitle(locale);
+  /// The sidecar's title in [locale], else the index's, else the package
+  /// name when every catalog title contains CJK script.
+  String title([String locale = 'en']) =>
+      _cleanLocalizedText(listing?.title, locale) ?? _cleanLocalizedText(plugin.title, locale) ?? plugin.name;
 
-  /// The sidecar's summary in [locale], else the index's description.
-  String? summary([String locale = 'zh']) => listing?.summary?.resolve(locale) ?? plugin.displayDescription(locale);
+  /// The sidecar's summary in [locale], else the index's description; null
+  /// when every variant contains CJK script.
+  String? summary([String locale = 'en']) =>
+      _cleanLocalizedText(listing?.summary, locale) ?? _cleanLocalizedText(plugin.description, locale);
 
   static String _haystack(
     MarketPlugin p,
@@ -479,7 +496,7 @@ class MarketCatalog {
           MarketEntry(
             plugin,
             webOnly: isWebOnlyPlugin(plugin, index),
-            categoryTitle: index.categories[plugin.category]?.title.resolve('zh'),
+            categoryTitle: index.categories[plugin.category]?.title.resolve('en'),
             category: index.categories[plugin.category],
             labels: [
               for (final id in plugin.labels) ?index.labels[id],
@@ -1028,7 +1045,9 @@ List<MarketDeclaration> marketCategoriesFor(
   }
   return [
     for (final declaration in catalog.index.categories.values)
-      if (present.contains(declaration.id) || declaration.id == selected) declaration,
+      if ((present.contains(declaration.id) || declaration.id == selected) &&
+          _cleanLocalizedText(declaration.title, 'en') != null)
+        declaration,
   ];
 }
 
@@ -1056,7 +1075,9 @@ List<MarketDeclaration> marketTagsFor(
   final order = <String, int>{for (var i = 0; i < declarations.length; i++) declarations[i].id: i};
   final kept = [
     for (final d in declarations)
-      if (((counts[d.id] ?? 0) > 0 && !(filterNoise && isNoisyMarketLabel(d.id))) || selected.contains(d.id)) d,
+      if ((((counts[d.id] ?? 0) > 0 && !(filterNoise && isNoisyMarketLabel(d.id))) || selected.contains(d.id)) &&
+          _cleanLocalizedText(d.title, 'en') != null)
+        d,
   ];
   if (sortByFrequency) {
     kept.sort((a, b) {

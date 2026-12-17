@@ -451,7 +451,7 @@ class WorkshopGridCard extends ConsumerWidget {
         : null;
 
     final subtitle = [
-      meta.author,
+      workshopAuthorOf(meta),
       if (meta.category case final cat?) workshopCategoryText(l10n, cat) else workshopKindText(l10n, meta.kind),
     ].join(' · ');
 

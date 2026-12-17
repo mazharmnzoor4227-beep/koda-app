@@ -4,6 +4,8 @@
 
 import 'package:flutter/foundation.dart';
 
+import '../text/display_text.dart';
+
 const userThemePrefix = 'user-';
 
 bool isUserThemeId(String id) => id.startsWith(userThemePrefix);
@@ -110,8 +112,7 @@ String? _imageAsset(Object? value, String path) {
   return value as String;
 }
 
-/// Short copy a pack supplies itself. Packs only carry zh and en, so every
-/// other locale reads zh first.
+/// Short copy a pack supplies itself. Packs only carry zh and en.
 @immutable
 class ThemeLocalizedText {
   const ThemeLocalizedText({this.zh, this.en});
@@ -119,7 +120,10 @@ class ThemeLocalizedText {
   final String? zh;
   final String? en;
 
-  String? resolve(String? languageCode) => languageCode == 'en' ? (en ?? zh) : (zh ?? en);
+  /// English copy when it is displayable, else any displayable copy, else
+  /// null: community packs often put Chinese in both fields, and the UI is
+  /// English-only, so CJK text is never resolved for display.
+  String? resolve(String? languageCode) => cleanDisplayText(en) ?? cleanDisplayText(zh);
 
   static ThemeLocalizedText? parse(Object? raw, String path, int maxRunes) {
     if (raw == null) return null;
@@ -1605,15 +1609,11 @@ class ThemePack {
 
   String get publicId => folderPath != null ? publicThemeIdFor(id) : id;
 
-  String displayName([String? languageCode]) {
-    if (languageCode == 'en' && titleEn != null && titleEn!.trim().isNotEmpty) {
-      return titleEn!.trim();
-    }
-    if (languageCode == 'zh' && titleZh != null && titleZh!.trim().isNotEmpty) {
-      return titleZh!.trim();
-    }
-    return name;
-  }
+  /// The name to show: the English title, else any displayable title/name,
+  /// else a generic English label. Community packs often carry a Chinese
+  /// name (sometimes in the English field too); it is never shown.
+  String displayName([String? languageCode]) =>
+      cleanDisplayText(titleEn) ?? cleanDisplayText(name) ?? cleanDisplayText(titleZh) ?? 'Community theme';
 
   Set<String> get referencedImages => {
     if (surfaces.backdropImage != null) surfaces.backdropImage!,
@@ -1851,11 +1851,11 @@ class ThemePack {
   /// range without scattering `accent == paper` checks across widgets.
   static const paper = ThemePack(
     id: 'paper',
-    name: '纸墨书卷',
-    titleZh: '纸墨书卷',
+    name: 'Paper & Ink',
+    titleZh: 'Paper & Ink',
     titleEn: 'Paper & Ink',
-    description: '宣纸的细颗粒、朱砂印章、宋体长文和书页间的三点分隔。',
-    tags: ['纸墨', '阅读', '衬线'],
+    description: 'Fine paper grain, a vermilion seal, serif long-form text and dotted page dividers.',
+    tags: ['paper', 'reading', 'serif'],
     palette: ThemePaletteSpec(
       seed: 0xFFA14732,
       seedDark: 0xFFE4A58C,
@@ -1952,26 +1952,26 @@ class ThemePack {
       turnDivider: ThemeTurnDivider.dots,
       headingStyle: ThemeHeadingStyle.underline,
       headerTitleFont: ThemeHeaderTitleFont.heading,
-      composerHint: ThemeLocalizedText(zh: '落笔…', en: 'Write…'),
+      composerHint: ThemeLocalizedText(en: 'Write…'),
     ),
     emptyState: ThemeEmptyStateSpec(
       layout: ThemeEmptyLayout.centered,
       heroStyle: ThemeHeroStyle.seal,
-      heroGlyph: '墨',
+      heroGlyph: 'P',
       useReadingFontForGreeting: true,
       showConnectedSubtitle: false,
-      greeting: ThemeLocalizedText(zh: '见字如面', en: 'Pen to paper'),
+      greeting: ThemeLocalizedText(en: 'Pen to paper'),
       suggestionsDisplay: ThemeSuggestionsDisplay.expanded,
     ),
   );
 
   static const bambooCeladon = ThemePack(
     id: 'bamboo-celadon',
-    name: '竹韵青瓷',
-    titleZh: '竹韵青瓷',
+    name: 'Bamboo Celadon',
+    titleZh: 'Bamboo Celadon',
     titleEn: 'Bamboo Celadon',
-    description: '一汪青瓷釉色自天光晕开，暗浮水波与竹叶气泡，回复循着青竹细线落笔。',
-    tags: ['国风', '青瓷', '雅致'],
+    description: 'Celadon glaze washed in daylight, faint ripples and bamboo-leaf bubbles, replies along a fine bamboo line.',
+    tags: ['celadon', 'bamboo', 'elegant'],
     palette: ThemePaletteSpec(
       seed: 0xFF2B6A58,
       seedDark: 0xFF7FC7B0,
@@ -2071,28 +2071,28 @@ class ThemePack {
       turnDivider: ThemeTurnDivider.fade,
       headingStyle: ThemeHeadingStyle.marker,
       bulletStyle: ThemeBulletStyle.diamond,
-      composerHint: ThemeLocalizedText(zh: '清风落墨…', en: 'Share a thought…'),
+      composerHint: ThemeLocalizedText(en: 'Share a thought…'),
     ),
     emptyState: ThemeEmptyStateSpec(
       layout: ThemeEmptyLayout.centered,
       heroStyle: ThemeHeroStyle.glyph,
-      heroGlyph: '竹',
+      heroGlyph: 'B',
       heroScale: 1.1,
       useReadingFontForGreeting: true,
       showConnectedSubtitle: true,
-      greeting: ThemeLocalizedText(zh: '清风徐来', en: 'A quiet breeze'),
-      subtitle: ThemeLocalizedText(zh: '慢慢说，不着急', en: 'Take your time'),
+      greeting: ThemeLocalizedText(en: 'A quiet breeze'),
+      subtitle: ThemeLocalizedText(en: 'Take your time'),
       suggestionsDisplay: ThemeSuggestionsDisplay.grid,
     ),
   );
 
   static const terminalNoir = ThemePack(
     id: 'terminal-noir',
-    name: '极夜终端',
-    titleZh: '极夜终端',
+    name: 'Terminal Noir',
+    titleZh: 'Terminal Noir',
     titleEn: 'Terminal Noir',
-    description: '切角荧光线框、精密工程坐标网格、全等宽排版，每句话自带终端提示符。',
-    tags: ['终端', '等宽', '极简'],
+    description: 'Clipped neon frames, a precise engineering grid and full monospace type, every line with its own prompt.',
+    tags: ['terminal', 'monospace', 'minimal'],
     palette: ThemePaletteSpec(
       seed: 0xFF0D736A,
       seedDark: 0xFF2DD4BF,
@@ -2198,24 +2198,24 @@ class ThemePack {
       headerTitleFont: ThemeHeaderTitleFont.code,
       userLabel: ThemeLocalizedText(en: 'you \$'),
       assistantLabel: ThemeLocalizedText(en: 'dsh >'),
-      composerHint: ThemeLocalizedText(zh: '输入点什么…', en: 'type something…'),
+      composerHint: ThemeLocalizedText(en: 'type something…'),
     ),
     emptyState: ThemeEmptyStateSpec(
       layout: ThemeEmptyLayout.centered,
       heroStyle: ThemeHeroStyle.glyph,
       heroGlyph: '>_',
-      greeting: ThemeLocalizedText(zh: '就绪', en: 'Ready'),
+      greeting: ThemeLocalizedText(en: 'Ready'),
       suggestionsDisplay: ThemeSuggestionsDisplay.grid,
     ),
   );
 
   static const sakuraCard = ThemePack(
     id: 'sakura-card',
-    name: '落樱手账',
-    titleZh: '落樱手账',
+    name: 'Sakura Journal',
+    titleZh: 'Sakura Journal',
     titleEn: 'Sakura Journal',
-    description: '斜向樱粉柔光与点阵手账纸，带小尾巴的气泡，每条回复像贴好的精美便签。',
-    tags: ['手账', '卡片', '柔和'],
+    description: 'Diagonal sakura-pink light on dotted journal paper, tailed bubbles, every reply like a pasted note.',
+    tags: ['journal', 'cards', 'soft'],
     palette: ThemePaletteSpec(
       seed: 0xFFB85A7C,
       seedDark: 0xFFF2A7C3,
@@ -2312,24 +2312,24 @@ class ThemePack {
       turnDivider: ThemeTurnDivider.fade,
       headingStyle: ThemeHeadingStyle.marker,
       bulletStyle: ThemeBulletStyle.diamond,
-      composerHint: ThemeLocalizedText(zh: '写点什么…', en: 'Write something…'),
+      composerHint: ThemeLocalizedText(en: 'Write something…'),
     ),
     emptyState: ThemeEmptyStateSpec(
       layout: ThemeEmptyLayout.centered,
       heroStyle: ThemeHeroStyle.whale,
       heroScale: 1.15,
-      subtitle: ThemeLocalizedText(zh: '今天想记点什么？', en: 'What would you like to note down?'),
+      subtitle: ThemeLocalizedText(en: 'What would you like to note down?'),
       suggestionsDisplay: ThemeSuggestionsDisplay.grid,
     ),
   );
 
   static const amberCafe = ThemePack(
     id: 'amber-cafe',
-    name: '琥珀咖啡馆',
-    titleZh: '琥珀咖啡馆',
+    name: 'Amber Café',
+    titleZh: 'Amber Café',
     titleEn: 'Amber Café',
-    description: '头顶一盏琥珀暖灯，浮雕燕麦卡片配细腻纸纹，回复像写在杯垫上的一段话。',
-    tags: ['暖调', '舒适', '卡片'],
+    description: 'An amber lamp overhead, embossed oat cards with fine paper grain, replies like notes on a coaster.',
+    tags: ['warm', 'cosy', 'cards'],
     palette: ThemePaletteSpec(
       seed: 0xFF9A5B1F,
       seedDark: 0xFFE8B272,
@@ -2432,7 +2432,7 @@ class ThemePack {
       turnDivider: ThemeTurnDivider.hairline,
       headingStyle: ThemeHeadingStyle.underline,
       bulletStyle: ThemeBulletStyle.square,
-      composerHint: ThemeLocalizedText(zh: '慢慢聊…', en: 'Take a seat…'),
+      composerHint: ThemeLocalizedText(en: 'Take a seat…'),
     ),
     emptyState: ThemeEmptyStateSpec(
       layout: ThemeEmptyLayout.compact,
@@ -2440,7 +2440,7 @@ class ThemePack {
       heroScale: 1.1,
       useReadingFontForGreeting: true,
       showConnectedSubtitle: true,
-      greeting: ThemeLocalizedText(zh: '坐一会儿，慢慢聊', en: 'Stay a while'),
+      greeting: ThemeLocalizedText(en: 'Stay a while'),
       suggestionsDisplay: ThemeSuggestionsDisplay.expanded,
     ),
   );

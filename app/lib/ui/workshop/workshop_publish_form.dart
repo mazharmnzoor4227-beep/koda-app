@@ -888,7 +888,7 @@ class WorkshopPublishReview extends ConsumerWidget {
     final ticked = publish.input.rightsConfirmed;
     final rightsError = workshopFieldErrorText(l10n, publish.fieldErrors[PublishField.rights]);
     final failure = workshopPublishFailure(publish);
-    final description = meta.description.trim();
+    final description = workshopDescriptionOf(meta);
     void tick() => workshopPublishTickRights(context, ref);
 
     return WorkshopPublishFrame(
@@ -904,7 +904,7 @@ class WorkshopPublishReview extends ConsumerWidget {
           child: PluginHero(
             avatar: WorkshopAvatar(meta, size: 64),
             title: workshopTitleOf(meta, Localizations.localeOf(context).languageCode),
-            subtitle: l10n.workshopByAuthor(meta.author),
+            subtitle: l10n.workshopByAuthor(workshopAuthorOf(meta)),
             badges: [
               PluginBadge(workshopKindText(l10n, meta.kind)),
               if (meta.category case final cat?) PluginBadge(workshopCategoryText(l10n, cat)),
@@ -933,7 +933,7 @@ class WorkshopPublishReview extends ConsumerWidget {
             WorkshopPublishPreviewRow(source: meta.previewSource, cover: cover),
           ],
         ),
-        if (description.isNotEmpty || meta.tags.isNotEmpty)
+        if (description.isNotEmpty || workshopTagsOf(meta).isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Column(
@@ -944,9 +944,9 @@ class WorkshopPublishReview extends ConsumerWidget {
                     description,
                     style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.6),
                   ),
-                if (description.isNotEmpty && meta.tags.isNotEmpty) const SizedBox(height: 12),
-                if (meta.tags.isNotEmpty)
-                  Wrap(spacing: 6, runSpacing: 6, children: [for (final tag in meta.tags) PluginBadge(tag)]),
+                if (description.isNotEmpty && workshopTagsOf(meta).isNotEmpty) const SizedBox(height: 12),
+                if (workshopTagsOf(meta).isNotEmpty)
+                  Wrap(spacing: 6, runSpacing: 6, children: [for (final tag in workshopTagsOf(meta)) PluginBadge(tag)]),
               ],
             ),
           ),

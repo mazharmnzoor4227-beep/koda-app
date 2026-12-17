@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/workshop_catalog_state.dart';
 import '../../state/workshop_submissions_state.dart';
+import '../../text/display_text.dart';
 import '../../workshop/workshop_models.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -265,8 +266,9 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
                 workshopStatusAbout(l10n, status),
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.6),
               ),
-              if (submission.reviewReason case final reason?) _Said(label: l10n.workshopMineReviewReason, text: reason),
-              if (submission.withdrawalReason case final reason?)
+              if (cleanDisplayText(submission.reviewReason) case final reason?)
+                _Said(label: l10n.workshopMineReviewReason, text: reason),
+              if (cleanDisplayText(submission.withdrawalReason) case final reason?)
                 _Said(label: l10n.workshopMineWithdrawReason, text: reason),
               const SizedBox(height: 16),
               ListPageCard(

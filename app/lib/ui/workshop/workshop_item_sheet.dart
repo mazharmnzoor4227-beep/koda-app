@@ -229,7 +229,7 @@ class _WorkshopItemSheetState extends ConsumerState<WorkshopItemSheet> {
               _WorkshopHero(
                 avatar: WorkshopEntryAvatar(item.entry, size: 64),
                 title: title,
-                authorLine: l10n.workshopByAuthor(meta.author),
+                authorLine: l10n.workshopByAuthor(workshopAuthorOf(meta)),
                 authorIslandNo: stats.authorIslandNo,
                 badges: [
                   if (meta.category case final cat?) PluginBadge(workshopCategoryText(l10n, cat)),
@@ -263,19 +263,21 @@ class _WorkshopItemSheetState extends ConsumerState<WorkshopItemSheet> {
               Text(l10n.workshopAbout, style: theme.textTheme.titleSmall),
               const SizedBox(height: 6),
               Text(
-                meta.description.trim().isEmpty ? l10n.workshopNoDescription : meta.description.trim(),
+                workshopDescriptionOf(meta).isEmpty ? l10n.workshopNoDescription : workshopDescriptionOf(meta),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: meta.description.trim().isEmpty ? colors.textTertiary : theme.colorScheme.onSurfaceVariant,
+                  color: workshopDescriptionOf(meta).isEmpty
+                      ? colors.textTertiary
+                      : theme.colorScheme.onSurfaceVariant,
                   height: 1.6,
                 ),
               ),
-              if (meta.tags.isNotEmpty) ...[
+              if (workshopTagsOf(meta).isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final tag in meta.tags)
+                    for (final tag in workshopTagsOf(meta))
                       _ClickableTagChip(tag: tag, onTap: () => _selectTag(tag)),
                   ],
                 ),

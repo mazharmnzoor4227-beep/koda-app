@@ -14,6 +14,7 @@ import '../../../l10n/l10n.dart';
 import '../../../state/appearance_state.dart';
 import '../../../state/artifacts.dart' show filesChannelProvider;
 import '../../../state/workshop_catalog_state.dart';
+import '../../../text/display_text.dart';
 import '../../../themes/theme_library.dart';
 import '../../common/app_sheet.dart';
 import '../../common/brief_notice.dart';
@@ -317,13 +318,14 @@ class _ThemePackRow extends StatelessWidget {
         colors: [top, bottom],
       ),
     };
-    final subtitle = pack.description.isNotEmpty
-        ? pack.description
-        : [
-            pack.surfaces.preset.name,
-            if (pack.typography.readingFont != 'system') pack.typography.readingFont,
-            ...pack.tags,
-          ].join(' · ');
+    // Community pack copy may be Chinese; it is never shown (English-only UI).
+    final subtitle =
+        cleanDisplayText(pack.description) ??
+        [
+          pack.surfaces.preset.name,
+          if (cleanDisplayText(pack.typography.readingFont) case final font? when font != 'system') font,
+          ...cleanDisplayTags(pack.tags),
+        ].join(' · ');
     final english = languageCode == 'en';
 
     return ListPageRow(

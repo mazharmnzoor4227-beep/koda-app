@@ -70,7 +70,7 @@ const channelPresets = <ChannelPreset>[
   ),
   (
     id: 'zhipu',
-    name: '智谱 GLM',
+    name: 'Zhipu GLM',
     endpoints: {'anthropic': 'https://open.bigmodel.cn/api/anthropic'},
     models: ['glm-5.4[1m]'],
     piProvider: 'zai-coding-cn',

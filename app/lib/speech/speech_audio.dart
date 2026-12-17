@@ -206,6 +206,12 @@ class SpeechAudio {
   Future<bool> callBackground(bool on, {String? title}) async =>
       await _invoke<bool>('callBackground', {'on': on, if (title != null && title.isNotEmpty) 'title': title}) ?? false;
 
+  /// Android 13+ runtime notification permission, asked before a background
+  /// call so its ongoing-call notification (mute / hang up) can show while
+  /// another app is in front. True when already granted or not needed.
+  Future<bool> requestNotificationPermission() async =>
+      await _invoke<bool>('requestNotificationPermission') ?? false;
+
   Future<void> stopCall() => _invoke<void>('callStop');
   Future<void> mute(bool on) => _invoke<void>('callMute', {'on': on});
   Future<void> bargeIn(bool on) => _invoke<void>('callBargeIn', {'on': on});

@@ -139,7 +139,7 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
           id: receipt.id,
           version: receipt.version,
           title: publicMeta != null ? workshopTitleOf(publicMeta, languageCode) : null,
-          author: publicMeta?.author,
+          author: publicMeta == null ? null : workshopAuthorOf(publicMeta),
         ),
       );
       if (out.length >= ProfileShare.maxWorkshopItems) break;
