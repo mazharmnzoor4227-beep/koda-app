@@ -85,7 +85,7 @@ object CrashLog {
         val entry = buildString {
             append("=== ").append(ts).append(" [").append(tag).append("] ===\n")
             append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
-                .append(" · Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.SDK_INT).append(")\n")
+                .append(" · Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n")
             append("Summary: ").append(redact(summary)).append('\n')
             if (rawDetail.isNotBlank()) {
                 append(redact(rawDetail).trimEnd()).append('\n')
