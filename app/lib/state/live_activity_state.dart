@@ -11,9 +11,11 @@ import '../notify/live_art.dart';
 import '../pets/pet_signals.dart';
 import '../pets/pet_state.dart';
 import 'android_features.dart';
+import 'hosts_state.dart' show HostRef;
 import 'appearance_state.dart';
 import 'locale_state.dart';
 import 'notify_state.dart';
+import 'running_work_state.dart';
 
 export '../notify/live_activity.dart';
 
@@ -28,7 +30,7 @@ final liveActivityProvider = Provider<LiveActivity?>((ref) {
   final titles = ref.watch(_liveTitlesProvider);
   learnLiveTitles(titles, signals.runs, focus: signals.focus);
   final prefs = ref.watch(notifyPrefsProvider);
-  return liveActivityOf(
+  final own = liveActivityOf(
     pet: ref.watch(petStateProvider),
     runs: signals.runs,
     pending: signals.pending,
@@ -37,7 +39,65 @@ final liveActivityProvider = Provider<LiveActivity?>((ref) {
     showDone: prefs.done,
     showFailed: prefs.failed,
   );
+  // External agents (Antigravity, Claude Code, Codex…) run on the Host, not
+  // in KODA's sessions, so the pet signals never see them — yet the dynamic
+  // bar must show their work exactly like main-chat work. Same activity,
+  // fed from the running-work list; it clears when the Host list empties.
+  final agents = [
+    for (final w in ref.watch(runningWorkProvider))
+      if (w.backendId != null) w,
+  ];
+  if (agents.isEmpty) return own;
+  final waiting = agents.where((w) => w.needsAction).firstOrNull;
+  // KODA's own waiting/done card keeps its moment; an agent needing the
+  // person outranks a merely-running main chat, else main chat leads and
+  // the agents count into its badge.
+  if (own != null && own.kind == LiveKind.waiting) return own;
+  if (own != null && own.kind == LiveKind.running && waiting == null) {
+    return LiveActivity(
+      kind: own.kind,
+      title: own.title,
+      text: own.text,
+      chip: own.chip,
+      publicText: own.publicText,
+      mood: own.mood,
+      since: own.since,
+      target: own.target,
+      eventId: own.eventId,
+      focusChip: own.focusChip,
+      requestId: own.requestId,
+      approveLabel: own.approveLabel,
+      declineLabel: own.declineLabel,
+      hasActiveRuns: true,
+      badgeCount: (own.badgeCount ?? 0) + agents.length,
+    );
+  }
+  final work = waiting ?? agents.first;
+  final since = _agentSince.putIfAbsent(work.key, DateTime.now);
+  _agentSince.removeWhere((key, _) => !agents.any((w) => w.key == key));
+  final l10n = appL10n;
+  final needs = work.needsAction;
+  return LiveActivity(
+    kind: needs ? LiveKind.waiting : LiveKind.running,
+    title: work.title.isEmpty ? work.label : '${work.label} · ${work.title}',
+    text: needs ? l10n.commonWaitingApproval : l10n.liveWorking,
+    chip: needs ? l10n.liveChipApproval : l10n.liveChipWorking,
+    focusChip: needs ? l10n.liveFocusChipApproval : l10n.liveFocusChipWorking,
+    publicText: l10n.livePublicRunning,
+    mood: needs ? PetStateName.notification : PetStateName.working,
+    since: since,
+    // Tap target: the agent chat, carried beside the session id.
+    target: PetTarget(HostRef.local, work.sessionId),
+    hasActiveRuns: true,
+    badgeCount: agents.length - 1,
+    agentBackend: work.backendId,
+    agentLabel: work.label,
+    agentCwd: work.cwd,
+  );
 });
+
+/// When each external agent's work was first seen, for the chip's clock.
+final _agentSince = <String, DateTime>{};
 
 /// What `dsh/notify` is told: off with notifications or the switch, else the
 /// activity and the pet whose pictures it uses.

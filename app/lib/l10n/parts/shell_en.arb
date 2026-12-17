@@ -101,6 +101,7 @@
   "shellSelectAll": "Select all",
   "shellUnpin": "Unpin",
   "shellArchive": "Archive",
+  "runningWorkNeedsYou": "Needs you",
   "shellCurrentlyRunning": "Running",
   "shellUnread": "Unread",
   "shellPinned": "Pinned",

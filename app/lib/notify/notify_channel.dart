@@ -127,7 +127,16 @@ class NotifyPost {
 
 /// A tapped notification: open [sessionId] on [host].
 class NotifyTap {
-  const NotifyTap({required this.host, required this.sessionId, this.kind, this.eventId});
+  const NotifyTap({
+    required this.host,
+    required this.sessionId,
+    this.kind,
+    this.eventId,
+    this.agentBackend,
+    this.agentLabel,
+    this.agentCwd,
+    this.agentTitle,
+  });
 
   /// Null for anything that isn't a well-formed tap of ours.
   static NotifyTap? fromMap(Object? raw) {
@@ -137,11 +146,20 @@ class NotifyTap {
     final host = raw['host'];
     final kind = raw['kind'];
     final event = raw['eventId'];
+    String? text(String key) {
+      final value = raw[key];
+      return value is String && value.isNotEmpty ? value : null;
+    }
+
     return NotifyTap(
       host: HostRef.decode(host is String ? host : null),
       sessionId: session,
       kind: kind is String ? kind : null,
       eventId: event is String ? event : null,
+      agentBackend: text('agentBackend'),
+      agentLabel: text('agentLabel'),
+      agentCwd: text('agentCwd'),
+      agentTitle: text('agentTitle'),
     );
   }
 
@@ -149,6 +167,12 @@ class NotifyTap {
   final String sessionId;
   final String? kind;
   final String? eventId;
+
+  /// External agent (Antigravity…) whose chat a tap returns to.
+  final String? agentBackend;
+  final String? agentLabel;
+  final String? agentCwd;
+  final String? agentTitle;
 
   @override
   bool operator ==(Object other) =>
@@ -159,7 +183,7 @@ class NotifyTap {
       other.eventId == eventId;
 
   @override
-  int get hashCode => Object.hash(host, sessionId, kind, eventId);
+  int get hashCode => Object.hash(host, sessionId, kind, eventId, agentBackend, agentLabel, agentCwd, agentTitle);
 }
 
 /// How answering a [NotifyAction] went; the notification shows it.

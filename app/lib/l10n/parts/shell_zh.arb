@@ -212,6 +212,7 @@
   "shellSelectAll": "全选",
   "shellUnpin": "取消置顶",
   "shellArchive": "归档",
+  "runningWorkNeedsYou": "Needs you",
   "shellCurrentlyRunning": "正在运行",
   "shellUnread": "未读",
   "shellPinned": "已置顶",

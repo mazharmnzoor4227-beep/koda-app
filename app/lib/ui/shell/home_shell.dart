@@ -56,6 +56,7 @@ import 'adaptive/adaptive_rail.dart';
 import 'adaptive/adaptive_scaffold.dart';
 import 'drawer_drag.dart';
 import 'quick_panel.dart';
+import 'running_work_pill.dart';
 import 'session_search_page.dart' show showSessionSearch;
 import 'sessions_drawer.dart';
 import 'system_entry_host.dart';
@@ -455,6 +456,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                                 : SessionDetailPage.panel(key: ValueKey(sessionId), sessionId: sessionId),
                           ),
                         ),
+                      ),
+                      // Work still running elsewhere (another chat, an external
+                      // agent): its logo and live dot, one tap back to it.
+                      Positioned(
+                        top: MediaQuery.paddingOf(context).top + 64,
+                        left: 16,
+                        right: 16,
+                        child: const Center(child: RunningWorkPills()),
                       ),
                       Positioned.fill(
                         // The open drawer and its scrim take the swipe that pushes it

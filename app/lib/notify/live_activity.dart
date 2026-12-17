@@ -45,6 +45,9 @@ class LiveActivity {
     this.declineLabel,
     this.hasActiveRuns,
     this.badgeCount,
+    this.agentBackend,
+    this.agentLabel,
+    this.agentCwd,
   });
 
   final LiveKind kind;
@@ -85,6 +88,12 @@ class LiveActivity {
   /// Extra concurrent active runs or pending items beyond the primary one (0 when single).
   final int? badgeCount;
 
+  /// External agent (Antigravity…) this activity is about; null: KODA's own
+  /// conversation. A tap then returns to that agent's chat, not a session.
+  final String? agentBackend;
+  final String? agentLabel;
+  final String? agentCwd;
+
   Map<String, Object?> toMap() => {
     'kind': kind.name,
     'title': title,
@@ -101,6 +110,9 @@ class LiveActivity {
     'declineLabel': ?declineLabel,
     'hasActiveRuns': ?hasActiveRuns,
     'badgeCount': ?badgeCount,
+    'agentBackend': ?agentBackend,
+    'agentLabel': ?agentLabel,
+    'agentCwd': ?agentCwd,
   };
 
   @override
@@ -120,7 +132,10 @@ class LiveActivity {
       other.approveLabel == approveLabel &&
       other.declineLabel == declineLabel &&
       other.hasActiveRuns == hasActiveRuns &&
-      other.badgeCount == badgeCount;
+      other.badgeCount == badgeCount &&
+      other.agentBackend == agentBackend &&
+      other.agentLabel == agentLabel &&
+      other.agentCwd == agentCwd;
 
   @override
   int get hashCode => Object.hash(
@@ -139,6 +154,9 @@ class LiveActivity {
     declineLabel,
     hasActiveRuns,
     badgeCount,
+    agentBackend,
+    agentLabel,
+    agentCwd,
   );
 
   @override

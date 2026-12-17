@@ -52,6 +52,10 @@ data class LiveContent(
     val locale: String? = null,
     /** Whether Dart permits stopping this running session inline (defaults true for legacy callers). */
     val stopAllowed: Boolean = true,
+    /** External agent (Antigravity…) this activity is about; a tap returns to its chat. */
+    val agentBackend: String? = null,
+    val agentLabel: String? = null,
+    val agentCwd: String? = null,
 ) {
     enum class Kind(val wire: String) {
         PHONE("phone"),
@@ -78,6 +82,7 @@ data class LiveContent(
     val canStop: Boolean
         get() = kind == Kind.RUNNING &&
             stopAllowed &&
+            agentBackend.isNullOrBlank() &&
             !host.isNullOrBlank() &&
             !sessionId.isNullOrBlank()
 
@@ -125,6 +130,9 @@ data class LiveContent(
                 badgeCount = (raw("badgeCount") as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
                 locale = trimmed("locale", 16)?.takeIf { it == "zh" || it == "en" },
                 stopAllowed = (raw("canStop") as? Boolean) ?: true,
+                agentBackend = str("agentBackend", 200),
+                agentLabel = str("agentLabel", 80),
+                agentCwd = str("agentCwd", 400),
             )
         }
 

@@ -12,6 +12,8 @@ import '../../feel/feel.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/notify_state.dart';
+import '../../state/running_work_state.dart' show RunningWork;
+import '../shell/running_work_pill.dart' show openRunningWork;
 import '../bots/bot_alerts.dart';
 import '../common/discard_guard.dart';
 import '../theme/app_icons.dart';
@@ -96,6 +98,22 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
     // A Bot or group chat notification opens that chat.
     if (openDsBotTap(context, tap)) return;
     Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    // The dynamic bar for an external agent returns to that agent's chat,
+    // exactly as the running-work pill does.
+    if (tap.agentBackend case final backend?) {
+      openRunningWork(
+        ref,
+        RunningWork(
+          backendId: backend,
+          sessionId: tap.sessionId,
+          label: tap.agentLabel ?? backend,
+          title: tap.agentTitle ?? '',
+          needsAction: false,
+          cwd: tap.agentCwd ?? '',
+        ),
+      );
+      return;
+    }
     ref.read(chatAlertsProvider.notifier).open(tap.host, tap.sessionId);
   }
 

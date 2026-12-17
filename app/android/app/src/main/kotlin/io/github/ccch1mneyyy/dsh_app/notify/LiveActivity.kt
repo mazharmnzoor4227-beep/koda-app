@@ -816,7 +816,11 @@ object LiveActivity {
         }
         val session = c.sessionId
         val host = c.host
-        if (session != null && host != null) return ChatNotifier(ctx).sessionIntent(session, host, "live", c.eventId, ID)
+        if (session != null && host != null) return ChatNotifier(ctx).sessionIntent(
+            session, host, "live", c.eventId, ID,
+            agentBackend = c.agentBackend, agentLabel = c.agentLabel,
+            agentCwd = c.agentCwd, agentTitle = c.title,
+        )
         return PendingIntent.getActivity(
             ctx, ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

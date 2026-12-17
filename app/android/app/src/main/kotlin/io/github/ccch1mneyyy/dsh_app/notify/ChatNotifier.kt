@@ -390,6 +390,10 @@ class ChatNotifier(private val app: Context) {
             "host" to intent.getStringExtra(EXTRA_HOST),
             "kind" to intent.getStringExtra(EXTRA_KIND),
             "eventId" to intent.getStringExtra(EXTRA_EVENT),
+            "agentBackend" to intent.getStringExtra(EXTRA_AGENT_BACKEND),
+            "agentLabel" to intent.getStringExtra(EXTRA_AGENT_LABEL),
+            "agentCwd" to intent.getStringExtra(EXTRA_AGENT_CWD),
+            "agentTitle" to intent.getStringExtra(EXTRA_AGENT_TITLE),
         )
         intent.action = null
         intent.replaceExtras(Bundle())
@@ -494,7 +498,17 @@ class ChatNotifier(private val app: Context) {
      * secret [takeTap] checks). Full route data distinguishes PendingIntents even when their
      * [requestCode] hashes collide; extras alone do not participate in identity.
      */
-    fun sessionIntent(sessionId: String, host: String, kind: String, eventId: String?, requestCode: Int): PendingIntent {
+    fun sessionIntent(
+        sessionId: String,
+        host: String,
+        kind: String,
+        eventId: String?,
+        requestCode: Int,
+        agentBackend: String? = null,
+        agentLabel: String? = null,
+        agentCwd: String? = null,
+        agentTitle: String? = null,
+    ): PendingIntent {
         val intent = Intent(app, MainActivity::class.java)
             .setAction(ACTION_OPEN)
             .setData(Uri.Builder().scheme("dsh-notify").authority("open")
@@ -502,6 +516,7 @@ class ChatNotifier(private val app: Context) {
                 .appendQueryParameter("session", sessionId)
                 .appendQueryParameter("kind", kind)
                 .apply { if (eventId != null) appendQueryParameter("event", eventId) }
+                .apply { if (agentBackend != null) appendQueryParameter("agent", agentBackend) }
                 .build())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_TOKEN, token())
@@ -509,6 +524,10 @@ class ChatNotifier(private val app: Context) {
             .putExtra(EXTRA_HOST, host)
             .putExtra(EXTRA_KIND, kind)
             .putExtra(EXTRA_EVENT, eventId)
+            .putExtra(EXTRA_AGENT_BACKEND, agentBackend)
+            .putExtra(EXTRA_AGENT_LABEL, agentLabel)
+            .putExtra(EXTRA_AGENT_CWD, agentCwd)
+            .putExtra(EXTRA_AGENT_TITLE, agentTitle)
         return PendingIntent.getActivity(app, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -666,6 +685,10 @@ class ChatNotifier(private val app: Context) {
         private const val EXTRA_HOST = "dsh.notify.host"
         private const val EXTRA_KIND = "dsh.notify.kind"
         private const val EXTRA_EVENT = "dsh.notify.event"
+        private const val EXTRA_AGENT_BACKEND = "dsh.notify.agentBackend"
+        private const val EXTRA_AGENT_LABEL = "dsh.notify.agentLabel"
+        private const val EXTRA_AGENT_CWD = "dsh.notify.agentCwd"
+        private const val EXTRA_AGENT_TITLE = "dsh.notify.agentTitle"
         private const val PREFS = "dsh_notify"
         private const val PREF_TOKEN = "tap_token"
         // The UI notifier and dsh-live worker create different ChatNotifier instances.

@@ -67,6 +67,7 @@ import 'drawer/drawer_filter_bar.dart';
 import 'drawer/drawer_list.dart';
 import 'drawer/selection_bars.dart';
 import 'drawer/session_deletion.dart';
+import 'running_work_pill.dart';
 import 'session_search_page.dart';
 
 export '../../state/drawer_view_state.dart' show SessionDay, sessionDayOf;
@@ -222,6 +223,11 @@ class SessionsDrawer extends ConsumerWidget {
       SessionSearchBar(
         onClose: onClose,
         trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),
+      ),
+      // Work still running elsewhere, with its engine's logo: one tap back.
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+        child: RunningWorkPills(onOpen: onClose),
       ),
       // Whose conversations the list below is.
       AgentEngineBar(onLeave: onClose),
