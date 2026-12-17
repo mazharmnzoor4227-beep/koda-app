@@ -1,66 +1,66 @@
-# 参与贡献
+# Contributing
 
-[English](CONTRIBUTING.en.md) · [项目首页](README.md)
+[Project overview](README.md)
 
-## 暂不接受外部 Pull Request
+## No external pull requests for now
 
-本仓库目前**不接受任何外部 Pull Request**（代码、文档、配置、模板都不接收）。
+This repository currently **does not accept any external pull requests** (code, docs, configuration or templates).
 
-- 外部 PR 会被入口检查自动关闭，见 `.github/workflows/pr-gate.yml`。
-- 想提功能建议、改进想法或反馈问题：请[开 Issue](https://github.com/ccch1mneyyy/dsh-Go/issues/new/choose)，写清使用场景和期望的行为。
-- 维护者自己（及其代理）的内部 PR 不受影响。
+- External PRs are closed automatically by the intake check, see `.github/workflows/pr-gate.yml`.
+- For feature ideas, improvements or bug reports, please [open an issue](https://github.com/mazharmnzoor4227-beep/koda-app/issues/new/choose) with the use case and expected behavior.
+- Internal PRs by the maintainer (and maintainer agents) are unaffected.
 
-这是暂时限制，恢复接收外部 PR 时会更新本页。
+This is temporary; this page will be updated when external PRs reopen.
 
-## 欢迎参与
+## Welcome
 
-欢迎通过 Issue 反馈问题、改善文档和翻译、补充测试，或开发插件。影响协议、数据格式或权限行为的较大改动，先说明问题和方案，便于协调。
+Contributions through issues are welcome — bug reports, documentation and translation improvements, tests, or plugin work. For larger changes to protocols, data formats or permissions, explain the problem and proposed approach before implementation so work can be coordinated.
 
-## 提交问题
+## Report an issue
 
-使用仓库的 Bug 或功能建议模板。说明 App 版本、系统平台与版本、主机连接方式，以及可以重复的最小步骤。界面问题附截图或短视频；提交前检查并遮盖隐私信息。
+Use the repository's bug report or feature request template. Include the app version, OS platform and version, host connection type and minimal repeatable steps. Add a screenshot or short recording for interface issues, after reviewing and redacting private information.
 
-涉及凭据泄漏、越权访问、未授权操作或其他安全问题，请按 [SECURITY.md](SECURITY.md) 私密报告。
+For credential exposure, unauthorized access or actions, and other security issues, follow [SECURITY.en.md](SECURITY.en.md) for private reporting.
 
-## 准备开发环境
+## Set up development
 
-按 [README](README.md) 完成工具链与运行时准备。普通 App 开发不需要维护者的签名密钥、内测通道令牌或生产部署凭据。
+Follow [README.en.md](README.en.md) to prepare the toolchain and runtime. Ordinary app development does not require the maintainer's signing key, beta-channel token or production deployment credentials.
 
-- Flutter/Dart：使用仓库对应的 Flutter 版本和 App 的 Dart SDK 要求。
-- Android：JDK 17，运行时 ABI 与 APK flavor 匹配。
-- 插件 SDK：Node.js 22.19 或更新版本。SDK 在 `sdk/plugin-kit/` 内使用，尚未发布到 npm。
-- 鸿蒙：OpenHarmony 公开 SDK（API 26）和 JDK 17 就能在 Linux 上编 ArkTS；Dart 产物由 Actions 在 macOS 上编。详见 [app/ohos/README.md](app/ohos/README.md)。
+- Flutter/Dart: use the repository's Flutter version and the app's Dart SDK requirement.
+- Android: use JDK 17 and match the runtime ABI to the APK flavor.
+- Plugin SDK: use Node.js 22.19 or later. The SDK is used from `sdk/plugin-kit/` and is not published to npm.
+- HarmonyOS: the public OpenHarmony SDK (API 26) and JDK 17 compile the ArkTS on Linux; Actions builds the Dart code on macOS. See [app/ohos/README.md](app/ohos/README.md).
 
-内置运行时使用 DSH `0.3.0-rc.2`，Android 的 Node.js 为 `24.22.3`。运行时构建和 CI 按 `runtime/build-runtime.sh` 的 `DSH_VERSION` 选择 lock；`runtime/locks/dsh-0.2.1-rc.4/` 和 `runtime/locks/dsh-0.2.2-rc.1/` 保留作旧主机兼容测试基线。
+The bundled runtime uses DSH `0.3.0-rc.2`, with Node.js `24.22.3` on Android. Runtime builds and CI select the lock from `DSH_VERSION` in `runtime/build-runtime.sh`; `runtime/locks/dsh-0.2.1-rc.4/` and `runtime/locks/dsh-0.2.2-rc.1/` remain as baselines for compatibility tests against older hosts.
 
-## 修改范围
+## Keep changes focused
 
-让一个 PR 解决一个可以单独审阅的问题。修复时说明原来的行为、触发条件和改后的行为；避免夹带无关重命名、格式化和目录调整。
+Use one PR for one independently reviewable problem. Explain the old behavior, its trigger and the resulting behavior. Keep unrelated renames, formatting and directory moves out of the change.
 
-- UI 文案按现有中英文结构维护，优先使用项目已有组件和图标。
-- 对行为改动补充能覆盖问题的测试；仅改文字或布局时，给出相应检查或截图即可。
-- 修改客户端、桥接或插件协议时，同时检查兼容性和另一端的调用方。
-- 不手工编辑生成文件；修改其源文件并运行对应生成器。
-- 保持文档与注释精简：不提交一次性过程报告、进度日记或单补丁合同文档（行为不变量写入回归测试与 PR 说明）；代码注释只写 Why / 边界 / 坑点，避免复述代码、施工波次号或过期文档链接。
-- 新增或移植第三方内容时，说明项目、版本或提交、源文件和许可证，并保留必要的署名、许可及修改说明。确认来源条款与目标目录许可兼容；移动文件不会自动改变许可。
+- Maintain interface text in the existing Chinese and English structure. Prefer existing components and icons.
+- Add tests that cover behavior changes. For text or layout-only changes, provide relevant checks or screenshots.
+- When changing a client, bridge or plugin protocol, check compatibility and the callers on the other side.
+- Edit generator inputs, then regenerate their outputs.
+- Keep documentation and comments concise: do not commit one-off process logs, progress diaries or per-patch contract docs (record behavioral invariants in regression tests and PR notes); keep code comments focused on why, boundaries and pitfalls rather than restating code, wave tags or stale doc links.
+- For new or adapted third-party content, record the project, version or commit, source files and license. Keep required attribution, license text and modification notices. Check compatibility with the destination directory's license. Moving a file does not change its license.
 
-## 常用检查
+## Common checks
 
-以下命令从仓库根目录运行。按改动范围选择；在 PR 中写明实际执行的命令和结果。缺少设备、资源或依赖时，明确写“未运行”和原因。
+Run these commands from the repository root. Select checks relevant to your change and record the commands and actual results in the PR. If a device, asset or dependency is unavailable, say what was not run and why.
 
-[CI](.github/workflows/ci.yml) 会在 PR 和 `main` 上跑这些检查：PR 跑通用检查和改动涉及的部分，合入 `main` 后跑全量，结果看 `CI OK`。CI 不碰真机和真实账号，这部分仍要单独验证。
+[CI](.github/workflows/ci.yml) runs these checks on PRs and `main`: a PR runs the general checks plus what it touches, a push to `main` runs everything, and `CI OK` is the result to read. CI has no devices or real accounts, so verify those separately.
 
-PR 上的 Flutter 测试按目录打包运行（`app/tool/bundle_tests.py`）：一个目录的测试文件编译一次、共用一个进程，每个文件开始前把共用的状态复位。在包里失败的文件 CI 会单独再跑一次，以单独跑的结果为准；单独能过、在包里不过的文件，CI 会在警告里点名，把它加进 `app/test/bundle_solo.txt`。`main` 上仍然每个文件单独跑。
+On a PR the Flutter tests run as bundles, one per directory (`app/tool/bundle_tests.py`): a directory's test files are compiled once and share a process, and the shared state is reset before each file. CI runs a file that fails in its bundle once more by itself, and that result is the one that counts; a file that passes alone and fails in its bundle is named in a CI warning, and belongs in `app/test/bundle_solo.txt`. `main` still runs every file by itself.
 
-**Flutter 应用：**
+**Flutter app:**
 
 ```bash
 (cd app && flutter pub get && flutter analyze && flutter test)
 ```
 
-**真机调界面（热重载）：** `tooling/dev-run.sh` 把 debug 包覆盖安装到手机上已有的 release 版，再挂上 Flutter，按 `r` 几秒内生效。它用 `adb install -r` 加 `flutter attach`，不用 `flutter run`，因为后者安装失败时会先卸载，清掉手机上的数据。debug 模式动画偏卡，只用来看布局、尺寸和颜色，判断流畅度要打 release 包。需要 `app/android/key.properties` 和手机上的包同一把 key。
+**UI work on a phone (hot reload):** `tooling/dev-run.sh` installs the debug build over the release build already on the phone, then attaches Flutter, so pressing `r` applies a change within seconds. It uses `adb install -r` and `flutter attach` instead of `flutter run`, because a failed `flutter run` install uninstalls the app first, which erases the phone's data. Animations stutter in debug mode, so use it for layout, sizes and colours, and judge smoothness on a release build. It needs `app/android/key.properties` with the same key as the build on the phone.
 
-**Dart 包：**
+**Dart packages:**
 
 ```bash
 (cd packages/dsh_client && dart pub get && dart analyze && dart test)
@@ -68,62 +68,62 @@ PR 上的 Flutter 测试按目录打包运行（`app/tool/bundle_tests.py`）：
 (cd packages/dsh_tavern && dart pub get && dart analyze && dart test)
 ```
 
-**插件 SDK：**
+**Plugin SDK:**
 
 ```bash
 (cd sdk/plugin-kit && npm install && npm test)
 ```
 
-SDK 的类型检查需要开发依赖 TypeScript；未安装时，相应测试会跳过。请检查测试输出，不能将跳过写成通过。生成器与同步顺序见 [SDK 维护说明](sdk/plugin-kit/README.md)。
+The SDK type check requires its TypeScript development dependency. That test is skipped when TypeScript is not installed. Review the output and distinguish a skip from a pass. See [SDK maintenance](sdk/plugin-kit/README.en.md) for generator and synchronization steps.
 
-**界面文案：** 修改 `app/lib/l10n/parts/` 的中英文 ARB，再生成并检查：
+**Interface text:** edit the Chinese and English ARB files in `app/lib/l10n/parts/`, then generate and check:
 
 ```bash
 python3 app/tool/l10n_merge.py
 python3 app/tool/l10n_merge.py --check
 ```
 
-**用户指南：** 修改 `docs/guide/`（鸿蒙版在 `docs/guide/harmony/`，功能在鸿蒙上不同时两套都改），同步 App 内置的教学技能：
+**User guide:** edit `docs/guide/` (the HarmonyOS guide is `docs/guide/harmony/`; when a feature differs there, edit both), then synchronize the app's bundled guide skill:
 
 ```bash
 python3 app/tool/guide_sync.py
 python3 app/tool/guide_sync.py --check
 ```
 
-**插件教学技能：** 修改 `sdk/plugin-kit/skill/` 或 SDK 对应输入，再同步：
+**Plugin authoring skill:** edit `sdk/plugin-kit/skill/` or the relevant SDK inputs, then synchronize:
 
 ```bash
 node sdk/plugin-kit/scripts/sync-skill.mjs
 node sdk/plugin-kit/scripts/sync-skill.mjs --check
 ```
 
-**文档卫生检查：** 改动文档、架构地图或源码中的文档链接后运行：
+**Documentation hygiene check:** after editing docs, the architecture map or doc links in code comments, run:
 
 ```bash
 python3 tooling/check_docs_hygiene.py
 ```
 
-**鸿蒙：** 改了 `app/ohos/` 先跑严格 ArkTS 编译；改了 `runtime/ohos/`、引擎补丁或鸿蒙通道，跑全量门禁（输入和结果说明见 [GATES.zh.md](tooling/ohos/GATES.zh.md)）。鸿蒙改动不能改变 Android 的行为和运行时字节。
+**HarmonyOS:** after changing `app/ohos/`, run the strict ArkTS compile; after changing `runtime/ohos/`, an engine patch or a HarmonyOS channel, run the full gate (inputs and results are described in [GATES.zh.md](tooling/ohos/GATES.zh.md)). HarmonyOS changes must not change Android's behavior or runtime bytes.
 
 ```bash
 JAVA_HOME=/path/to/jdk tooling/ohos/check-arkts.sh --sdk /path/to/ohos-sdk/linux --hms-stubs
 bash tooling/ohos/run-gates.sh --config ../gate-inputs.json --out ../gate-run-001
 ```
 
-需要 APK 验证时，使用 README 中的构建入口。涉及 Android 进程、PRoot、直接启动、手机操控或更新安装的改动，应说明测试的 ABI、Android 版本、启动方式和设备；桌面测试结果不能替代真机结果。
+For APK validation, use the build entry point in the README. For changes to Android processes, PRoot, direct startup, phone control or update installation, record the ABI, Android version, startup mode and device used. Desktop test results do not establish device behavior.
 
-`services/` 和 `infra/` 的线上检查、部署和发布脚本不属于普通贡献检查。修改配套服务时，先确认测试目标是自己的本地环境；不要用生产凭据运行示例。
+Online checks, deployments and publishing scripts under `services/` and `infra/` are not part of routine contribution checks. When changing a companion service, confirm that tests target your own local environment; do not run examples with production credentials.
 
-## 提交 PR
+## Open a PR
 
-填写默认 PR 模板，用中文或英文均可：
+Complete the default PR template in Chinese or English:
 
-1. 问题是什么，为什么需要改，以及改后的行为。
-2. 关联 Issue、主要受影响模块与兼容性影响。
-3. 实际运行的检查、结果和未验证范围。
-4. UI 改动的前后截图或录屏；使用测试数据，遮盖个人内容。
-5. 新引入内容的来源、许可证和必须同步的声明。
+1. The problem, why the change is needed and the resulting behavior.
+2. Related issues, affected modules and compatibility effects.
+3. Checks actually run, their results and remaining verification gaps.
+4. Before-and-after screenshots or recordings for UI changes, using test data with private content removed.
+5. Sources and licenses of new content, and any notices that must be updated.
 
-提交前检查差异，排除密钥、个人配置、真实对话、设备序列号、构建缓存与私有运维资料。诊断包和日志也需要人工检查；不要把自动打码当成保证。
+Review the diff for credentials, personal configuration, real conversations, device serial numbers, build caches and private operations notes. Review diagnostic files and logs manually as well; automatic redaction is not a guarantee.
 
-评论请围绕问题、证据和实现，尊重不同使用环境。使用 AI 辅助的改动也需要由提交者读懂、验证并承担维护责任。
+Keep discussion focused on problems, evidence and implementation, and respect different user environments. Contributors remain responsible for understanding, validating and maintaining AI-assisted changes.
