@@ -15,7 +15,7 @@ enum GeminiLivePhase { idle, connecting, live, speaking, error, ended }
 class GeminiLiveCallController extends ChangeNotifier {
   GeminiLiveCallController({
     required this.apiKey,
-    this.model = 'models/gemini-2.5-flash-native-audio-preview-09-2025',
+    this.model = 'models/gemini-2.5-flash-native-audio-preview-12-2025',
     this.voiceName = 'Kore',
     SpeechAudio? audio,
     StreamingPcmCapture? pcmCapture,
@@ -56,6 +56,8 @@ class GeminiLiveCallController extends ChangeNotifier {
   String? _activeStreamId;
   int _streamSeq = 0;
   bool _disposed = false;
+  bool _setupDone = false;
+  final Completer<void> _setupCompleter = Completer<void>();
 
   Future<void> start() async {
     if (_disposed || _phase == GeminiLivePhase.connecting || _phase == GeminiLivePhase.live) return;
@@ -94,6 +96,8 @@ class GeminiLiveCallController extends ChangeNotifier {
               },
             },
           },
+          'inputAudioTranscription': <String, Object?>{},
+          'outputAudioTranscription': <String, Object?>{},
           'systemInstruction': {
             'parts': [
               {
@@ -111,7 +115,13 @@ class GeminiLiveCallController extends ChangeNotifier {
         onError: (Object err) => _fail('Live connection error: $err'),
         onDone: () {
           if (_phase != GeminiLivePhase.ended && _phase != GeminiLivePhase.error) {
-            _setPhase(GeminiLivePhase.ended, 'Call ended');
+            final code = _ws?.closeCode;
+            final reason = _ws?.closeReason;
+            if (_setupDone) {
+              _setPhase(GeminiLivePhase.ended, 'Call ended');
+            } else {
+              _fail('Gemini Live closed the call (${code ?? '?'}${reason != null && reason.isNotEmpty ? ': $reason' : ''}). Check the Gemini key in AI Studio (API restrictions) and try again.');
+            }
           }
         },
       );
@@ -133,17 +143,23 @@ class GeminiLiveCallController extends ChangeNotifier {
         _ws!.add(
           jsonEncode({
             'realtimeInput': {
-              'mediaChunks': [
-                {
-                  'mimeType': 'audio/pcm;rate=16000',
-                  'data': base64Encode(bytes),
-                },
-              ],
+              'audio': {
+                'mimeType': 'audio/pcm;rate=16000',
+                'data': base64Encode(bytes),
+              },
             },
           }),
         );
       });
 
+      // Wait for setupComplete before declaring live / streaming mic.
+      try {
+        await _setupCompleter.future.timeout(const Duration(seconds: 12));
+      } on TimeoutException {
+        _fail('Gemini Live setup timed out. Check the Gemini key and internet, then try again.');
+        return;
+      }
+      if (_phase == GeminiLivePhase.error || _phase == GeminiLivePhase.ended) return;
       await _pcm.start(StreamingPcmSource.call);
       _setPhase(GeminiLivePhase.live, 'Live · Listening');
     } catch (e) {
@@ -156,6 +172,11 @@ class GeminiLiveCallController extends ChangeNotifier {
     try {
       final text = raw is String ? raw : utf8.decode(raw as List<int>);
       final msg = jsonDecode(text) as Map<String, Object?>;
+      if (msg.containsKey('setupComplete')) {
+        _setupDone = true;
+        if (!_setupCompleter.isCompleted) _setupCompleter.complete();
+        return;
+      }
       final serverContent = msg['serverContent'] as Map<String, Object?>?;
       if (serverContent == null) return;
 
@@ -239,6 +260,7 @@ class GeminiLiveCallController extends ChangeNotifier {
 
   void _fail(String message) {
     _errorMessage = message;
+    if (!_setupCompleter.isCompleted) _setupCompleter.complete();
     _setPhase(GeminiLivePhase.error, message);
     unawaited(_cleanup());
   }

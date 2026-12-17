@@ -21,7 +21,7 @@
   "phoneEngineTitle": "Local engine",
   "phoneEngineLocal": "This phone’s engine",
   "phoneEngineLogs": "Logs",
-  "phoneEngineAutoStart": "Start when DSH Go opens",
+  "phoneEngineAutoStart": "Start when KODA opens",
   "phoneEngineKeepAlive": "Background running",
   "phoneEngineKeepAliveHint": "Prevent Android from stopping the engine",
   "phoneEngineDiagnostics": "Diagnostics",

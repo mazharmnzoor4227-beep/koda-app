@@ -62,7 +62,7 @@ const _protocols = [
 /// "Add at least one model" for a known service. The CLI bridge has no
 /// flagship model of its own: whichever CLI sits behind it names the models,
 /// so they come from Fetch models / manual add, never invented here.
-typedef _Preset = ({String label, String name, String baseUrl, String? defaultModel});
+typedef _Preset = ({String label, String name, String baseUrl, String? defaultModel, int? contextWindow, int? maxTokens});
 
 const _freePresets = <_Preset>[
   (
@@ -70,21 +70,27 @@ const _freePresets = <_Preset>[
     name: 'Google Gemini (Free)',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModel: 'gemini-2.5-flash',
+    contextWindow: 1048576,
+    maxTokens: 65536,
   ),
   (
     label: 'Groq',
     name: 'Groq (Free & Fast)',
     baseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'llama-3.3-70b-versatile',
+    contextWindow: 131072,
+    maxTokens: 32768,
   ),
   (
     label: 'OpenRouter',
     name: 'OpenRouter (Free)',
     baseUrl: 'https://openrouter.ai/api/v1',
     defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
+    contextWindow: 131072,
+    maxTokens: 16384,
   ),
-  (label: 'DeepSeek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-chat'),
-  (label: 'OpenAI', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini'),
+  (label: 'DeepSeek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-chat', contextWindow: 131072, maxTokens: 8192),
+  (label: 'OpenAI', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini', contextWindow: 131072, maxTokens: 16384),
 ];
 
 const _cliPresets = <_Preset>[
@@ -93,6 +99,8 @@ const _cliPresets = <_Preset>[
     name: 'Local CLI Bridge',
     baseUrl: 'http://127.0.0.1:8317/v1',
     defaultModel: null,
+    contextWindow: null,
+    maxTokens: null,
   ),
 ];
 
@@ -295,7 +303,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   void _attachDefaultModel() {
     final model = _preset?.defaultModel;
     if (model == null || _models.any((m) => m.id == model)) return;
-    _models = [_withModelDefaults(ProviderModelSpec(id: model)), ..._models];
+    _models = [_withModelDefaults(ProviderModelSpec(id: model, contextWindow: _preset?.contextWindow, maxTokens: _preset?.maxTokens)), ..._models];
     _errors = {..._errors}..remove(_F.models);
   }
 
@@ -560,7 +568,7 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     final selection = ModelSelection(
       provider: id,
       model: model.id,
-      reasoningEffort: efforts is Map && efforts.containsKey('medium') ? 'medium' : null,
+      reasoningEffort: model.id.startsWith('gemini') ? null : (efforts is Map && efforts.containsKey('medium') ? 'medium' : null),
     );
     ref.read(pendingModelProvider.notifier).select(selection);
     try {

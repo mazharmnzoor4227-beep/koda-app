@@ -1,6 +1,6 @@
 {
   "agentBackendGroup": "Agent engine",
-  "agentBackendDsh": "DSH",
+  "agentBackendDsh": "KODA",
   "agentBackendDshSubtitle": "Built into DSH Go",
   "agentBackendDetecting": "Looking for agents on this host…",
   "agentBackendReady": "Ready",
