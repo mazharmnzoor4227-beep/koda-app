@@ -42,6 +42,7 @@ import '../theme/theme.dart';
 import 'workshop_publish_preview.dart';
 import 'workshop_publish_text.dart';
 import 'workshop_text.dart' hide workshopTagsOf;
+import '../../text/display_text.dart';
 import 'workshop_widgets.dart';
 
 /// The page's frame at every step: the title, one column, and the step's
@@ -933,7 +934,7 @@ class WorkshopPublishReview extends ConsumerWidget {
             WorkshopPublishPreviewRow(source: meta.previewSource, cover: cover),
           ],
         ),
-        if (description.isNotEmpty || workshopTagsOf(meta).isNotEmpty)
+        if (description.isNotEmpty || cleanDisplayTags(meta.tags).isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Column(
@@ -944,9 +945,9 @@ class WorkshopPublishReview extends ConsumerWidget {
                     description,
                     style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.6),
                   ),
-                if (description.isNotEmpty && workshopTagsOf(meta).isNotEmpty) const SizedBox(height: 12),
-                if (workshopTagsOf(meta).isNotEmpty)
-                  Wrap(spacing: 6, runSpacing: 6, children: [for (final tag in workshopTagsOf(meta)) PluginBadge(tag)]),
+                if (description.isNotEmpty && cleanDisplayTags(meta.tags).isNotEmpty) const SizedBox(height: 12),
+                if (cleanDisplayTags(meta.tags).isNotEmpty)
+                  Wrap(spacing: 6, runSpacing: 6, children: [for (final tag in cleanDisplayTags(meta.tags)) PluginBadge(tag)]),
               ],
             ),
           ),

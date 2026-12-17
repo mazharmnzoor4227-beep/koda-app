@@ -30,7 +30,11 @@ class PerformanceSettingsTile extends ConsumerWidget {
     icon: AppIcons.configure,
     tint: tint,
     spot: SettingsIndex.entry(SettingsPageId.performance),
-    value: Text(performanceModeLabel(context.l10n, ref.watch(performancePrefsProvider).mode)),
+    value: Text(
+      ref.watch(performancePrefsProvider.select((p) => p.fastMode))
+          ? context.l10n.performanceFastMode
+          : performanceModeLabel(context.l10n, ref.watch(performancePrefsProvider).mode),
+    ),
     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PerformancePage())),
   );
 }
@@ -73,6 +77,17 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
     return AppPage.list(
       title: l10n.performanceTitle,
       children: [
+        SettingsSection(
+          children: [
+            SettingsSwitchTile(
+              key: const ValueKey('performance-fast-mode'),
+              title: l10n.performanceFastMode,
+              subtitle: l10n.performanceFastModeHint,
+              value: prefs.fastMode,
+              onChanged: (value) => unawaited(notifier.setFastMode(value)),
+            ),
+          ],
+        ),
         SettingsSection(
           footer: Text(thermal ? l10n.performanceCooling : l10n.performanceChoiceHint),
           children: [
@@ -134,14 +149,14 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
               key: const ValueKey('performance-blur'),
               spot: Spots.blur,
               value: defaults.blur,
-              onChanged: (value) => unawaited(notifier.setBlur(value)),
+              onChanged: prefs.fastMode ? null : (value) => unawaited(notifier.setBlur(value)),
             ),
             SettingsSwitchTile(
               key: const ValueKey('performance-animations'),
               spot: Spots.animations,
               subtitle: l10n.performanceSystemMotion,
               value: !defaults.reduceMotion,
-              onChanged: (value) => unawaited(notifier.setAnimations(value)),
+              onChanged: prefs.fastMode ? null : (value) => unawaited(notifier.setAnimations(value)),
             ),
             // A finer choice inside animations: with them off there is nothing to choose.
             if (!defaults.reduceMotion && !MediaQuery.disableAnimationsOf(context)) ...[

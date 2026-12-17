@@ -500,7 +500,10 @@ class _CallClockState extends State<CallClock> with SingleTickerProviderStateMix
     final now = elapsed.inMicroseconds / 1e6;
     // At most 60 a second, as the voice ring keeps: a 120 Hz screen would
     // otherwise repaint the whole page twice as often for no visible gain.
-    if (_last != null && now - _last! < 1 / 62) return;
+    // Reduced motion / Fast Mode: the scene is still, so 15 a second is
+    // plenty for the level meter and keeps the painters mostly asleep.
+    final cap = (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ? 1 / 15 : 1 / 62;
+    if (_last != null && now - _last! < cap) return;
     _last = now;
     widget.onTick(now);
   }

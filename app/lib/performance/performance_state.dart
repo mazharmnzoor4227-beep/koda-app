@@ -114,6 +114,7 @@ class PerformanceController extends Notifier<PerformanceSnapshot> {
 final performanceProvider = NotifierProvider<PerformanceController, PerformanceSnapshot>(PerformanceController.new);
 
 class PerformancePrefsController extends Notifier<PerformancePrefs> {
+  static const fastModeKey = 'performance.fast_mode';
   static const modeKey = 'performance.mode';
   static const blurKey = 'performance.blur';
   static const animationsKey = 'performance.animations';
@@ -137,6 +138,7 @@ class PerformancePrefsController extends Notifier<PerformancePrefs> {
       final prefs = await SharedPreferences.getInstance();
       if (!ref.mounted) return;
       state = PerformancePrefs(
+        fastMode: prefs.getBool(fastModeKey) ?? false,
         mode: PerformanceMode.values.asNameMap()[prefs.getString(modeKey)] ?? PerformanceMode.auto,
         blur: prefs.getBool(blurKey),
         animations: prefs.getBool(animationsKey),
@@ -170,6 +172,8 @@ class PerformancePrefsController extends Notifier<PerformancePrefs> {
     }
   }
 
+  Future<void> setFastMode(bool value) =>
+      _save((s) => s.copyWith(fastMode: value), (p) => p.setBool(fastModeKey, value));
   Future<void> setMode(PerformanceMode mode) =>
       _save((s) => s.copyWith(mode: mode), (p) => p.setString(modeKey, mode.name));
   Future<void> setBlur(bool value) => _save((s) => s.copyWith(blur: value), (p) => p.setBool(blurKey, value));
@@ -227,6 +231,7 @@ Map<String, Object?> performanceDiagnostics(Ref ref) {
   return {
     ...ref.read(performanceProvider).toMap(),
     'preferences': {
+      'fastMode': prefs.fastMode,
       'mode': prefs.mode.name,
       'blurOverride': prefs.blur,
       'animationsOverride': prefs.animations,

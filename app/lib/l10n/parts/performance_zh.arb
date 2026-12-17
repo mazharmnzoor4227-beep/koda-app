@@ -1,5 +1,7 @@
 {
   "performanceTitle": "性能",
+  "performanceFastMode": "Fast Mode",
+  "performanceFastModeHint": "Turn off animations and effects for a faster app",
   "performanceAuto": "自动",
   "performanceFull": "完整",
   "performanceLight": "轻量",

@@ -57,6 +57,7 @@ enum RefreshRateMode {
 /// Null per-feature values mean "use the current profile". Defaults are never persisted.
 class PerformancePrefs {
   const PerformancePrefs({
+    this.fastMode = false,
     this.mode = PerformanceMode.auto,
     this.blur,
     this.animations,
@@ -70,6 +71,9 @@ class PerformancePrefs {
     this.loaded = false,
   });
 
+  /// Fast Mode (Settings → Performance): one switch that forces the light
+  /// profile and turns every effect off, whatever the mode/overrides say.
+  final bool fastMode;
   final PerformanceMode mode;
   final bool? blur;
   final bool? animations;
@@ -106,6 +110,7 @@ class PerformancePrefs {
       dynamicToolbar != null;
 
   PerformancePrefs copyWith({
+    bool? fastMode,
     PerformanceMode? mode,
     bool? blur,
     bool? animations,
@@ -119,6 +124,7 @@ class PerformancePrefs {
     bool? loaded,
     bool resetEffects = false,
   }) => PerformancePrefs(
+    fastMode: fastMode ?? this.fastMode,
     mode: mode ?? this.mode,
     blur: resetEffects ? null : blur ?? this.blur,
     animations: resetEffects ? null : animations ?? this.animations,
@@ -135,6 +141,7 @@ class PerformancePrefs {
 
 class PerformanceDefaults {
   const PerformanceDefaults({
+    this.fastMode = false,
     required this.lightweight,
     required this.blur,
     required this.reduceMotion,
@@ -150,15 +157,18 @@ class PerformanceDefaults {
 
   factory PerformanceDefaults.resolve(PerformanceSnapshot snapshot, PerformancePrefs prefs) {
     final light =
+        prefs.fastMode ||
         snapshot.thermalLightweight ||
         switch (prefs.mode) {
           PerformanceMode.auto => snapshot.tier == DeviceTier.low,
           PerformanceMode.full => false,
           PerformanceMode.light => true,
         };
-    final blur = prefs.blur ?? !light;
-    final reduceMotion = !(prefs.animations ?? !light);
+    // Fast Mode wins over per-effect overrides: everything off, no exceptions.
+    final blur = !prefs.fastMode && (prefs.blur ?? !light);
+    final reduceMotion = prefs.fastMode || !(prefs.animations ?? !light);
     return PerformanceDefaults(
+      fastMode: prefs.fastMode,
       lightweight: light,
       blur: blur,
       reduceMotion: reduceMotion,
@@ -173,6 +183,7 @@ class PerformanceDefaults {
     );
   }
 
+  final bool fastMode;
   final bool lightweight;
   final bool blur;
   final bool reduceMotion;
@@ -199,6 +210,7 @@ class PerformanceDefaults {
   bool get keepEngineInBackground => false;
 
   Map<String, Object?> toMap() => {
+    'fastMode': fastMode,
     'lightweight': lightweight,
     'blur': blur,
     'reduceMotion': reduceMotion,

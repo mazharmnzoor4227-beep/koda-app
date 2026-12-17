@@ -1,5 +1,7 @@
 {
   "performanceTitle": "Performance",
+  "performanceFastMode": "Fast Mode",
+  "performanceFastModeHint": "Turn off animations and effects for a faster app",
   "performanceAuto": "Auto",
   "performanceFull": "Full",
   "performanceLight": "Light",
