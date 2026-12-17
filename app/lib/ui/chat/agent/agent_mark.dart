@@ -12,8 +12,9 @@ import '../empty_actions.dart' show quietCardRim, quietChipFill;
 /// The asset of [id]'s mark, and whether it is a one-colour mask; null when
 /// the agent has none. A custom agent named Goose gets Goose's.
 ({String asset, bool mono})? agentMarkOf(String id, {String label = ''}) {
+  // KODA itself wears the panda, not the old DeepSeek whale.
+  if (id == AgentMark.dshId) return (asset: 'assets/whale/panda.png', mono: false);
   final name = switch (id) {
-    AgentMark.dshId => 'dsh',
     'claude' => 'claude',
     'codex' => 'codex',
     'acp:agy' => 'antigravity',
@@ -34,7 +35,7 @@ class AgentMark extends StatelessWidget {
   const AgentMark({super.key, required String this.id, required String this.label, this.size = 30, this.quiet = false})
     : icon = null;
 
-  /// DSH itself: its whale mark on the same tile, so it sits in the list
+  /// KODA itself: its panda mark on the same tile, so it sits in the list
   /// beside the agents as one of them.
   const AgentMark.dsh({super.key, this.size = 30, this.quiet = false}) : id = dshId, label = null, icon = null;
 

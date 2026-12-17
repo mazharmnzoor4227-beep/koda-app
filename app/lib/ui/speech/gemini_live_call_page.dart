@@ -1,15 +1,19 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../secrets/secure_storage.dart';
 import '../../speech/call/gemini_live_call.dart';
+import '../../speech/call/voice_call.dart' show CallPhase;
 import '../../speech/read_aloud.dart';
 import '../../state/provider_presets.dart';
 import '../../state/shared_gemini_key.dart';
 import '../providers/provider_form_page.dart';
 import '../shell/koda_painter.dart';
+import '../theme/motion.dart';
+import 'call/call_visuals.dart';
 
 const _kGeminiLiveModelStorage = 'koda_gemini_live_model';
 
@@ -29,12 +33,32 @@ class GeminiLiveCallPage extends ConsumerStatefulWidget {
   ConsumerState<GeminiLiveCallPage> createState() => _GeminiLiveCallPageState();
 }
 
-class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> with SingleTickerProviderStateMixin {
+class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   final _storage = const AppSecureStorage();
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 60),
-  )..repeat();
+
+  /// The original DSH Go call light (call/call_visuals.dart): the glass orb
+  /// in the middle, its field behind and the glow round the screen's edge,
+  /// driven by the same clock and state as the voice call page.
+  final _scene = CallScene();
+  bool _still = false;
+
+  void _tick(double seconds) {
+    final call = _call;
+    _scene.tick(
+      seconds,
+      phase: switch (call?.phase ?? GeminiLivePhase.idle) {
+        GeminiLivePhase.connecting => CallPhase.starting,
+        GeminiLivePhase.live => CallPhase.hearing,
+        GeminiLivePhase.speaking => CallPhase.speaking,
+        GeminiLivePhase.error || GeminiLivePhase.ended => CallPhase.ended,
+        GeminiLivePhase.idle => CallPhase.listening,
+      },
+      mic: call?.level ?? 0,
+      voice: call?.level ?? 0,
+      isMuted: call?.muted ?? false,
+      still: _still,
+    );
+  }
 
   GeminiLiveCallController? _call;
   String? _apiKey;
@@ -119,7 +143,7 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> with Si
   void dispose() {
     ref.read(liveCallActiveProvider.notifier).setActive(false);
     _call?.dispose();
-    _anim.dispose();
+    _scene.dispose();
     super.dispose();
   }
 
@@ -127,12 +151,8 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> with Si
   Widget build(BuildContext context) {
     final call = _call;
     final phase = call?.phase ?? GeminiLivePhase.idle;
-    final mood = switch (phase) {
-      GeminiLivePhase.connecting => 'thinking',
-      GeminiLivePhase.speaking => 'working',
-      GeminiLivePhase.error => 'error',
-      _ => 'idle',
-    };
+    _still = AppMotion.reduced(context);
+    final palette = CallPalette.of(Theme.of(context).colorScheme, light: false);
 
     return Scaffold(
       backgroundColor: const Color(0xFF090B10),
@@ -149,14 +169,24 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> with Si
           ),
         ],
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: _loadingKey
-              ? const Center(child: CircularProgressIndicator())
-              : _needsKey
-                  ? _buildKeySetup()
-                  : _buildLiveCall(call, phase, mood),
+      body: CallClock(
+        onTick: _tick,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CallField(scene: _scene, palette: palette),
+            CallEdgeGlow(scene: _scene, palette: palette),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: _loadingKey
+                    ? const Center(child: CircularProgressIndicator())
+                    : _needsKey
+                        ? _buildKeySetup()
+                        : _buildLiveCall(call, phase, palette),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -239,24 +269,14 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> with Si
     );
   }
 
-  Widget _buildLiveCall(GeminiLiveCallController? call, GeminiLivePhase phase, String mood) {
+  Widget _buildLiveCall(GeminiLiveCallController? call, GeminiLivePhase phase, CallPalette palette) {
     return Column(
       children: [
         const Spacer(),
-        AnimatedBuilder(
-          animation: _anim,
-          builder: (context, _) {
-            final scale = 1.0 + (call?.level ?? 0) * 0.15;
-            return Transform.scale(
-              scale: scale,
-              child: Image.asset(
-                'assets/whale/panda.png',
-                width: 150,
-                height: 198,
-                filterQuality: FilterQuality.none,
-              ),
-            );
-          },
+        CallLight(
+          scene: _scene,
+          palette: palette,
+          size: math.min(340.0, MediaQuery.sizeOf(context).width * 0.86),
         ),
         const SizedBox(height: 20),
         Container(

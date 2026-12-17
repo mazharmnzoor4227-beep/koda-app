@@ -51,7 +51,9 @@ enum FreeProviderPreset {
 
   int get contextWindow => switch (this) {
     gemini => 1048576,
-    groq => 131072,
+    // Groq free tier is 8,000 TPM total (input + output), so the window
+    // the engine fills must stay inside it or every turn 413s.
+    groq => 8192,
     openrouter => 131072,
     deepseek => 131072,
     openai => 128000,
@@ -84,7 +86,7 @@ const Map<String, DeprecatedModelReplacement> deprecatedModelMigrations = {
   ),
   'llama-3.3-70b-versatile': (
     id: 'openai/gpt-oss-120b',
-    contextWindow: 131072,
+    contextWindow: 8192,
     maxTokens: 4096,
     input: ['text'],
   ),
@@ -176,7 +178,7 @@ bool _isLegacyGenericEfforts(Object? value) {
 
 int? _defaultContextWindow(String baseUrl, String id) {
   if (isGeminiEndpointUrl(baseUrl)) return 1048576;
-  if (isGroqEndpointUrl(baseUrl)) return 131072;
+  if (isGroqEndpointUrl(baseUrl)) return 8192;
   if (isOpenRouterEndpointUrl(baseUrl)) return 131072;
   if (isDeepSeekEndpointUrl(baseUrl)) return 131072;
   if (isOpenAiEndpointUrl(baseUrl)) return 128000;
@@ -187,7 +189,7 @@ int? _capMaxTokens(String baseUrl, String id, int? current) {
   final cap = isGeminiEndpointUrl(baseUrl)
       ? 32768
       : isGroqEndpointUrl(baseUrl)
-      ? (id == 'openai/gpt-oss-120b' ? 4096 : 8192)
+      ? 4096
       : isOpenRouterEndpointUrl(baseUrl)
       ? 16384
       : isDeepSeekEndpointUrl(baseUrl)
@@ -210,7 +212,10 @@ ProviderModelSpec normalizeModelSpecForEndpoint(
 }) {
   final migration = deprecatedModelMigrations[spec.id];
   final nextId = migration?.id ?? spec.id;
-  final nextContext = migration?.contextWindow ?? spec.contextWindow ?? _defaultContextWindow(baseUrl, nextId);
+  var nextContext = migration?.contextWindow ?? spec.contextWindow ?? _defaultContextWindow(baseUrl, nextId);
+  // A saved Groq spec from before the cap still carries a 131k window; the
+  // engine would fill it and blow the 8,000 TPM free-tier limit (HTTP 413).
+  if (isGroqEndpointUrl(baseUrl) && (nextContext == null || nextContext > 8192)) nextContext = 8192;
   final nextMaxTokens = migration?.maxTokens ?? _capMaxTokens(baseUrl, nextId, spec.maxTokens);
   final nextInput = (spec.input == null || spec.input!.isEmpty)
       ? (migration?.input ?? (nextId == 'openai/gpt-oss-120b' ? const ['text'] : const ['text', 'image']))
