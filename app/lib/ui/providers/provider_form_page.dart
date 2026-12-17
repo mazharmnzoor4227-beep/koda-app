@@ -632,7 +632,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
           children: [
             if (!_isEdit) ...[
               _presetSection('Free & Fast Cloud', _freePresets, busy: busy),
-              _presetSection('CLI & Local', _cliPresets, busy: busy),
               SettingsSection(
                 title: 'Custom',
                 children: [

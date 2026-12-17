@@ -181,7 +181,6 @@ class _FreeProviders extends StatelessWidget {
             ('Groq', 'Free & fast key'),
             ('OpenRouter', 'Free models key'),
             ('OpenAI', 'API key'),
-            ('Antigravity CLI', 'Local CLI bridge'),
           ])
             ListPageRow(
               leading: Monogram(name),
