@@ -41,7 +41,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'workshop_publish_preview.dart';
 import 'workshop_publish_text.dart';
-import 'workshop_text.dart';
+import 'workshop_text.dart' hide workshopTagsOf;
 import 'workshop_widgets.dart';
 
 /// The page's frame at every step: the title, one column, and the step's
