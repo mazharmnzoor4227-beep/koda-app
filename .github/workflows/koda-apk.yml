@@ -154,8 +154,25 @@ jobs:
           set -euo pipefail
           out="${{ steps.assets.outputs.out }}"
           apk="${{ steps.assets.outputs.apk }}"
+          python3 - "$out" "$apk" "$VERSION_NAME" <<'PYEOF'
+          import hashlib, json, os, sys
+          out, apk, version = sys.argv[1], sys.argv[2], sys.argv[3]
+          path = os.path.join(out, apk)
+          digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+          manifest = {
+              "schema": 1,
+              "version": version,
+              "tag": f"v{version}",
+              "title": f"KODA {version}",
+              "notes": f"KODA {version} test build. Install over the previous version; data stays.",
+              "page": f"https://github.com/mazharmnzoor4227-beep/koda-app/releases/tag/v{version}",
+              "assets": {"arm64": {"name": apk, "size": os.path.getsize(path), "sha256": digest}},
+          }
+          with open(os.path.join(out, "update.json"), "w") as f:
+              json.dump(manifest, f)
+          PYEOF
           if gh release view "v$VERSION_NAME" >/dev/null 2>&1; then
-            gh release upload "v$VERSION_NAME" "$out/$apk" "$out/SHA256SUMS" --clobber
+            gh release upload "v$VERSION_NAME" "$out/$apk" "$out/SHA256SUMS" "$out/update.json" --clobber
           else
-            gh release create "v$VERSION_NAME" "$out/$apk" "$out/SHA256SUMS" --title "KODA $VERSION_NAME" --notes "KODA $VERSION_NAME test build. Install over the previous version; data stays."
+            gh release create "v$VERSION_NAME" "$out/$apk" "$out/SHA256SUMS" "$out/update.json" --title "KODA $VERSION_NAME" --notes "KODA $VERSION_NAME test build. Install over the previous version; data stays."
           fi

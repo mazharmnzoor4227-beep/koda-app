@@ -50,8 +50,8 @@ bool isAutoCheckDue({
   required DateTime now,
   DateTime? lastChecked,
   DateTime? lastAttempt,
-  Duration interval = const Duration(hours: 24),
-  Duration retryAfterFailure = const Duration(hours: 4),
+  Duration interval = const Duration(hours: 2),
+  Duration retryAfterFailure = const Duration(minutes: 30),
 }) {
   bool elapsed(DateTime? since, Duration span) => since == null || now.isBefore(since) || now.difference(since) >= span;
   return elapsed(lastChecked, interval) && elapsed(lastAttempt, retryAfterFailure);

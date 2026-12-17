@@ -9,6 +9,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/star_prompt.dart' show starPromptGateProvider, starPromptProvider;
 import '../../state/update_state.dart';
+import '../../update/checker.dart' show CheckFailure;
 import '../../update/release.dart' show releaseNotesFor;
 import '../../update/privileged_installer.dart';
 import '../../update/update_config.dart';
@@ -46,7 +47,16 @@ Future<void> checkForUpdates(BuildContext context, WidgetRef ref) async {
     case UpdateCheckPhase.upToDate:
       messenger?.showBriefNotice(context.l10n.updateUpToDate);
     case UpdateCheckPhase.unavailable:
-      messenger?.showSnackBar(SnackBar(content: Text(context.l10n.updateCheckUnavailable)));
+      final reason = switch (ref.read(appUpdateProvider).checkFailure) {
+        CheckFailure.network => 'network error',
+        CheckFailure.rateLimited => 'GitHub rate limit, try later',
+        CheckFailure.noRelease => 'no release found',
+        CheckFailure.badResponse => 'bad response from GitHub',
+        null => 'unknown error',
+      };
+      messenger?.showSnackBar(
+        SnackBar(content: Text('${context.l10n.updateCheckUnavailable} ($reason)')),
+      );
     case UpdateCheckPhase.idle || UpdateCheckPhase.checking:
   }
 }
