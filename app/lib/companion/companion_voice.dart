@@ -253,6 +253,7 @@ class CompanionSpeaker {
   /// Whether [next] can speak now: the engine for the phone's voice; for an
   /// external one, that it is filled in (and the phone's voice warms up as its stand-in).
   Future<bool> ready(CompanionVoiceSettings next) async {
+    lastError = null;
     settings = next;
     if (next.source == CompanionVoiceSource.system) return _phoneReady = await _voice.ready();
     unawaited(_voice.ready().then((ok) => _phoneReady = ok));
@@ -360,6 +361,11 @@ class CompanionSpeaker {
     } on CompanionVoiceError catch (error) {
       if (generation == _generation) lastError = error.reason;
       return null;
+    } on Object catch (error) {
+      // Any fetch failure must reach the phone-voice fallback in _pump,
+      // never escape as an unhandled error that leaves silence.
+      if (generation == _generation) lastError = error.toString().split('\n').first;
+      return null;
     }
   }
 
@@ -446,6 +452,13 @@ class CompanionSpeaker {
             _events.add(CompanionVoiceEvent(CompanionVoiceEventType.error, line.id));
           } else {
             await end.future.timeout(const Duration(minutes: 1), onTimeout: () {});
+          }
+        } on Object catch (error) {
+          // Never leave a line hanging in silence: report it as failed so
+          // the reader ends with a visible error instead of loading forever.
+          lastError ??= error.toString().split('\n').first;
+          if (line.generation == _generation && !_events.isClosed) {
+            _events.add(CompanionVoiceEvent(CompanionVoiceEventType.error, line.id));
           }
         } finally {
           _finish(line.id);

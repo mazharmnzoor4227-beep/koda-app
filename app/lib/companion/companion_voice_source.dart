@@ -78,7 +78,10 @@ final companionVoicePresets = <CompanionVoicePreset>[
     ],
     build: (base, key, voice, style) => base.copyWith(
       source: CompanionVoiceSource.custom,
-      customUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
+      // gemini-2.5-flash-preview-tts shuts down 2026-12-18 (new projects
+      // already get 404); 3.8 Flash-Lite TTS is GA with a free tier and
+      // answers generateContent with a WAV (older models: raw PCM).
+      customUrl: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent',
       customPost: true,
       customHeaders: 'x-goog-api-key: $key',
       customBody: _jsonText({
@@ -524,22 +527,70 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
     throw CompanionVoiceError('HTTP ${response.statusCode}${note.isEmpty ? '' : ' $note'}');
   }
   var bytes = response.bodyBytes;
+  final isGemini =
+      settings.source == CompanionVoiceSource.custom &&
+      settings.customUrl.contains('generativelanguage.googleapis.com');
+  if (isGemini) return geminiTtsAudioFromJson(bytes);
   final field = settings.source == CompanionVoiceSource.custom ? settings.customField.trim() : '';
   if (field.isNotEmpty) bytes = await _fromJson(bytes, field, client, timeout);
-  var kind = companionAudioKind(bytes);
+  final kind = companionAudioKind(bytes);
   // A JSON or HTML error page that came back as 200.
   if (kind == 'bin' && bytes.isNotEmpty && (bytes.first == 0x7B || bytes.first == 0x3C)) {
     throw const CompanionVoiceError('not audio');
   }
   if (bytes.isEmpty) throw const CompanionVoiceError('empty reply');
-  // Gemini TTS returns raw 24 kHz 16-bit mono linear PCM without a RIFF container.
-  if (kind == 'bin' &&
-      settings.source == CompanionVoiceSource.custom &&
-      settings.customUrl.contains('generativelanguage.googleapis.com')) {
-    bytes = _wrapPcm24kMonoWav(bytes);
-    kind = 'wav';
-  }
   return CompanionVoiceAudio(bytes, kind);
+}
+
+/// Gemini TTS audio from a generateContent reply: the first `inlineData`
+/// part of any candidate (it is not always parts.0). 3.8 models return a
+/// WAV (`audio/wav`); older ones raw 24 kHz 16-bit mono PCM
+/// (`audio/L16;codec=pcm;rate=24000`), wrapped here so players accept it.
+CompanionVoiceAudio geminiTtsAudioFromJson(Uint8List body) {
+  Object? node;
+  try {
+    node = jsonDecode(utf8.decode(body));
+  } on FormatException {
+    throw const CompanionVoiceError('reply is not JSON');
+  }
+  String? data;
+  var mime = '';
+  void scan(Object? value) {
+    if (data != null) return;
+    if (value is Map) {
+      final inline = value['inlineData'];
+      if (inline is Map && inline['data'] is String && (inline['data'] as String).isNotEmpty) {
+        data = inline['data'] as String;
+        mime = '${inline['mimeType'] ?? ''}'.toLowerCase();
+        return;
+      }
+      for (final child in value.values) {
+        scan(child);
+        if (data != null) return;
+      }
+    } else if (value is List) {
+      for (final child in value) {
+        scan(child);
+        if (data != null) return;
+      }
+    }
+  }
+
+  scan(node);
+  if (data == null) throw const CompanionVoiceError('no audio in Gemini reply');
+  final Uint8List bytes;
+  try {
+    bytes = base64.decode(base64.normalize(data!.replaceAll(RegExp(r'\s'), '')));
+  } on FormatException {
+    throw const CompanionVoiceError('Gemini audio is not base64');
+  }
+  if (bytes.isEmpty) throw const CompanionVoiceError('empty reply');
+  final kind = companionAudioKind(bytes);
+  if (kind != 'bin') return CompanionVoiceAudio(bytes, kind);
+  if (mime.contains('l16') || mime.contains('pcm') || mime.isEmpty) {
+    return CompanionVoiceAudio(_wrapPcm24kMonoWav(bytes), 'wav');
+  }
+  throw CompanionVoiceError('unsupported Gemini audio $mime');
 }
 
 Uint8List _wrapPcm24kMonoWav(Uint8List pcm) {

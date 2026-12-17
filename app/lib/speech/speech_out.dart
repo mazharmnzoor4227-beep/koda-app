@@ -553,7 +553,7 @@ class SpeakerOut implements SpeechOut {
     _finished = true;
     _say(_chunker.take(final_: true));
     if (_open.isEmpty && _held.isEmpty) {
-      _close(_said > 0 && _failed == _said ? const SpeechOutFailed('voice') : const SpeechOutDone());
+      _close(_said > 0 && _failed == _said ? SpeechOutFailed(_speaker.lastError ?? 'voice') : const SpeechOutDone());
     }
   }
 
@@ -594,7 +594,7 @@ class SpeakerOut implements SpeechOut {
           _levels?.cancel();
           onPlaying?.call(false);
           if (_finished) {
-            _close(_failed == _said ? const SpeechOutFailed('voice') : const SpeechOutDone());
+            _close(_failed == _said ? SpeechOutFailed(_speaker.lastError ?? 'voice') : const SpeechOutDone());
           }
         }
       case CompanionVoiceEventType.range:

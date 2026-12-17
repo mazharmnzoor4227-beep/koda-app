@@ -110,11 +110,27 @@ class CompanionVoicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun use(engine: TextToSpeech, language: String): Boolean {
         if (status != TextToSpeech.SUCCESS) return false
-        return runCatching {
-            val locale = Locale.forLanguageTag(language)
-            val ok = engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE
-            ok && engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
-        }.getOrDefault(false)
+        // The asked language may be missing on this phone (no en-US voice
+        // pack): any voice that can speak beats reporting not-ready, which
+        // used to leave read-aloud with no fallback at all.
+        val candidates = listOf(language, "ur-PK", "hi-IN", "en-US", Locale.getDefault().toLanguageTag())
+        return candidates.distinct().any { tag ->
+            runCatching {
+                val locale = Locale.forLanguageTag(tag)
+                engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE &&
+                    engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
+            }.getOrDefault(false)
+        }
+    }
+
+    /** Urdu/Hindi script in an English voice is skipped in silence; pick by script. */
+    private fun useForText(engine: TextToSpeech, text: String) {
+        val tag = when {
+            text.any { it in '\u0600'..'\u06FF' } -> "ur-PK"
+            text.any { it in '\u0900'..'\u097F' } -> "hi-IN"
+            else -> "en-US"
+        }
+        use(engine, tag)
     }
 
     private fun speak(call: MethodCall): Boolean {
@@ -122,6 +138,7 @@ class CompanionVoicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         if (status != TextToSpeech.SUCCESS) return false
         val id = call.argument<String>("id") ?: return false
         val text = call.argument<String>("text") ?: return false
+        useForText(engine, text)
         engine.setSpeechRate((call.argument<Double>("rate") ?: 1.0).toFloat())
         engine.setPitch((call.argument<Double>("pitch") ?: 1.0).toFloat())
         val queue = if (call.argument<Boolean>("flush") == true) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD

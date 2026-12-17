@@ -203,6 +203,36 @@ void main() {
       expect(publicMirrors, isEmpty);
     });
 
+    test('Gemini TTS preset uses a current model; PCM and WAV replies parse', () {
+      final preset = companionVoicePreset('gemini');
+      final built = preset.build(const CompanionVoiceSettings(), 'key', 'Kore', '');
+      expect(built.customUrl, contains('gemini-3.8-flash-lite-tts'));
+      String reply(String mime, List<int> bytes) => jsonEncode({
+        'candidates': [
+          {
+            'content': {
+              'parts': [
+                {'text': 'ignored'},
+                {
+                  'inlineData': {'mimeType': mime, 'data': base64Encode(bytes)},
+                },
+              ],
+            },
+          },
+        ],
+      });
+      final pcm = geminiTtsAudioFromJson(
+        Uint8List.fromList(utf8.encode(reply('audio/L16;codec=pcm;rate=24000', [1, 0, 2, 0]))),
+      );
+      expect(pcm.ext, 'wav');
+      expect(pcm.bytes.length, 48);
+      expect(companionAudioKind(pcm.bytes), 'wav');
+      final wavBytes = [...pcm.bytes];
+      final wav = geminiTtsAudioFromJson(Uint8List.fromList(utf8.encode(reply('audio/wav', wavBytes))));
+      expect(wav.ext, 'wav');
+      expect(wav.bytes, wavBytes);
+    });
+
     test('uiModeProvider stays native even if web was persisted', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);

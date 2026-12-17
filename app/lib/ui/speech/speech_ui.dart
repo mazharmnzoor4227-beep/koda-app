@@ -32,6 +32,9 @@ String speechErrorText(L10n l10n, Object error, {bool listening = false}) => swi
     DeepSeekSpeechFailure.protocol => listening ? l10n.speechListenFailed : l10n.speechReadFailed,
     DeepSeekSpeechFailure.insecure => l10n.speechInsecure,
   },
+  // A technical reason (HTTP 404 …, timeout) rides along so a failure is
+  // never a silent mystery; the sentence itself stays localized.
+  String reason when !listening && reason != 'voice' => '${l10n.speechReadFailed} ($reason)',
   _ => listening ? l10n.speechListenFailed : l10n.speechReadFailed,
 };
 
