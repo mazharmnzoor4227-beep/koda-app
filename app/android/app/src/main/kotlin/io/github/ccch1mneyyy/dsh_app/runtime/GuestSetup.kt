@@ -268,7 +268,7 @@ object GuestSetup {
             file.parentFile?.mkdirs()
             SafeMode.writeAtomic(
                 file.canonicalFile,
-                """{"\$schema":"https://opencode.ai/config.json","model":"opencode/mimo-v2.6-flash-free","small_model":"opencode/big-pickle"}""" + "\n",
+                """{"${'$'}schema":"https://opencode.ai/config.json","model":"opencode/mimo-v2.6-flash-free","small_model":"opencode/big-pickle"}""" + "\n",
             )
         } catch (_: Exception) {
         }
