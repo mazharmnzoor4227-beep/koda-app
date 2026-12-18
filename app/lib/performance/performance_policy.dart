@@ -150,6 +150,7 @@ class PerformanceDefaults {
     this.textShimmer = false,
     this.textScramble = false,
     this.dynamicToolbar = false,
+    this.reduceBackgroundWork = false,
     required this.petEnabled,
     required this.autoStartLocal,
     required this.recommendRemote,
@@ -177,8 +178,10 @@ class PerformanceDefaults {
       textShimmer: !reduceMotion && (prefs.textShimmer ?? !light),
       textScramble: !reduceMotion && (prefs.textScramble ?? false),
       dynamicToolbar: !reduceMotion && (prefs.dynamicToolbar ?? !light),
+      reduceBackgroundWork: prefs.fastMode || snapshot.thermalLightweight,
       // Keep the pet and pre-warmed local engine available even in Fast Mode;
-      // Fast Mode turns off animations/blur, not core readiness.
+      // Fast Mode turns off animations/blur and periodic background polling,
+      // not core readiness.
       petEnabled: true,
       autoStartLocal: true,
       recommendRemote: light || snapshot.tier == DeviceTier.low,
@@ -204,6 +207,7 @@ class PerformanceDefaults {
 
   /// 弹出与展开工具栏弹簧过渡。
   final bool dynamicToolbar;
+  final bool reduceBackgroundWork;
   final bool petEnabled;
   final bool autoStartLocal;
   final bool recommendRemote;
@@ -221,6 +225,7 @@ class PerformanceDefaults {
     'textShimmer': textShimmer,
     'textScramble': textScramble,
     'dynamicToolbar': dynamicToolbar,
+    'reduceBackgroundWork': reduceBackgroundWork,
     'petEnabledDefault': petEnabled,
     'autoStartLocalDefault': autoStartLocal,
     'recommendRemote': recommendRemote,

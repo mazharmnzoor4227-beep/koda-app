@@ -617,6 +617,58 @@ final class AgentChannelDown extends AgentChannelPush {
 
 /// One connection to the Host's agent channel. Connects on first use; after
 /// it drops, the next request connects again (attachments must be renewed).
+class AgentTestResult {
+  AgentTestResult({required this.ok, required this.id, required this.reply, required this.latencyMs});
+
+  factory AgentTestResult.fromJson(Object? raw) {
+    final map = asMapOrEmpty(raw);
+    return AgentTestResult(
+      ok: map['ok'] == true,
+      id: map['id'] is String ? map['id']! as String : '',
+      reply: map['reply'] is String ? map['reply']! as String : '',
+      latencyMs: map['latencyMs'] is int ? map['latencyMs']! as int : (map['latencyMs'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final bool ok;
+  final String id;
+  final String reply;
+  final int latencyMs;
+}
+
+class AgentSkillInstallResult {
+  AgentSkillInstallResult({
+    required this.ok,
+    required this.name,
+    required this.description,
+    required this.source,
+    required this.installedPaths,
+    required this.ffmpeg,
+    this.ffmpegError,
+  });
+
+  factory AgentSkillInstallResult.fromJson(Object? raw) {
+    final map = asMapOrEmpty(raw);
+    return AgentSkillInstallResult(
+      ok: map['ok'] == true,
+      name: map['name'] is String ? map['name']! as String : '',
+      description: map['description'] is String ? map['description']! as String : '',
+      source: map['source'] is String ? map['source']! as String : '',
+      installedPaths: asListOrEmpty(map['installedPaths']).whereType<String>().toList(growable: false),
+      ffmpeg: map['ffmpeg'] is String ? map['ffmpeg']! as String : 'not-required',
+      ffmpegError: map['ffmpegError'] is String ? map['ffmpegError'] as String : null,
+    );
+  }
+
+  final bool ok;
+  final String name;
+  final String description;
+  final String source;
+  final List<String> installedPaths;
+  final String ffmpeg;
+  final String? ffmpegError;
+}
+
 class AgentChannel {
   AgentChannel(this._connect) : _remote = null;
   AgentChannel._viaRemote(DshClient client) : _connect = null, _remote = _AgentRemoteChannel(client);
@@ -930,6 +982,27 @@ class AgentChannel {
       AgentCustomAgent.fromJson(await request('custom-agent-add', {'agent': {'label': label, 'command': command, 'args': args}}));
 
   Future<void> removeCustomAgent(String id) => request('custom-agent-remove', {'backend': id});
+
+  /// Runs a real single-turn chat test against [backend] on the Host before
+  /// allowing Ready/Use. Throws on connection, auth, or turn failure.
+  Future<AgentTestResult> testBackend(String backend, {String? cwd, String? prompt}) async =>
+      AgentTestResult.fromJson(
+        await request(
+          'backend-test',
+          {'backend': backend, 'cwd': ?cwd, 'prompt': ?prompt},
+          timeout: const Duration(seconds: 60),
+        ),
+      );
+
+  /// Installs a skill from [url] (https://github.com/...) into shared agent skill dirs.
+  Future<AgentSkillInstallResult> installSkillFromGithub(String url, {String? cwd}) async =>
+      AgentSkillInstallResult.fromJson(
+        await request(
+          'skill-install-github',
+          {'url': url, 'cwd': ?cwd},
+          timeout: const Duration(minutes: 4),
+        ),
+      );
 
   Future<AgentInstallResult> installBackend(String backend) async => AgentInstallResult.fromJson(
     await request('install', {'backend': backend}, timeout: const Duration(minutes: 10)));

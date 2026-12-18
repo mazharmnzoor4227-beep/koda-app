@@ -155,9 +155,11 @@ RemoteConnector? connectorWanted(String text) {
 /// artifact) is published free right away and its live link card appears —
 /// no account, no connector, no asking.
 class ChatDeployCards extends ConsumerStatefulWidget {
-  const ChatDeployCards({super.key, required this.sessionId});
+  const ChatDeployCards({super.key, required this.sessionId, this.onContinue, this.externalArtifacts});
 
   final String sessionId;
+  final Future<void> Function(String prompt)? onContinue;
+  final List<TurnArtifacts>? externalArtifacts;
 
   @override
   ConsumerState<ChatDeployCards> createState() => _ChatDeployCardsState();
@@ -169,7 +171,14 @@ class _ChatDeployCardsState extends ConsumerState<ChatDeployCards> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(sessionArtifactsProvider(widget.sessionId), (_, next) => _onArtifacts(next));
+    final ext = widget.externalArtifacts;
+    if (ext != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onArtifacts(ext);
+      });
+    } else {
+      ref.listen(sessionArtifactsProvider(widget.sessionId), (_, next) => _onArtifacts(next));
+    }
     final cards = ref.watch(deployCardsProvider(widget.sessionId));
     if (cards.isEmpty) return const SizedBox.shrink();
     return ConstrainedBox(
@@ -181,7 +190,7 @@ class _ChatDeployCardsState extends ConsumerState<ChatDeployCards> {
             for (final card in cards)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: _DeployCardView(sessionId: widget.sessionId, card: card),
+                child: _DeployCardView(sessionId: widget.sessionId, card: card, onContinue: widget.onContinue),
               ),
           ],
         ),
@@ -307,10 +316,11 @@ void offerConnectCard(
 }
 
 class _DeployCardView extends ConsumerWidget {
-  const _DeployCardView({required this.sessionId, required this.card});
+  const _DeployCardView({required this.sessionId, required this.card, this.onContinue});
 
   final String sessionId;
   final DeployCard card;
+  final Future<void> Function(String prompt)? onContinue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -478,7 +488,11 @@ class _DeployCardView extends ConsumerWidget {
         final prompt = card.continuePrompt;
         if (prompt != null && prompt.isNotEmpty) {
           // The original task continues by itself — no second ask.
-          unawaited(ref.read(chatProvider(sessionId).notifier).send(prompt));
+          if (onContinue != null) {
+            unawaited(onContinue!(prompt));
+          } else {
+            unawaited(ref.read(chatProvider(sessionId).notifier).send(prompt));
+          }
         }
       case ConnectCancelled():
         cards.update(

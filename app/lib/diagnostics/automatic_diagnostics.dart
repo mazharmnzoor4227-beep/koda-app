@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+import '../performance/performance_state.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
 import '../state/android_features.dart';
@@ -504,8 +505,11 @@ final automaticDiagnosticsProvider = Provider<AutomaticDiagnostics>((ref) {
       next == null ? null : (prompt, current, created) => sendDiagnosticAnalysis(next, prompt, current, created),
     );
     poll?.cancel();
-    poll = next == null ? null : Timer.periodic(const Duration(minutes: 1), (_) => unawaited(coordinator.check()));
-    if (next != null) scheduleMicrotask(() => unawaited(coordinator.check()));
+    final reduceBackground = ref.read(performanceDefaultsProvider).reduceBackgroundWork;
+    poll = next == null || reduceBackground
+        ? null
+        : Timer.periodic(const Duration(minutes: 1), (_) => unawaited(coordinator.check()));
+    if (next != null && !reduceBackground) scheduleMicrotask(() => unawaited(coordinator.check()));
   }
 
   void update() {
@@ -522,6 +526,7 @@ final automaticDiagnosticsProvider = Provider<AutomaticDiagnostics>((ref) {
         final baseReady =
             settings.loaded &&
             settings.automaticDiagnostics &&
+            !ref.read(performanceDefaultsProvider).reduceBackgroundWork &&
             ref.read(appForegroundProvider) &&
             WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
             ref.read(activeHostProvider).isLocal &&

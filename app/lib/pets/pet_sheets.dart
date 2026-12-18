@@ -37,7 +37,7 @@ class PetSheets {
 
   /// A handle to [anim]'s sheet when it is already decoded; null otherwise.
   ui.Image? peek(PetPack pack, PetAnimation anim) {
-    if (!enabled) return null;
+    if (!enabled || pack.id == kodaPandaPetId) return null;
     final key = keyOf(pack, anim);
     final image = _images.remove(key);
     if (image == null) return null;
@@ -79,6 +79,7 @@ class PetSheets {
   /// [pack] is the pet. The pet before it goes back to the LRU, so trying
   /// pet after pet doesn't keep every one of them decoded.
   void pin(PetPack pack, PetAnimation anim) {
+    if (pack.id == kodaPandaPetId) return;
     _pinned
       ..clear()
       ..add(keyOf(pack, anim));

@@ -37,7 +37,9 @@ import '../../state/compose_inbox.dart';
 import '../../state/composer_insert.dart';
 import '../../state/connector_status_cache.dart';
 import '../../connectors/connector_connect.dart' show RemoteConnectorState, remoteConnectorStateProvider;
+import '../../state/agent_backend_state.dart' show agentChannelProvider;
 import '../../state/artifacts.dart' show ArtifactKind, sessionArtifactsProvider;
+import '../../state/skill_bridge.dart';
 import 'widgets/deploy_cards.dart';
 import '../../state/phone_skill_use.dart';
 import '../../state/composer_quote.dart';
@@ -855,6 +857,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         );
         return;
       }
+      final skillReq = drafts.isEmpty && quote == null && generate == null ? parseGithubSkillInstallRequest(text) : null;
+      if (skillReq != null) {
+        final agentChan = ref.read(agentChannelProvider).value;
+        if (agentChan != null) {
+          final fast = ref.read(fastCloudChatProvider.notifier);
+          _input.clear();
+          _saveDraft();
+          Feel.cue(Cue.send);
+          fast.setStatus('Installing skill from GitHub…');
+          try {
+            final res = await agentChan.installSkillFromGithub(skillReq.url, cwd: currentSession == null ? null : ref.read(chatProvider(currentSession).notifier).header?.cwd);
+            if (!mounted) return;
+            final ffmpegNote = switch (res.ffmpeg) {
+              'present' || 'installed' => ' · ffmpeg ready for MP4 video rendering',
+              'missing' => ' · warning: ffmpeg unavailable (${res.ffmpegError ?? "offline"})',
+              _ => '',
+            };
+            fast.addInstantPair(
+              text,
+              'Installed skill **${res.name}** (${res.installedPaths.join(', ')})$ffmpegNote.\n\n'
+              'You can now use it in any chat by typing `/${res.name}` or naming it.',
+            );
+            if (skillReq.followUpPrompt == null) return;
+          } catch (e) {
+            if (!mounted) return;
+            fast.addInstantPair(text, 'Could not install skill from ${skillReq.url}: $e');
+            return;
+          }
+        }
+      }
       final connectorTarget = ConnectorStatusCache.matchConnectorQuery(text);
       if (connectorTarget != null && ConnectorStatusCache.isStatusOnlyQuery(text)) {
         final fast = ref.read(fastCloudChatProvider.notifier);
@@ -958,7 +990,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             current.openApproval == null) {
       ok = await chat.answer(request, [QuestionAnswer(request.questions.single.id, custom: text)]);
     } else {
-      ok = await _sendVersionPrompt(chat, sessionId, text, client, attachments: drafts, mode: mode);
+      final preparedText = await injectInstalledSkillInstructions(text, cwd: chat.header?.cwd);
+      ok = await _sendVersionPrompt(chat, sessionId, preparedText, client, attachments: drafts, mode: mode);
       // A generation request, counted on top of its turn.
       if (ok && generate != null && mounted) ref.read(usageStatsProvider.notifier).count(UsageCount.gen);
     }

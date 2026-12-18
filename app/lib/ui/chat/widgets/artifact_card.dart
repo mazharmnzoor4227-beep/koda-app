@@ -321,6 +321,17 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
                   ],
                 ),
               ),
+              if (!busy && artifact.kind == ArtifactKind.video)
+                SizedBox.square(
+                  dimension: 38,
+                  child: IconButton(
+                    tooltip: l10n.commonShare,
+                    iconSize: 19,
+                    color: colors.primary,
+                    icon: const Icon(AppIcons.share),
+                    onPressed: () => unawaited(shareArtifact(context, sessionId: widget.sessionId, artifact: artifact)),
+                  ),
+                ),
               SizedBox.square(
                 dimension: 40,
                 child: busy

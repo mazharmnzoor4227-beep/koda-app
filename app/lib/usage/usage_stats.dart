@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+import '../performance/performance_state.dart';
 import '../phone/phone_channel.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
@@ -224,14 +225,18 @@ class UsageStatsController extends Notifier<UsageStatsState> {
 
     void syncUsageTimer() {
       if (!_v4Platform) return;
+      final reduceBackground = ref.read(performanceDefaultsProvider).reduceBackgroundWork;
       final localEngineRunning = ref.read(localRuntimeProvider).status.phase == RuntimePhase.running;
-      if (ref.read(appForegroundProvider) || localEngineRunning) {
+      if (!reduceBackground && (ref.read(appForegroundProvider) || localEngineRunning)) {
         _usageTimer ??= Timer.periodic(const Duration(minutes: 1), (_) => syncLocal());
       } else {
         stopUsageTimer();
       }
     }
 
+    ref.listen(performanceDefaultsProvider.select((d) => d.reduceBackgroundWork), (_, _) {
+      syncUsageTimer();
+    });
     ref.listen(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.running), (_, _) {
       syncUsageTimer();
     });

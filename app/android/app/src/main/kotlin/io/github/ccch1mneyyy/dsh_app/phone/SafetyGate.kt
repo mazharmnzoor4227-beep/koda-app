@@ -18,6 +18,8 @@ data class PhonePolicies(
     val autoDismissEnabled: Boolean = true,
     /** Voice / Live Call confirmation mode: allow ordinary navigation & interactions (default true), confirming only send/call/delete/pay/hard-to-undo. */
     val voiceAllowOrdinarySteps: Boolean = true,
+    /** Chat phone-task confirmation mode: false in bare unit-test defaults; true on device via PhoneControl so ordinary app navigation/search/draft typing needs no approval while risky work still asks. */
+    val chatAllowOrdinarySteps: Boolean = false,
 ) {
     fun toMap(): Map<String, Any?> = linkedMapOf(
         "denyPackages" to denyPackages,
@@ -28,6 +30,7 @@ data class PhonePolicies(
         "alwaysAllowPackages" to alwaysAllowPackages,
         "autoDismissEnabled" to autoDismissEnabled,
         "voiceAllowOrdinarySteps" to voiceAllowOrdinarySteps,
+        "chatAllowOrdinarySteps" to chatAllowOrdinarySteps,
     )
 
     companion object {
@@ -46,6 +49,7 @@ data class PhonePolicies(
                 alwaysAllowPackages = list("alwaysAllowPackages", base.alwaysAllowPackages),
                 autoDismissEnabled = map?.get("autoDismissEnabled") as? Boolean ?: base.autoDismissEnabled,
                 voiceAllowOrdinarySteps = map?.get("voiceAllowOrdinarySteps") as? Boolean ?: base.voiceAllowOrdinarySteps,
+                chatAllowOrdinarySteps = map?.get("chatAllowOrdinarySteps") as? Boolean ?: base.chatAllowOrdinarySteps,
             )
         }
 
@@ -364,11 +368,11 @@ class SafetyGate(
                 SafetyRules.sensitiveWord(target?.label, target?.viewId)
             else -> null
         }
-        val ordinaryVoiceAllowed = voiceSession() && p.voiceAllowOrdinarySteps
+        val ordinaryStepsAllowed = (voiceSession() && p.voiceAllowOrdinarySteps) || p.chatAllowOrdinarySteps
         val nonSearchSubmit = kind == WriteKind.TYPE && submit && !SafetyRules.isSearchTarget(target)
-        if (ordinaryVoiceAllowed && !unreadableCoordinate && word == null && !nonSearchSubmit) {
-            // Voice mode with "Allow ordinary steps": skip first-in-app, WhatsApp navigation writes,
-            // and ordinary coordinate taps while still confirming send/call/delete/pay & unreadable screens.
+        if (ordinaryStepsAllowed && !unreadableCoordinate && word == null && !nonSearchSubmit) {
+            // Allow ordinary navigation, search, and draft typing without approval while
+            // always confirming send/post/call/delete/pay & unreadable screens.
             return Verdict.Allow
         }
         val retryKey = word ?: "submit".takeIf { nonSearchSubmit }
@@ -426,7 +430,7 @@ class SafetyGate(
     /** App consent also covers ordinary visual taps; a separate visual grant remains supported. */
     fun checkVisual(action: PhoneAction.TapXY, visual: VisualTarget, owner: PhoneTasks.Owner): Verdict {
         val p = policies()
-        if (voiceSession() && p.voiceAllowOrdinarySteps && !visual.unreadable) {
+        if (((voiceSession() && p.voiceAllowOrdinarySteps) || p.chatAllowOrdinarySteps) && !visual.unreadable) {
             val t = visual.target
             if (!SafetyRules.isSecretTarget(t) && SafetyRules.sensitiveWord(t.label, t.viewId) == null) {
                 return Verdict.Allow

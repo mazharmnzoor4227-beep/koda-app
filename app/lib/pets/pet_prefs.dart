@@ -10,13 +10,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../performance/performance_state.dart';
 import 'pet_library.dart';
+import 'pet_pack.dart' show kodaPandaPetId;
 import 'pet_state.dart';
 
 /// The pets that ship with the app, in picker order.
-const builtInPets = ['deepy-whale', 'pink-fish'];
+const builtInPets = [kodaPandaPetId, 'deepy-whale', 'pink-fish'];
 
 /// The default pet.
-const defaultPetId = 'deepy-whale';
+const defaultPetId = kodaPandaPetId;
+
+enum PetSideDock {
+  none,
+  left,
+  right;
+
+  static PetSideDock fromName(String? value) => values.asNameMap()[value] ?? none;
+}
 
 /// Explicit choice for the existing Android overlay. Pixel remains the default.
 enum PetOverlayRenderer {
@@ -57,6 +66,8 @@ class PetPrefs {
     this.quiet = false,
     this.position = defaultPosition,
     this.hiddenUntil,
+    this.sideDock = PetSideDock.none,
+    this.sideY = 0.62,
     this.overlayRenderer = PetOverlayRenderer.pixel,
     this.floatZoom = 0.9,
     this.floatY = 0,
@@ -88,6 +99,8 @@ class PetPrefs {
 
   /// 「藏起来 1 小时」 until then.
   final DateTime? hiddenUntil;
+  final PetSideDock sideDock;
+  final double sideY;
   final PetOverlayRenderer overlayRenderer;
   final double floatZoom;
   final double floatY;
@@ -109,6 +122,8 @@ class PetPrefs {
     double? position,
     DateTime? hiddenUntil,
     bool clearHidden = false,
+    PetSideDock? sideDock,
+    double? sideY,
     PetOverlayRenderer? overlayRenderer,
     double? floatZoom,
     double? floatY,
@@ -122,6 +137,8 @@ class PetPrefs {
     quiet: quiet ?? this.quiet,
     position: position ?? this.position,
     hiddenUntil: clearHidden ? null : (hiddenUntil ?? this.hiddenUntil),
+    sideDock: sideDock ?? this.sideDock,
+    sideY: sideY ?? this.sideY,
     overlayRenderer: overlayRenderer ?? this.overlayRenderer,
     floatZoom: floatZoom ?? this.floatZoom,
     floatY: floatY ?? this.floatY,
@@ -139,6 +156,8 @@ class PetPrefs {
       other.quiet == quiet &&
       other.position == position &&
       other.hiddenUntil == hiddenUntil &&
+      other.sideDock == sideDock &&
+      other.sideY == sideY &&
       other.overlayRenderer == overlayRenderer &&
       other.floatZoom == floatZoom &&
       other.floatY == floatY &&
@@ -147,7 +166,7 @@ class PetPrefs {
 
   @override
   int get hashCode => Object.hash(packId, packExplicit, size, customHeight, quiet, position, hiddenUntil,
-      overlayRenderer, floatZoom, floatY, fade, loaded);
+      sideDock, sideY, overlayRenderer, floatZoom, floatY, fade, loaded);
 }
 
 class PetPrefsController extends Notifier<PetPrefs> {
@@ -158,6 +177,9 @@ class PetPrefsController extends Notifier<PetPrefs> {
     quiet: 'pet.quiet',
     position: 'pet.position',
     hidden: 'pet.hidden_until',
+    sideDock: 'pet.side_dock',
+    sideY: 'pet.side_y',
+    pandaMigrated: 'pet.migrated_panda_v1',
     renderer: 'pet.overlay_renderer',
     framing: 'pet.overlay_framing',
     fade: 'pet.overlay_fade',
@@ -186,7 +208,12 @@ class PetPrefsController extends Notifier<PetPrefs> {
       if (!ref.mounted) return;
       await performanceReady(ref);
       if (!ref.mounted) return;
-      final pack = prefs.getString(keys.pack);
+      var pack = prefs.getString(keys.pack);
+      if (pack == 'deepy-whale' && prefs.getBool(keys.pandaMigrated) != true) {
+        pack = kodaPandaPetId;
+        await prefs.setString(keys.pack, kodaPandaPetId);
+        await prefs.setBool(keys.pandaMigrated, true);
+      }
       // A brought pet stays chosen; removing it here picks the default
       // (UserPetsController.remove).
       final explicit = pack == noPetId || builtInPets.contains(pack) || (pack != null && isUserPet(pack));
@@ -214,6 +241,8 @@ class PetPrefsController extends Notifier<PetPrefs> {
         quiet: prefs.getBool(keys.quiet) ?? false,
         position: (_readDouble(prefs, keys.position) ?? PetPrefs.defaultPosition).clamp(0.0, 1.0),
         hiddenUntil: hidden == null ? null : DateTime.fromMillisecondsSinceEpoch(hidden),
+        sideDock: PetSideDock.fromName(prefs.getString(keys.sideDock)),
+        sideY: (_readDouble(prefs, keys.sideY) ?? 0.62).clamp(0.16, 0.78),
         overlayRenderer: PetOverlayRenderer.fromName(prefs.getString(keys.renderer)),
         floatZoom: zoom,
         floatY: y,
@@ -285,7 +314,18 @@ class PetPrefsController extends Notifier<PetPrefs> {
   }
   Future<void> setPosition(double v) {
     final x = v.clamp(0.0, 1.0);
-    return _save((s) => s.copyWith(position: x), (p) => p.setDouble(keys.position, x));
+    return _save((s) => s.copyWith(position: x, sideDock: PetSideDock.none), (p) async {
+      await p.setDouble(keys.position, x);
+      await p.setString(keys.sideDock, PetSideDock.none.name);
+    });
+  }
+
+  Future<void> setSideDock(PetSideDock dock, double normalizedY) {
+    final y = normalizedY.clamp(0.16, 0.78);
+    return _save((s) => s.copyWith(sideDock: dock, sideY: y), (p) async {
+      await p.setString(keys.sideDock, dock.name);
+      await p.setDouble(keys.sideY, y);
+    });
   }
 
   /// 「藏起来 1 小时」.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
+import '../../state/artifacts.dart';
 import '../../state/attachments.dart' show splitUploadedFiles;
 import '../../state/chat_state.dart' show CommandNotice, PendingPrompt, SendMode;
 import '../../state/settings_state.dart';
@@ -16,6 +17,7 @@ import 'agent/agent_images.dart';
 import 'chat_list.dart' show ChatRowList, StatusBarTop, replyStampOf;
 import 'chat_rows.dart';
 import 'widgets/approval_card.dart';
+import 'widgets/artifact_card.dart';
 import 'widgets/assistant_message.dart';
 import 'widgets/attachments.dart' show HeldPicture, SentAttachments;
 import 'widgets/change_card.dart';
@@ -36,11 +38,13 @@ import 'widgets/user_bubble.dart';
 class AgentChatList extends ConsumerStatefulWidget {
   const AgentChatList({
     super.key,
+    this.sessionId,
     required this.items,
     required this.turns,
     required this.running,
     this.opening = false,
     this.transcript,
+    this.artifacts = const [],
     this.approvals = const [],
     this.questions = const [],
     this.pending,
@@ -59,6 +63,7 @@ class AgentChatList extends ConsumerStatefulWidget {
     this.scrolledUnder,
   });
 
+  final String? sessionId;
   final List<ChatItem> items;
   final List<TurnTrace> turns;
   final bool running;
@@ -66,6 +71,7 @@ class AgentChatList extends ConsumerStatefulWidget {
 
   /// Compactions, command output and images come from here.
   final AgentTranscript? transcript;
+  final List<TurnArtifacts> artifacts;
   final List<ApprovalRequest> approvals;
   final List<UserQuestionRequest> questions;
   final PendingPrompt? pending;
@@ -125,6 +131,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     bool fold,
     List<CommandNotice> commands,
     List<TurnTrace> turns,
+    List<TurnArtifacts> artifacts,
   })?
   _made;
 
@@ -221,6 +228,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       fold: fold,
       commands: _commands(),
       turns: widget.turns,
+      artifacts: widget.artifacts,
     );
     final last = _made;
     if (last != null &&
@@ -231,7 +239,8 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
         last.running == made.running &&
         last.fold == made.fold &&
         _same(last.commands, made.commands, _sameCommand) &&
-        _same(last.turns, made.turns, _sameTurn)) {
+        _same(last.turns, made.turns, _sameTurn) &&
+        _same(last.artifacts, made.artifacts)) {
       return _rows;
     }
     _made = made;
@@ -243,6 +252,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       running: made.running,
       commands: made.commands,
       turns: made.turns,
+      artifacts: made.artifacts,
       foldTurns: fold,
     );
     final busy = widget.running || widget.opening || widget.pending != null;
@@ -424,7 +434,10 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       ),
       NoticeRowData(:final item) => NoticeRow(item: item),
       ChangeCardRow(:final files) => ChangeCard(files: files),
-      ArtifactCardRow() => const SizedBox.shrink(),
+      ArtifactCardRow(:final group) => ArtifactCard(
+        sessionId: widget.sessionId ?? ref.read(agentChatProvider).conversationKey ?? 'agent',
+        group: group,
+      ),
       CommandNoticeRow(:final notice) => CommandRow(notice: notice),
       ApprovalRow(:final request) => ApprovalCard(
         request: request,

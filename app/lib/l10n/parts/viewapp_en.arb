@@ -15,7 +15,7 @@
   "viewAppClosed": "Mini app stopped",
   "viewAppErrors": "{count, plural, =1{1 error} other{{count} errors}}",
   "viewAppFix": "Ask AI to fix",
-  "viewAppFixMessage": "The mini app “{title}” ran into errors:\n{errors}\nPlease fix them and send the complete dsh-app again.",
+  "viewAppFixMessage": "The mini app “{title}” ran into errors:\n{errors}\nPlease fix them and send the complete mini app again.",
   "viewAppOpenLink": "Open {host} in the browser?",
   "viewAppOk": "OK",
   "viewAppLeft": "The app tried to leave its page and was loaded again"

@@ -21,6 +21,26 @@ String performanceModeLabel(L10n l10n, PerformanceMode mode) => switch (mode) {
   PerformanceMode.light => l10n.performanceLight,
 };
 
+class FastModeSettingsTile extends ConsumerWidget {
+  const FastModeSettingsTile({super.key, this.tint = 0});
+  final int tint;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final fast = ref.watch(performancePrefsProvider.select((p) => p.fastMode));
+    return SettingsSwitchTile(
+      key: const ValueKey('settings-fast-mode'),
+      icon: AppIcons.highPower,
+      tint: tint,
+      title: l10n.performanceFastMode,
+      subtitle: 'Lighter effects & less background work',
+      value: fast,
+      onChanged: (value) => unawaited(ref.read(performancePrefsProvider.notifier).setFastMode(value)),
+    );
+  }
+}
+
 class PerformanceSettingsTile extends ConsumerWidget {
   const PerformanceSettingsTile({super.key, this.tint = 0});
   final int tint;

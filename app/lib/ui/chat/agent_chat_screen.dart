@@ -8,13 +8,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shell/adaptive/adaptive_layout.dart' show WindowClass;
+import '../../connectors/connector_connect.dart' show RemoteConnectorState, remoteConnectorStateProvider;
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionText;
 import '../../speech/read_aloud.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_settings_state.dart' show agentChatControlsProvider, agentChatDefaultsProvider;
+import '../../state/artifacts.dart' show ArtifactKind, TurnArtifacts, deriveAgentTurnArtifacts, phoneOutputsProvider;
+import '../../state/skill_bridge.dart';
 import '../../state/engine_settings_state.dart' show FieldRef, engineSettingsProvider;
+import 'widgets/deploy_cards.dart';
 import '../../state/android_features.dart';
 import '../../state/attachments.dart';
 import '../../state/chat_error_text.dart';
@@ -340,13 +344,67 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     // A new message: the reply being read aloud is old news.
     ref.read(readAloudProvider.notifier).stop();
     final text = quote == null ? typed : withQuote(quote, typed);
+    final deployKey = view.conversationKey ?? 'agent-${view.backendId}';
+    final sessionCwd = view.transcript.cwd ?? view.session?.cwd ?? ref.read(agentNewChatCwdProvider);
+
+    // 1. Install a skill directly from a GitHub link pasted in chat.
+    if (drafts.isEmpty && quote == null && mode == SendMode.now) {
+      final githubSkill = parseGithubSkillInstallRequest(typed);
+      if (githubSkill != null) {
+        final channel = ref.read(agentChannelProvider).value;
+        if (channel == null) {
+          _toast('Local engine is offline — cannot download GitHub skill yet.');
+          return;
+        }
+        _input.clear();
+        _saveDraft();
+        Feel.cue(Cue.send);
+        showBriefNotice(context, 'Installing skill from GitHub…');
+        try {
+          final res = await channel.installSkillFromGithub(githubSkill.url, cwd: sessionCwd);
+          if (!mounted) return;
+          final ffmpegNote = switch (res.ffmpeg) {
+            'present' || 'installed' => ' · ffmpeg ready for MP4 rendering',
+            'missing' => ' · note: ffmpeg install failed (${res.ffmpegError ?? "offline"})',
+            _ => '',
+          };
+          showBriefNotice(context, 'Installed skill "${res.name}"$ffmpegNote. Use /${res.name} or name it in chat.');
+          if (githubSkill.followUpPrompt == null) return;
+        } catch (e) {
+          if (!mounted) return;
+          _giveBack(typed, drafts, quote);
+          _toast('Could not install skill: $e');
+          return;
+        }
+      }
+
+      // 2. Offer official OAuth/MCP Connect card if task targets an unconnected connector.
+      final wanted = connectorWanted(typed);
+      if (wanted != null && ref.read(remoteConnectorStateProvider(wanted)) != RemoteConnectorState.connected) {
+        offerConnectCard(
+          ref,
+          deployKey,
+          wanted,
+          continuePrompt: '${wanted.title} is now connected. Continue my task: $text',
+        );
+        _input.clear();
+        _saveDraft();
+        Feel.cue(Cue.send);
+        showBriefNotice(context, '${wanted.title} is not connected — tap Connect below to continue automatically.');
+        return;
+      }
+    }
+
+    final preparedText = await injectInstalledSkillInstructions(text, cwd: sessionCwd);
+    if (!mounted) return;
+
     _openingNew = view.conversationKey == null;
     final bool ok;
     try {
       ok = await switch (mode) {
-        SendMode.interrupt => _controller.interruptAndSend(text, images: drafts),
-        SendMode.steer => _controller.send(text, steer: true, images: drafts),
-        _ => _controller.send(text, images: drafts),
+        SendMode.interrupt => _controller.interruptAndSend(preparedText, images: drafts),
+        SendMode.steer => _controller.send(preparedText, steer: true, images: drafts),
+        _ => _controller.send(preparedText, images: drafts),
       };
     } finally {
       _openingNew = false;
@@ -688,6 +746,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       _dismissSendToolbar();
       final last = ref.read(agentChatProvider).turns.lastOrNull;
       final end = turnEndOf(last);
+      unawaited(ref.read(phoneOutputsProvider.notifier).refresh());
       _spoken = switch (end) {
         AlertKind.stopped => context.l10n.commonStopped,
         AlertKind.done => context.l10n.chatTurnCompleted,
@@ -725,6 +784,15 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     _listenFeel();
     final connection = ref.watch(activeConnectionProvider).value;
     final host = ref.watch(activeHostProvider);
+    final outputs = ref.watch(phoneOutputsProvider);
+    final sessionCwd = view.transcript.cwd ?? view.session?.cwd ?? ref.read(agentNewChatCwdProvider);
+    final deployKey = view.conversationKey ?? 'agent-${view.backendId}';
+    final turnArtifacts = deriveAgentTurnArtifacts(
+      items: view.items,
+      turns: view.turns,
+      cwd: sessionCwd,
+      phoneOutputs: outputs,
+    );
     final label = ref.watch(
       agentBackendsProvider.select(
         (s) => s.value?.backends.where((b) => b.id == view.backendId).firstOrNull?.label ?? view.backendId,
@@ -839,11 +907,13 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                       child: NotificationListener<ScrollNotification>(
                         onNotification: (n) => _onListScroll(n.depth, n.metrics),
                         child: AgentChatList(
+                          sessionId: deployKey,
                           items: view.items,
                           turns: view.turns,
                           running: view.running,
                           opening: view.opening,
                           transcript: view.transcript,
+                          artifacts: turnArtifacts,
                           approvals: view.approvals,
                           questions: view.questions,
                           pending: view.pending,
@@ -930,6 +1000,17 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                               : null,
                         ),
                       ),
+              ),
+            ),
+            PetPerch(
+              kind: PerchKind.banner,
+              child: ChatDeployCards(
+                sessionId: deployKey,
+                externalArtifacts: turnArtifacts,
+                onContinue: (prompt) async {
+                  final prepared = await injectInstalledSkillInstructions(prompt, cwd: sessionCwd);
+                  await _controller.send(prepared);
+                },
               ),
             ),
             // Off the default permission mode, the mode rides above the

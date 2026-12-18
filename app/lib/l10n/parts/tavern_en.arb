@@ -165,7 +165,7 @@
     }
   },
   "tavernPresetNotText": "This file isn't text",
-  "tavernPresetsEmptyMessage": "Import SillyTavern preset JSONs or dsh-preset-enhance share packs.",
+  "tavernPresetsEmptyMessage": "Import SillyTavern preset JSONs or compatible share packs.",
   "tavernPresetEnvelope": "Share package",
   "tavernPresetCount": "{count}",
   "tavernRegex": "Regex",

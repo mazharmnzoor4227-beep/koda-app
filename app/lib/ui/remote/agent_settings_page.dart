@@ -61,9 +61,9 @@ import 'agent_providers_page.dart' show agentSignsInPerService;
 import 'agent_sign_in_page.dart';
 import 'model_channels_page.dart';
 
-/// The host sheet's dot and word for [backend]. Ready is earned: Freebuff
-/// (no ACP/headless mode) never says it, and a custom agent says it only
-/// after a real session opened ([tested]).
+/// The host sheet's dot and word for [backend]. Ready is earned: Freebuff,
+/// Free Pi (interactive PTY bridge), and custom agents say Ready only after
+/// sign-in and a real single-turn test reply ([tested]).
 (StatusTone, String) agentBackendStatus(
   L10n l10n,
   AgentBackendInfo backend, {
@@ -73,24 +73,25 @@ import 'model_channels_page.dart';
     ? (StatusTone.busy, l10n.agentBackendInstalling)
     : !backend.installed
     ? (StatusTone.idle, l10n.agentBackendNotInstalled)
-    : terminalOnlyAgentIds.contains(backend.id)
-    ? (StatusTone.warn, 'Installed · chat not available yet')
-    : agentIsCustom(backend.id) && !tested
-    ? (StatusTone.warn, 'Not tested yet')
     : backend.installVersion != null
     ? (StatusTone.warn, l10n.agentBackendInstallComponent)
     : backend.stale
     ? (StatusTone.warn, l10n.agentBackendStale)
     : backend.signInMissing
     ? (StatusTone.warn, l10n.agentBackendNeedsLogin)
+    : (agentRequiresTestBeforeReady(backend.id) && !tested)
+    ? (StatusTone.warn, 'Not tested yet')
     : (StatusTone.ok, l10n.agentBackendReady);
 
 /// ACP agent rows shown directly in the main Agents list (not hidden behind "More").
 const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:cline', 'acp:freepi', 'acp:gemini', 'acp:qwen'};
 
-/// Free agents with only an interactive terminal screen (verified: no ACP or
-/// headless mode). They install for terminal use and never say Ready or Use.
-const terminalOnlyAgentIds = {'acp:freebuff', 'acp:freepi'};
+/// Agents driven over KODA's interactive PTY bridge (Freebuff & Free Pi) plus
+/// user custom agents: must pass a live test turn before showing Ready or Use.
+const chatTestRequiredAgentIds = {'acp:freebuff', 'acp:freepi'};
+
+bool agentRequiresTestBeforeReady(String backendId) =>
+    chatTestRequiredAgentIds.contains(backendId) || agentIsCustom(backendId);
 
 /// The agents the Host can install/update itself using bundled/shared runtimes.
 const installableAgentIds = {
@@ -123,8 +124,8 @@ const freebuffSizeLine = '~50 MB download / ~140 MB installed';
 
 /// Cline is heavy (measured install ~400 MB); Free Pi measured ~170 MB.
 /// Said before installing, never hidden.
-const clineSizeLine = 'Free after Cline sign-in · large install (~400 MB)';
-const freePiSizeLine = 'Free after GitHub sign-in · ~170 MB installed';
+const clineSizeLine = 'Free models after Cline account login · limited quota · ~400 MB install';
+const freePiSizeLine = 'Free after GitHub sign-in · daily free allowance · ~170 MB';
 
 /// Curated OpenCode Zen free models (zero API key or account needed).
 const openCodeFreeModels = <(String id, String label, String note)>[
@@ -207,11 +208,14 @@ class AgentSettingsPage extends ConsumerWidget {
     final signIn = agentSignInSummary(l10n, backend, keys: keys);
     final progress = ref.watch(agentInstallsProvider)[_id];
     final installing = progress != null;
-    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing, tested: ref.watch(testedAgentsProvider).contains(_id));
+    final tested = ref.watch(testedAgentsProvider).contains(_id);
+    final needsTest = agentRequiresTestBeforeReady(_id);
+    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing, tested: tested);
     final keyHint = agentApiKeyHint(l10n, _id);
     final channels = ref.watch(modelChannelsProvider).value;
     final current = ref.watch(agentBackendChoiceProvider) == _id;
     final canInstall = installableAgentIds.contains(_id) || backend.installVersion != null;
+    final canUse = backend.installed && !backend.signInMissing && (!needsTest || tested);
     const gap = SizedBox(height: 24);
 
     return AppPage(
@@ -232,10 +236,7 @@ class AgentSettingsPage extends ConsumerWidget {
             ),
           ],
         ),
-        // Freebuff has no ACP/headless mode (verified on 0.2.39: TUI only), so
-        // KODA cannot chat with it yet; no Use button until a real test run
-        // answers. Its card below says so plainly.
-        trailing: !backend.installed || terminalOnlyAgentIds.contains(_id)
+        trailing: !canUse
             ? AgentPriceBadge(free: agentIsFree(_id))
             : current
             ? BotTag(l10n.agentsInUse)
@@ -283,31 +284,29 @@ class AgentSettingsPage extends ConsumerWidget {
               ],
               if (_id == 'acp:freepi')
                 const FeatureNote(
-                  'Free Pi is free after GitHub sign-in: a daily free allowance, no API key, '
-                  'no card. One honest limit: it only has an interactive terminal screen — '
-                  'no ACP or headless mode, so KODA cannot chat with it inside the app yet. '
-                  'Installing puts the free-pi-cli command on this phone for terminal use.',
+                  'Free Pi is free after GitHub sign-in (daily free allowance, no API key or card). '
+                  'KODA drives its interactive terminal cleanly inside chat. Install, sign in with GitHub, '
+                  'then tap Test in Chat before using it.',
                 )
               else if (_id == 'acp:cline')
                 const FeatureNote(
-                  'Cline is free after signing in to a Cline account: free models with a '
-                  'limited quota, no API key needed. It is a large install (~400 MB). '
-                  'After installing, open Sign in and choose the Cline account, then chat here.',
+                  'Cline includes free models after Cline account sign-in (limited quota, no API key). '
+                  'Large install (~400 MB). Supports native ACP chat after signing in.',
                 )
               else if (_id == 'acp:freebuff')
                 const FeatureNote(
-                  'Freebuff is completely free: no API key, no card. One honest limit: '
-                  'Freebuff only has an interactive terminal screen — it has no ACP or '
-                  'headless mode, so KODA cannot chat with it inside the app yet. '
-                  'Installing puts the freebuff command on this phone for terminal use.',
+                  'Freebuff provides unlimited free DeepSeek V4.1 Flash (1M context) with no API key. '
+                  'KODA bridges its interactive terminal cleanly into chat. Install, sign in on freebuff.com, '
+                  'then tap Test in Chat before using it.',
                 )
               else
                 FeatureNote(l10n.agentsAfterInstall),
             ] else ...[
-              if (terminalOnlyAgentIds.contains(_id)) ...[
-                _FreebuffCard(freePi: _id == 'acp:freepi'),
+              if (_id == 'acp:freebuff' || _id == 'acp:freepi' || _id == 'acp:cline') ...[
+                _TestBackendCard(backend: backend, tested: tested),
                 gap,
-              ] else if (_id == 'acp:opencode') ...[
+              ],
+              if (_id == 'acp:opencode') ...[
                 const _OpenCodeFreeCard(),
                 gap,
               ] else if (_id == 'acp:gemini' || _id == 'acp:qwen') ...[
@@ -794,45 +793,108 @@ class _EnvApiKeyCardState extends ConsumerState<_EnvApiKeyCard> {
   }
 }
 
-/// Freebuff installed: what it is, and the honest limit. No sign-in or key
-/// card — it is free — and no chat defaults, because KODA cannot open a
-/// Freebuff chat until Freebuff offers an ACP/headless mode or an adapter
-/// exists. The defaults/inventory sections below stay empty for it.
-class _FreebuffCard extends StatelessWidget {
-  const _FreebuffCard({this.freePi = false});
+/// Real single-turn chat verification card for Freebuff, Free Pi, and Cline.
+class _TestBackendCard extends ConsumerStatefulWidget {
+  const _TestBackendCard({required this.backend, required this.tested});
 
-  final bool freePi;
+  final AgentBackendInfo backend;
+  final bool tested;
+
+  @override
+  ConsumerState<_TestBackendCard> createState() => _TestBackendCardState();
+}
+
+class _TestBackendCardState extends ConsumerState<_TestBackendCard> {
+  bool _running = false;
+  String? _error;
+  String? _reply;
+  int? _latencyMs;
+
+  String get _id => widget.backend.id;
+
+  Future<void> _runTest() async {
+    if (_running) return;
+    final channel = ref.read(agentChannelProvider).value;
+    if (channel == null) {
+      setState(() => _error = 'Local engine is not running yet.');
+      return;
+    }
+    setState(() {
+      _running = true;
+      _error = null;
+    });
+    try {
+      final result = await channel.testBackend(
+        _id,
+        cwd: ref.read(agentNewChatCwdProvider),
+        prompt: 'Reply with OK only.',
+      );
+      if (!mounted) return;
+      if (result.ok && result.reply.trim().isNotEmpty) {
+        ref.read(testedAgentsProvider.notifier).mark(_id);
+        Feel.finished();
+        setState(() {
+          _reply = result.reply.trim();
+          _latencyMs = result.latencyMs;
+        });
+      } else {
+        setState(() => _error = '${widget.backend.label} did not answer the test prompt.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final quotaNote = switch (_id) {
+      'acp:freebuff' => 'Unlimited DeepSeek V4.1 Flash (1M context) · no API key · bridged via interactive PTY',
+      'acp:freepi' => 'Free daily allowance after GitHub sign-in · bridged via interactive PTY',
+      'acp:cline' => 'Free models after Cline account login (limited quota) · native ACP',
+      _ => freeAgentLine,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListPageCard(
-          title: freePi ? 'Free Pi (free)' : 'Freebuff (free)',
+          title: '${widget.backend.label} (${agentIsFree(_id) ? 'FREE' : 'PAID'})',
           children: [
             ListPageRow(
-              icon: AppIcons.selected,
-              title: freeAgentLine,
-              subtitle: freePi
-                  ? 'Free after GitHub sign-in · daily allowance · $freePiSizeLine'
-                  : 'No API key, no card, no paid plan needed · $freebuffSizeLine',
+              icon: AppIcons.info,
+              title: widget.backend.signInMissing ? 'Sign in required first' : quotaNote,
+              subtitle: widget.backend.signInMissing
+                  ? 'Tap Sign in below before running the live chat test.'
+                  : widget.tested
+                  ? (_reply != null ? 'Verified reply (${_latencyMs ?? 0}ms): $_reply' : 'Verified with live test reply · ready for chat')
+                  : 'Run a real test reply before enabling chat.',
               subtitleMaxLines: 2,
+              trailing: ProviderDot(
+                widget.backend.signInMissing
+                    ? StatusTone.warn
+                    : widget.tested
+                    ? StatusTone.ok
+                    : StatusTone.idle,
+              ),
               chevron: false,
             ),
             ListPageRow(
-              icon: AppIcons.info,
-              title: 'Chat inside KODA: not available yet',
-              subtitle: freePi
-                  ? 'Free Pi only runs as an interactive terminal screen (no ACP/headless mode), '
-                      'so KODA cannot send it messages yet. Run free-pi-cli in the terminal and sign in with GitHub.'
-                  : 'Freebuff only runs as an interactive terminal screen (no ACP/headless mode), '
-                      'so KODA cannot send it messages yet. The installed freebuff command works in the terminal.',
-              subtitleMaxLines: 3,
+              icon: AppIcons.play,
+              title: _running ? 'Testing ${widget.backend.label}…' : 'Test in Chat',
+              subtitle: 'Sends a real test message and checks for a genuine reply',
+              trailing: _running ? const AgentRowSpinner() : null,
               chevron: false,
+              onTap: _running || widget.backend.signInMissing ? null : () => unawaited(_runTest()),
             ),
           ],
         ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: FeatureNote(_error!),
+          ),
       ],
     );
   }

@@ -8,12 +8,14 @@
 // prompts relayed to the App and answered from there.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
+import { checkFreebuffAuth, checkFreePiAuth } from './pty-agent.js';
 
 const DEVICE_URL = 'https://auth.openai.com/codex/device';
 const LOGIN_TIMEOUT_MS = 15 * 60_000; // how long Codex 0.177.4's device code lives
@@ -24,7 +26,18 @@ const CODEX = { backend: 'codex', method: 'device-code', command: 'codex login -
 const CLAUDE = { backend: 'claude', method: 'paste-code', command: 'claude auth login', login: true };
 const AGY = { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true };
 const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true };
-const VIEWS = { codex: CODEX, claude: CLAUDE, 'acp:agy': AGY, 'acp:pi': PI };
+const FREEBUFF = { backend: 'acp:freebuff', method: 'device-code', command: 'freebuff login', login: true };
+const FREEPI = { backend: 'acp:freepi', method: 'device-code', command: 'free-pi-cli --device-login', login: true };
+const CLINE = { backend: 'acp:cline', method: 'device-code', command: 'cline auth', login: true };
+const VIEWS = {
+  codex: CODEX,
+  claude: CLAUDE,
+  'acp:agy': AGY,
+  'acp:pi': PI,
+  'acp:freebuff': FREEBUFF,
+  'acp:freepi': FREEPI,
+  'acp:cline': CLINE,
+};
 const PI_HELPER = fileURLToPath(new URL('./pi-auth.js', import.meta.url));
 // Compatible endpoints api-keys.js keeps in pi's models.json; listed there, not here.
 const PI_OWNED = 'dsh-go-';
@@ -32,6 +45,49 @@ const PI_LIST_TIMEOUT_MS = 30_000;
 const PI_LINE_MAX = 1 << 20;
 // Where a paste-code CLI may send the user: its vendor's own sign-in pages.
 const SIGN_IN_HOSTS = { claude: ['claude.com', 'claude.ai', 'platform.claude.com'], 'acp:agy': ['accounts.google.com'] };
+const LOGIN_PTY_SCRIPT = String.raw`
+import os, pty, select, signal, struct, fcntl, termios, subprocess, sys
+cmd = sys.argv[1:]
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 120, 0, 0))
+proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, start_new_session=True, close_fds=True)
+os.close(slave)
+def shutdown(*_):
+    try: os.killpg(proc.pid, signal.SIGTERM)
+    except Exception: pass
+signal.signal(signal.SIGTERM, shutdown)
+signal.signal(signal.SIGINT, shutdown)
+in_fd = sys.stdin.buffer.fileno()
+out_fd = sys.stdout.buffer.fileno()
+os.set_blocking(master, False)
+os.set_blocking(in_fd, False)
+eof_in = False
+while True:
+    rfds = [master] + ([] if eof_in else [in_fd])
+    try: r, _, _ = select.select(rfds, [], [], 0.25)
+    except InterruptedError: continue
+    if master in r:
+        try:
+            d = os.read(master, 8192)
+            if not d: break
+            os.write(out_fd, d)
+        except OSError: break
+    if in_fd in r:
+        try:
+            d = os.read(in_fd, 4096)
+            if not d: eof_in = True; shutdown()
+            else: os.write(master, d)
+        except OSError: eof_in = True
+    if proc.poll() is not None and master not in r:
+        try:
+            t = os.read(master, 8192)
+            if t: os.write(out_fd, t)
+        except OSError: pass
+        break
+try: os.close(master)
+except OSError: pass
+sys.exit(proc.wait())
+`.trim();
 const outputTail = output => output.split(/\r?\n/).map(cleanAgentDiagnostic)
   .filter(line => line.trim()).slice(-20);
 
@@ -98,11 +154,30 @@ function hostCommand(name, label, shimEntry) {
   throw new AgentError('not-installed', `install ${label} on this host before signing in`);
 }
 
+/** Checks Cline's saved credential store (~/.cline/data/secrets.json). */
+export function checkClineAuth(home = homedir()) {
+  const file = join(home, '.cline', 'data', 'secrets.json');
+  if (!existsSync(file)) return 'missing';
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'missing';
+    if (parsed['cline:clineAccountId'] || parsed.clineApiKey || parsed['openai-codex-oauth-credentials'] || Object.keys(parsed).length > 0) {
+      return 'ok';
+    }
+    return 'missing';
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** `bundledClaude()`: the runtime an installed Claude SDK carries, for a host with no `claude` of its own. */
 function commandOf(backend, bundledClaude) {
   if (backend === 'codex') return hostCommand('codex', 'Codex', ['node_modules', '@openai', 'codex', 'bin', 'codex.js']);
   if (backend === 'acp:agy') return hostCommand('agy', 'agy');
   if (backend === 'acp:pi') return hostCommand('pi', 'pi', ['node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js']);
+  if (backend === 'acp:freebuff') return hostCommand('freebuff', 'Freebuff');
+  if (backend === 'acp:freepi') return hostCommand('free-pi-cli', 'Free Pi', ['node_modules', 'free-pi-cli', 'dist', 'index.js']);
+  if (backend === 'acp:cline') return hostCommand('cline', 'Cline');
   try {
     return hostCommand('claude', 'Claude Code', ['node_modules', '@anthropic-ai', 'claude-code', 'cli.js']);
   } catch (error) {
@@ -114,6 +189,9 @@ function commandOf(backend, bundledClaude) {
 
 /** Runs a sign-in check; `job` holds its process so a cancel can stop it. */
 async function checkStatus(backend, [file, ...args], signal, job) {
+  if (backend === 'acp:freebuff') return checkFreebuffAuth();
+  if (backend === 'acp:freepi') return checkFreePiAuth();
+  if (backend === 'acp:cline') return checkClineAuth();
   // `login status` leaves out keys in the environment, which Codex uses too.
   if (backend === 'codex' && ['OPENAI_API_KEY', 'CODEX_API_KEY'].some(name => process.env[name]?.trim())) return 'ok';
   const argv = backend === 'codex' ? ['login', 'status'] : backend === 'claude' ? ['auth', 'status'] : ['login', '--status'];
@@ -164,10 +242,51 @@ const linkChallenge = hosts => output => {
   return url.startsWith('https://') && URL.canParse(url) && hosts.includes(new URL(url).hostname) ? { url, input: 'code' } : null;
 };
 
+/** Freebuff CLI login prints https://freebuff.com/login?auth_code=...&cli_flow=... */
+function freebuffChallenge(output) {
+  const text = stripVTControlCharacters(output);
+  const url = /(https:\/\/freebuff\.com\/login\S+)/.exec(text)?.[1];
+  if (!url) return undefined;
+  if (!URL.canParse(url)) return null;
+  const code = new URL(url).searchParams.get('auth_code') ?? undefined;
+  return { url, ...(code ? { code } : {}) };
+}
+
+/** Free Pi CLI prints GitHub device verification URL + XXXX-XXXX user code. */
+function freePiChallenge(output) {
+  const text = stripVTControlCharacters(output);
+  const url = /(https:\/\/github\.com\/login\/device\S*)/.exec(text)?.[1];
+  const code = /\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/.exec(text)?.[1];
+  if (!url || !code) return undefined;
+  return { url, code };
+}
+
+/** Cline CLI prints https://authkit.cline.bot/device?user_code=XXXX-XXXX or code nearby. */
+function clineChallenge(output) {
+  const text = stripVTControlCharacters(output);
+  const url = /(https:\/\/authkit\.cline\.bot\/device\S*)/.exec(text)?.[1];
+  const code = url && URL.canParse(url)
+    ? new URL(url).searchParams.get('user_code') ?? /\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/.exec(text)?.[1]
+    : undefined;
+  if (!url || !code) return undefined;
+  return { url, code };
+}
+
 const FLOWS = {
   codex: { args: ['login', '--device-auth'], stdin: 'ignore', challenge: deviceChallenge },
   claude: { args: ['auth', 'login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS.claude) },
   'acp:agy': { args: ['login', '--no-browser'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
+  'acp:freebuff': { args: ['login'], stdin: 'pipe', pty: true, env: { NO_COLOR: '1' }, challenge: freebuffChallenge },
+  'acp:freepi': {
+    args: ['--device-login'], stdin: 'pipe', pty: true, env: { NO_COLOR: '1', FREEPI_NO_AUTO_UPDATE: '1', FREEPI_HERDR: '0' },
+    autoReply: [{ match: /Accept\?\s*\[y\/N\]/i, send: 'y\r' }],
+    challenge: freePiChallenge,
+  },
+  'acp:cline': {
+    args: ['auth'], stdin: 'pipe', pty: true, env: { NO_COLOR: '1' },
+    autoReply: [{ match: /Sign in with Cline/i, send: '\r' }],
+    challenge: clineChallenge,
+  },
 };
 
 /** What the CLI reads back: the code (for agy also the whole callback URL), one printable line. */
@@ -287,7 +406,7 @@ export class AgentLogin {
     if (unfinished(current)) throw new AgentError('auth-busy', `${backend} is already signing in`);
     const job = { id: randomUUID(), backend, state: 'starting' };
     this.#jobs.set(backend, job);
-    if (FLOWS[backend].stdin === 'pipe') {
+    if (FLOWS[backend].stdin === 'pipe' && FLOWS[backend].pty !== true) {
       // The link is printed at once: answer with it rather than have the App poll for it.
       this.#start(job, command);
       await Promise.race([job.prompted, job.done]);
@@ -301,7 +420,7 @@ export class AgentLogin {
     if (auth === 'ok') {
       if (!force) {
         this.#jobs.delete(backend);
-        throw new AgentError('auth-already-signed-in', 'Codex is already signed in on this host');
+        throw new AgentError('auth-already-signed-in', `${VIEWS[backend].command.split(' ')[0]} is already signed in on this host`);
       }
       job.checking = this.#logout(job, command);
       const result = await job.checking;
@@ -315,12 +434,15 @@ export class AgentLogin {
       }
     }
     this.#start(job, command);
+    if (FLOWS[backend].pty) {
+      await Promise.race([job.prompted, job.done]);
+    }
     return view(job);
   }
 
   /** Hands the CLI the pasted code once, then reports how its login ended. */
   async #submit(job, value) {
-    if (FLOWS[job.backend].stdin !== 'pipe') throw new AgentError('unsupported', 'this login takes no code');
+    if (FLOWS[job.backend].pty || FLOWS[job.backend].stdin !== 'pipe') throw new AgentError('unsupported', 'this login takes no code');
     const code = pastedCode(value);
     if (job.state !== 'waiting') return view(job);
     // A second submit waits for the first code's answer.
@@ -337,6 +459,14 @@ export class AgentLogin {
   }
 
   #logout(job, [file, ...args]) {
+    if (job.backend === 'acp:freebuff') {
+      rmSync(join(homedir(), '.config', 'manicode', 'credentials.json'), { force: true });
+      return Promise.resolve({ code: 0, tail: [] });
+    }
+    if (job.backend === 'acp:cline') {
+      rmSync(join(homedir(), '.cline', 'data', 'secrets.json'), { force: true });
+      return Promise.resolve({ code: 0, tail: [] });
+    }
     const child = spawn(file, [...args, 'logout'], { detached: GROUPED, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, 10_000);
@@ -357,17 +487,34 @@ export class AgentLogin {
 
   #start(job, [file, ...args]) {
     const flow = FLOWS[job.backend];
-    const child = spawn(file, [...args, ...flow.args], { detached: GROUPED, stdio: [flow.stdin, 'pipe', 'pipe'], windowsHide: true });
+    const spawnFile = flow.pty ? 'python3' : file;
+    const spawnArgs = flow.pty ? ['-u', '-c', LOGIN_PTY_SCRIPT, file, ...args, ...flow.args] : [...args, ...flow.args];
+    const child = spawn(spawnFile, spawnArgs, {
+      detached: GROUPED,
+      stdio: [flow.stdin, 'pipe', 'pipe'],
+      ...(flow.env ? { env: { ...process.env, ...flow.env } } : {}),
+      windowsHide: true,
+    });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, LOGIN_TIMEOUT_MS);
     job.stop = stopping.stop;
     // A code written after the CLI has exited fails here; its exit reports the login.
     child.stdin?.on('error', () => {});
     let output = '';
+    const replied = new Set();
     let prompted;
     job.prompted = new Promise(resolve => { prompted = resolve; });
     const read = text => {
       output = (output + text).slice(-MAX_OUTPUT);
+      const plainText = stripVTControlCharacters(output);
+      if (flow.autoReply && child.stdin && !child.stdin.destroyed) {
+        flow.autoReply.forEach((rule, index) => {
+          if (!replied.has(index) && rule.match.test(plainText)) {
+            replied.add(index);
+            setTimeout(() => { try { child.stdin.write(rule.send); } catch {} }, 120).unref?.();
+          }
+        });
+      }
       if (job.state !== 'starting') return;
       const found = flow.challenge(output);
       if (found === null) {

@@ -13,6 +13,10 @@ class PandaMark extends StatelessWidget {
   final double size;
   final Color? color;
 
+  /// Paints the crisp vector KODA Panda mark into [size] on any [canvas].
+  static void paintPanda(Canvas canvas, Size size, {required bool dark, Color? monoColor}) =>
+      _PandaMarkPainter(dark: dark, monoColor: monoColor).paint(canvas, size);
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;

@@ -36,7 +36,8 @@ import { activeApiKey, agyApiKeyEnv, API_KEY_BACKENDS, listApiKeys, removeApiKey
 import { AgentError } from './errors.js';
 import { createHandoff } from './handoff.js';
 import { decodeImages, imageLimits, StagedImages } from './image-input.js';
-import { AgentLogin } from './login.js';
+import { AgentLogin, checkClineAuth } from './login.js';
+import { createPtyBackend, PTY_SPECS, testPtyBackend } from './pty-agent.js';
 import { CHANNEL_TARGETS, ModelChannels, listChannelModels } from './channels.js';
 import { SessionCost } from './session-cost.js';
 import { SessionSettings } from './session-settings.js';
@@ -143,7 +144,34 @@ export class AgentHub {
           get GEMINI_API_KEY() { return agyEnv().GEMINI_API_KEY ?? spec.env?.GEMINI_API_KEY ?? process.env.GEMINI_API_KEY; },
         },
       }), ...await this.#custom.list()];
-      const backends = [module.claudeBackend, module.codexBackend, ...specs.map(spec => module.createAcpBackend(spec))];
+      const backends = [module.claudeBackend, module.codexBackend, ...specs.map(spec => {
+        if (PTY_SPECS[`acp:${spec.key}`] || PTY_SPECS[spec.id]) {
+          return createPtyBackend(PTY_SPECS[spec.id] ? spec.id : `acp:${spec.key}`);
+        }
+        const backend = module.createAcpBackend(spec);
+        if (backend.id === 'acp:cline') {
+          const origDetect = backend.detect.bind(backend);
+          return {
+            ...backend,
+            async detect(host) {
+              const res = await origDetect(host);
+              if (res?.installed && (!res.auth || res.auth === 'unknown')) {
+                const auth = checkClineAuth();
+                return {
+                  ...res,
+                  auth,
+                  hint: auth === 'ok'
+                    ? 'Free models after Cline account login · limited quota.'
+                    : 'Sign in with your Cline account first.',
+                };
+              }
+              return res;
+            },
+          };
+        }
+        return backend;
+      })];
+      for (const spec of specs) { /* Overrides already applied above. */ }
       return { module, backends: new Map(backends.map(backend => [backend.id, backend])) };
     }).catch(error => {
       this.#module = undefined;
@@ -246,6 +274,67 @@ export class AgentHub {
     backends.delete(id);
     this.#detected.delete(id);
     this.#catalogs.delete(id);
+  }
+
+  /** Runs a real single-turn chat test against an installed backend before Ready/Use. */
+  async testBackend(backendId, { cwd = process.cwd(), prompt = 'Reply with OK only.' } = {}) {
+    if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
+    const { backends } = await this.#backends();
+    const backend = backends.get(backendId);
+    if (!backend) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
+    if (PTY_SPECS[backendId]) {
+      const result = await testPtyBackend(backendId, { cwd, prompt });
+      this.#detected.delete(backendId);
+      return result;
+    }
+    const detection = await this.#detect(backend, this.#host(backendId, cwd, 'en'));
+    if (!detection?.installed) {
+      throw new AgentError('not-installed', `${backend.descriptor.label} is not installed on this host.`);
+    }
+    const startedAt = Date.now();
+    const session = await backend.open({ kind: 'create', cwd }, this.#host(backendId, cwd, 'en'));
+    try {
+      const reply = await new Promise((resolve, reject) => {
+        let answer = '';
+        const timer = setTimeout(() => {
+          unsub();
+          reject(new AgentError('test-timeout', `${backend.descriptor.label} timed out answering.`));
+        }, 40_000);
+        timer.unref?.();
+        const unsub = session.subscribe(batch => {
+          const events = Array.isArray(batch) ? batch : [batch];
+          for (const event of events) {
+            if (event.type === 'assistant.message') {
+              const text = event.blocks?.filter(b => b.type === 'text').map(b => b.text).join('\n') || event.text || '';
+              if (text) answer = text;
+            } else if (event.type === 'assistant.delta' && event.delta?.kind === 'text' && event.delta.text) {
+              answer += event.delta.text;
+            } else if (event.type === 'turn.end') {
+              clearTimeout(timer);
+              unsub();
+              const kind = event.outcome?.kind ?? event.outcome;
+              if ((kind === 'completed' || kind === 'end_turn') && answer.trim()) resolve(answer.trim());
+              else reject(new AgentError('test-failed', event.outcome?.message || answer || `${backend.descriptor.label} stopped before answering.`));
+            }
+          }
+        });
+        session.submit({ text: prompt, clientMessageId: `test-${randomUUID()}` }, 'turn').then(res => {
+          if (res?.accepted === false) {
+            clearTimeout(timer);
+            unsub();
+            reject(new AgentError('test-failed', res.reason || `${backend.descriptor.label} refused the test prompt.`));
+          }
+        }, err => {
+          clearTimeout(timer);
+          unsub();
+          reject(err);
+        });
+      });
+      this.#detected.delete(backendId);
+      return { ok: true, id: backendId, reply, latencyMs: Date.now() - startedAt };
+    } finally {
+      await session.dispose().catch(() => {});
+    }
   }
 
   /** The supported backend's host-managed keys (api-keys.js). */

@@ -85,10 +85,12 @@ class AgentBackendSection extends ConsumerWidget {
     final free = agentIsFree(backend.id);
     final subtitle = installing && progress.isNotEmpty
         ? progress
-        : terminalOnlyAgentIds.contains(backend.id)
-        ? backend.installed
-              ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
-              : backend.id == 'acp:freepi' ? freePiSizeLine : '$freeAgentLine · $freebuffSizeLine'
+        : backend.id == 'acp:freebuff'
+        ? [if (backend.version != null) backend.version!, 'Unlimited DeepSeek V4.1 Flash'].join(' · ')
+        : backend.id == 'acp:freepi'
+        ? [if (backend.version != null) backend.version!, freePiSizeLine].join(' · ')
+        : backend.id == 'acp:cline'
+        ? [if (backend.version != null) backend.version!, clineSizeLine].join(' · ')
         : backend.id == 'acp:opencode'
         ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
         : backend.id == 'acp:agy'
@@ -164,14 +166,16 @@ class AgentBackendSection extends ConsumerWidget {
   }
 
   Future<void> _tap(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
-    // Freebuff cannot chat inside KODA yet (no ACP/headless mode): its page
-    // explains and installs; never select it as the chat engine.
-    if (terminalOnlyAgentIds.contains(backend.id)) return _open(context, AgentSettingsPage.route(backend.id));
     if (backend.installVersion != null) return installAgentWithNotice(context, ref, backend);
     // How to get it, on its own page.
     if (!backend.installed) return _open(context, AgentSettingsPage.route(backend.id));
     // Signing in first; the page chooses it once it can run, or on 「仍然使用」.
     if (backend.signInMissing) return _open(context, AgentSignInPage.route(backend.id, choose: true));
+    // PTY-bridged & custom agents require a real live chat test before selection.
+    final tested = ref.read(testedAgentsProvider).contains(backend.id);
+    if (agentRequiresTestBeforeReady(backend.id) && !tested) {
+      return _open(context, AgentSettingsPage.route(backend.id));
+    }
     await _choose(context, ref, backend.id);
   }
 }

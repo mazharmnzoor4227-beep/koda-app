@@ -804,3 +804,86 @@ final sessionArtifactsProvider = Provider.autoDispose.family<List<TurnArtifacts>
       .watch(_sessionArtifactsCacheProvider(sessionId))
       .derive(events: chat.events, turns: turns, cwd: chat.header?.cwd, phoneOutputs: outputs);
 });
+
+final _bareArtifactPathRe = RegExp(
+  r'(?:^|[\s`("])(/(?:[^\s`)"'
+  "'"
+  r']+\.(?:mp4|mov|webm|mkv|html|htm|pdf|png|jpg|jpeg|webp|gif|zip)))',
+  caseSensitive: false,
+);
+
+/// Derives per-turn deliverable / generated file cards for external agent chats
+/// (scanning assistant markdown links, tool outputs, and `/Download/KODA`
+/// phone outputs produced during each finished turn).
+List<TurnArtifacts> deriveAgentTurnArtifacts({
+  required List<ChatItem> items,
+  required List<TurnTrace> turns,
+  String? cwd,
+  List<PhoneOutput> phoneOutputs = const [],
+}) {
+  final finished = [
+    for (final trace in turns)
+      if (!trace.running && trace.end != null) trace,
+  ];
+  if (finished.isEmpty) return const [];
+
+  final sortedOutputs = [...phoneOutputs]..sort((a, b) => a.modified.compareTo(b.modified));
+  final claimedOutputs = <String>{};
+  final result = <TurnArtifacts>[];
+
+  for (final trace in finished) {
+    final files = <String, Artifact>{};
+    final startSeq = trace.startSeq;
+    final endSeq = trace.endSeq;
+
+    for (final item in items) {
+      if (item is AssistantChatItem) {
+        if (item.seq < startSeq || (endSeq != null && item.seq > endSeq)) continue;
+        for (final path in linkedPaths(item.text, cwd: cwd)) {
+          if (isArtifactPath(path)) {
+            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.linked, turn: trace.turn, seq: item.seq));
+          }
+        }
+        for (final m in _bareArtifactPathRe.allMatches(item.text)) {
+          final path = resolveSessionPath(m.group(1)!, cwd: cwd);
+          if (isArtifactPath(path)) {
+            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.written, turn: trace.turn, seq: item.seq));
+          }
+        }
+      } else if (item is ToolChatItem) {
+        if (item.seq < startSeq || (endSeq != null && item.seq > endSeq)) continue;
+        final text = '${item.arguments}\n${item.result ?? ''}';
+        for (final m in _bareArtifactPathRe.allMatches(text)) {
+          final path = resolveSessionPath(m.group(1)!, cwd: cwd);
+          if (isArtifactPath(path)) {
+            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.written, turn: trace.turn, seq: item.seq));
+          }
+        }
+      }
+    }
+
+    final from = trace.start.subtract(const Duration(seconds: 2));
+    final to = (trace.end ?? trace.start).add(const Duration(seconds: 6));
+    for (final out in sortedOutputs) {
+      if (claimedOutputs.contains(out.path)) continue;
+      if (!out.modified.isBefore(from) && !out.modified.isAfter(to)) {
+        claimedOutputs.add(out.path);
+        files.putIfAbsent(
+          out.path,
+          () => Artifact(path: out.path, origin: ArtifactOrigin.written, turn: trace.turn, bytes: out.bytes),
+        );
+      }
+    }
+
+    if (files.isNotEmpty) {
+      result.add(
+        TurnArtifacts(
+          turn: trace.turn,
+          delivered: files.values.any((f) => f.kind == ArtifactKind.video),
+          files: files.values.toList(growable: false),
+        ),
+      );
+    }
+  }
+  return result;
+}

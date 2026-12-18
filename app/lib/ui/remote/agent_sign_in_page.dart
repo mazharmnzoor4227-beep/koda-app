@@ -759,16 +759,18 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
             ],
           ),
           const SizedBox(height: 18),
-          Center(
-            child: AgentCodePill(
-              code: _job!.code!,
-              copied: _copied,
-              onTap: () {
-                Feel.tick();
-                _copyCode();
-              },
+          if (_job?.code case final code?) ...[
+            Center(
+              child: AgentCodePill(
+                code: code,
+                copied: _copied,
+                onTap: () {
+                  Feel.tick();
+                  _copyCode();
+                },
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 8),
           Text(
             _copied ? l10n.commonCopied : l10n.agentLoginTapToCopy,

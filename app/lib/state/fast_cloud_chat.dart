@@ -116,7 +116,7 @@ bool promptNeedsEngineTools(String text) {
     return true;
   }
   return RegExp(
-    r'\b(open|launch|kholo|khol|take screenshot|screenshot|flashlight|torch|toggle wifi|turn on|turn off|read file|write file|edit file|run script|send message|call )\b',
+    r'\b(open|launch|kholo|khol|take screenshot|screenshot|flashlight|torch|toggle wifi|turn on|turn off|read file|write file|edit file|run script|send message|call |video|mp4|motion\s+graphic|motion\s+graphics|roblox|render\s+|ffmpeg|use\s+\S*skill)\b',
   ).hasMatch(lower);
 }
 

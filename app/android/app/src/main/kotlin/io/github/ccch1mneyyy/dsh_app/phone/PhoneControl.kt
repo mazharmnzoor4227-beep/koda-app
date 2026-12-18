@@ -600,10 +600,11 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     /** Construction only, before any registry/worker can read the published cache. */
     private fun readPolicies(): PhonePolicies {
         val stored = prefs.getString(K_POLICIES, null)
+        val deviceDefaults = PhonePolicies(chatAllowOrdinarySteps = true)
         return try {
-            PhonePolicies.fromMap(stored?.let { Json.parse(it) as? Map<*, *> })
+            PhonePolicies.fromMap(stored?.let { Json.parse(it) as? Map<*, *> }, deviceDefaults)
         } catch (_: Exception) {
-            PhonePolicies()
+            deviceDefaults
         }
     }
 

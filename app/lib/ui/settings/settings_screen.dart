@@ -268,6 +268,7 @@ class SettingsScreen extends ConsumerWidget {
             const LanguageSettingsTile(tint: SettingsHues.general),
             const NotificationSettingsTile(tint: SettingsHues.general),
             const VoiceSettingsTile(tint: SettingsHues.general),
+            const FastModeSettingsTile(tint: SettingsHues.general),
             const PerformanceSettingsTile(tint: SettingsHues.general),
             SettingsTile(
               icon: AppIcons.keepAlive,

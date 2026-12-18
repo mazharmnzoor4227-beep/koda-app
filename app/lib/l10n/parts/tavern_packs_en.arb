@@ -2,7 +2,7 @@
   "tavernPacks": "Gameplay packs",
   "tavernPacksSubtitle": "A pack takes effect once added globally, to a character or to a chat.",
   "tavernPacksEmpty": "No gameplay packs yet",
-  "tavernPacksEmptyNote": "Import a .dshpack file. Importing only saves it—nothing activates or creates characters automatically.",
+  "tavernPacksEmptyNote": "Import a character pack file. Importing only saves it—nothing activates or creates characters automatically.",
   "tavernPackImport": "Import pack",
   "tavernPackInstalled": "Imported {title} {version}",
   "@tavernPackInstalled": {
@@ -171,7 +171,7 @@
   "tavernPackExportPreviewFirst": "Preview first",
   "tavernPackExportBlocked": "Something blocks the export",
   "tavernPackDraftExport": "Export as pack",
-  "tavernPackDraftExportSubtitle": "A new .dshpack from this draft's character definition and all {n} changes",
+  "tavernPackDraftExportSubtitle": "A new character pack from this draft's character definition and all {n} changes",
   "@tavernPackDraftExportSubtitle": {
     "placeholders": {
       "n": {

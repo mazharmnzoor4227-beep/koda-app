@@ -3,12 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import 'brand_glyph.g.dart';
+import 'panda_mark.dart';
 
-/// The DSH Go whale bot mark, drawn from the original brand glyph paths
-/// (`brand_glyph.g.dart`). Used across BrandMark and the Launch Intro.
-/// The animated bot above the message box is the real pet sprite
-/// (`pet_sprite.dart`, deepy-whale sheets) — not drawn here.
+/// The KODA Panda mark and animated intro artwork used across BrandMark and
+/// Launch Intro.
 abstract final class KodaArt {
   static const kodaBlue = Color(0xFF4D6BFE);
   static const kodaBlueDark = Color(0xFF7A98FB);
@@ -89,24 +87,14 @@ abstract final class KodaArt {
     Color? monoColor,
     double alpha = 1.0,
   }) {
+    final size = unit * 108.0;
+    if (size <= 0) return;
     canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.scale(unit, unit);
-    canvas.translate(-BrandGlyph.centroid.dx, -BrandGlyph.centroid.dy);
+    canvas.translate(center.dx - size / 2, center.dy - size / 2);
     if (alpha < 1) {
-      canvas.saveLayer(const Rect.fromLTRB(0, 0, 108, 108), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      canvas.saveLayer(Rect.fromLTWH(0, 0, size, size), Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
     }
-    if (monoColor != null) {
-      final p = Paint()..color = monoColor;
-      canvas.drawPath(BrandGlyph.body, p);
-      canvas.drawPath(BrandGlyph.bubble, p);
-    } else {
-      canvas
-        ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-        ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-        ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-        ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
-    }
+    PandaMark.paintPanda(canvas, Size.square(size), dark: dark, monoColor: monoColor);
     if (alpha < 1) canvas.restore();
     canvas.restore();
   }

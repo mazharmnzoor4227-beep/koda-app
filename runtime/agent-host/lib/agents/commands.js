@@ -3,6 +3,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AgentError } from './hub.js';
+import { installGithubSkill } from '../skills/github-skill.js';
 
 const MAX_MESSAGE = 4 * 1024 * 1024;
 const TARGET_KINDS = new Set(['create', 'resume']);
@@ -105,6 +106,19 @@ export function createAgentCommands(hub, {
     async 'custom-agent-remove'(message) {
       await hub.removeCustomAgent(str(message.backend, 128) ?? '');
       return {};
+    },
+    async 'backend-test'(message) {
+      const backend = str(message.backend, 128);
+      if (!backend) throw bad('backend is required');
+      return hub.testBackend(backend, {
+        cwd: folderOf(str(message.cwd)) ?? process.cwd(),
+        ...(str(message.prompt, 4096) ? { prompt: str(message.prompt, 4096) } : {}),
+      });
+    },
+    async 'skill-install-github'(message) {
+      const url = str(message.url, 2048);
+      if (!url) throw bad('url is required');
+      return installGithubSkill(url, { cwd: folderOf(str(message.cwd)) });
     },
     async 'api-keys'(message) {
       return hub.apiKeys(str(message.backend, 128) ?? '');
