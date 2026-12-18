@@ -14,9 +14,9 @@ import { cleanAgentDiagnostic } from './diagnostics.js';
 const PTY_COLS = 100;
 const PTY_ROWS = 36;
 const BOOT_TIMEOUT_MS = 18_000;
-const FLUSH_DEBOUNCE_MS = 120;
-const IDLE_SETTLE_MS = 1300;
-const PROMPT_RETURN_SETTLE_MS = 750;
+const FLUSH_DEBOUNCE_MS = 60;
+const IDLE_SETTLE_MS = 900;
+const PROMPT_RETURN_SETTLE_MS = 450;
 const TURN_TIMEOUT_MS = 120_000;
 const TEST_TIMEOUT_MS = 45_000;
 
@@ -429,6 +429,18 @@ const CHROME_PATTERNS = [
   /\b\d+(?:\.\d+)?%\s*(?:context|of\s+\d+[kKmM])/i,
   /🔥\s*.*·\s*free/i,
   /^(freebuff|freepi|free-pi-cli)\s+v?[\d.]+/i,
+  /^Session active$/i,
+  /^\d+:\d{2}\/\d+:\d{2} hours remaining$/i,
+  /^\d+ day streak$/i,
+  /Every streak day earns XP/i,
+  /^Step away while \w+ works$/i,
+  /^Follow along from the mobile app\.?$/i,
+  /^Get the mobile app\b/i,
+  /^\d+h left\s*[·•|]/i,
+  /^[×x]\s*End session$/i,
+  /Accept\?\s*\[y\/N\]/i,
+  /^OK, Freepi won't start/i,
+  /^[\uFFFD\s]*[·•|]\s*\d+(?:\.\d+)?s\s*[·•|]/,
 ];
 
 const BOX_NOISE_PATTERNS = [
@@ -468,6 +480,8 @@ const BUSY_PATTERNS = [
   /Esc:\s*back to draft/i,
   /Starting your model session/i,
   /\b(Thinking|Working|Generating|Streaming)\b(?:\.{3}|…)?/i,
+  /Step away while \w+ works/i,
+  /[·•|]\s*\d+(?:\.\d+)?s\s*[·•|]/,
 ];
 
 function stripBorders(line) {
@@ -629,6 +643,7 @@ export class PtyAgentSession {
   #eventSeq = 0;
   #model = null;
   #bootSettled = false;
+  #acceptAnswered = false;
 
   constructor(spec, command, target, host, { spawnPty = defaultSpawnPty } = {}) {
     this.#spec = spec;
@@ -735,6 +750,11 @@ export class PtyAgentSession {
         const lines = this.#screen.lines();
         const blocker = detectAuthBlocker(lines);
         if (blocker) { failBoot(blocker); return; }
+        if (/Accept\?\s*\[y\/N\]/i.test(lines.join('\n'))) {
+          this.#maybeAutoAccept(lines);
+          setTimeout(() => { if (!settled) finishReady(); }, 3000).unref?.();
+          return;
+        }
         if (lines.length > 0) finishReady();
         else failBoot(`${this.#spec.label} timed out starting its terminal UI.`);
       }, BOOT_TIMEOUT_MS);
@@ -745,6 +765,7 @@ export class PtyAgentSession {
         const blocker = detectAuthBlocker(lines);
         if (blocker) { failBoot(blocker); return; }
         const joined = lines.join('\n');
+        if (/Accept\?\s*\[y\/N\]/i.test(joined)) { this.#maybeAutoAccept(lines); return; }
         if (READY_PATTERNS.some(re => re.test(joined)) && Date.now() - lastChunkAt >= 250) {
           finishReady();
         }
@@ -762,6 +783,7 @@ export class PtyAgentSession {
           const blocker = detectAuthBlocker(lines);
           if (blocker) { failBoot(blocker); return; }
         }
+        this.#maybeAutoAccept(lines);
         if (this.#activeTurn) this.#scheduleTurnFlush();
       });
 
@@ -785,6 +807,17 @@ export class PtyAgentSession {
       });
     });
     return this.#bootPromise;
+  }
+
+  /** Free Pi asks "Accept? [y/N]" on start; answer it ourselves so the
+   * user's first message is never consumed as the No answer. */
+  #maybeAutoAccept(lines) {
+    const present = /Accept\?\s*\[y\/N\]/i.test(lines.join('\n'));
+    if (!present) { this.#acceptAnswered = false; return false; }
+    if (this.#acceptAnswered || !this.#child || this.#child.killed) return false;
+    this.#acceptAnswered = true;
+    try { this.#child.stdin.write('y\r'); } catch { return false; }
+    return true;
   }
 
   #handleExit(code) {
@@ -815,6 +848,9 @@ export class PtyAgentSession {
     }
 
     const linesNow = this.#screen.lines();
+    if (this.#maybeAutoAccept(linesNow)) {
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
     const blocker = detectAuthBlocker(linesNow);
     if (blocker) {
       return { accepted: false, dropped: true, reason: blocker };

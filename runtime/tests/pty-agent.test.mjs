@@ -320,3 +320,71 @@ test('parseScreenModel and readFreePiModel extract honest active model names', (
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('cleanScreenLines strips Freebuff session/streak/ad chrome from a real phone screenshot', () => {
+  const lines = cleanScreenLines([
+    'Session active',
+    '5:00/5:00 hours remaining',
+    '1 day streak',
+    '🎁  Every streak day earns XP toward rewards',
+    'Hi �',
+    'Hi! What can I help you with today?',
+    '� • 21s • △ ▽',
+    'Step away while Freebuff works',
+    'Ad',
+    'Follow along from the mobile app.',
+    'Get the mobile app  freebuff.com',
+    '1h left · 6.4K (5%)',
+    '× End session',
+    'Accept? [y/N] Hi',
+    "OK, Freepi won't start. Run it again if you change your mind.",
+  ]);
+  assert.deepEqual(lines, ['Hi', 'Hi! What can I help you with today?']);
+});
+
+test('PtyAgentSession auto-accepts Free Pi Accept prompt instead of eating the first message', async () => {
+  const batches = [];
+  let written = '';
+  const fakeChild = createFakePtyProcess();
+  fakeChild.stdin.on('data', chunk => {
+    written += chunk.toString('utf8');
+    if (written.includes('y\r') && !written.includes('hello')) {
+      setTimeout(() => {
+        fakeChild.stdout.write('\x1b[2J\x1b[1;1HFree Pi ready\r\n▍ Type a message\r\n');
+      }, 20);
+    }
+    if (written.includes('hello\r')) {
+      setTimeout(() => {
+        fakeChild.stdout.write('\x1b[2J\x1b[1;1HHello from Free Pi!\r\n▍ Type a message\r\n');
+      }, 20);
+    }
+  });
+  const session = new PtyAgentSession(
+    PTY_SPECS['acp:freepi'],
+    ['/usr/bin/free-pi-cli'],
+    { kind: 'create', cwd: '/home/ubuntu/proj' },
+    {},
+    {
+      spawnPty: () => {
+        setTimeout(() => {
+          fakeChild.stdout.write('Terms of use...\r\nAccept? [y/N] ');
+        }, 15);
+        return fakeChild;
+      },
+    },
+  );
+  session.subscribe(batch => batches.push(batch));
+  await session.ensureStarted();
+  assert.ok(written.includes('y\r'), 'app must answer y itself');
+  const res = await session.submit({ text: 'hello', clientMessageId: 'msg-fp-1' });
+  assert.equal(res.accepted, true);
+  await new Promise((resolve, reject) => {
+    const deadline = setTimeout(() => reject(new Error('Timed out waiting for turn.end')), 4000);
+    const unsub = session.subscribe(batch => {
+      if (batch.some(e => e.type === 'turn.end')) { clearTimeout(deadline); unsub(); resolve(); }
+    });
+  });
+  const msg = batches.flat().find(e => e.type === 'assistant.message');
+  assert.equal(msg.blocks[0].text, 'Hello from Free Pi!');
+  await session.dispose();
+});

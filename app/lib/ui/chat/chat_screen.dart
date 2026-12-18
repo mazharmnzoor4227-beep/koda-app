@@ -841,8 +841,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           currentSession,
           wanted,
           websitePath: web?.path,
-          continuePrompt:
-              '${wanted.title} is now connected. Continue my task: $text',
+          continuePrompt: connectedConnectorInstruction(wanted, text),
         );
         final fast = ref.read(fastCloudChatProvider.notifier);
         _input.clear();

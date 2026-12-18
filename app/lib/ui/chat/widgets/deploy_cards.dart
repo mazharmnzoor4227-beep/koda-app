@@ -150,6 +150,23 @@ RemoteConnector? connectorWanted(String text) {
   return deployConnectorWanted(text);
 }
 
+
+/// Instruction prepended when a deploy task runs with an already-connected
+/// connector: the grant lives in KODA (official OAuth/MCP), so the agent
+/// must not hunt for CLI tokens (~/.vercel, env vars) or ask the user to
+/// log in again. It deploys through the connected MCP tools (or ask_dsh,
+/// which reaches the engine holding the grant) and verifies the live URL.
+String connectedConnectorInstruction(RemoteConnector connector, String task) =>
+    '[KODA: ${connector.title} is already connected and authorized in this app '
+    'through its official OAuth/MCP sign-in. Do NOT ask me to log in again and '
+    'do NOT look for CLI tokens or config folders (such as ~/.vercel or env '
+    'variables) — the grant is held by KODA, not by your shell. Deploy using '
+    'the connected ${connector.title} MCP tools; if those tools are not in '
+    'your tool list, use the ask_dsh tool and ask the KODA engine (which holds '
+    'the ${connector.title} grant) to perform the deploy. Then verify the live '
+    'URL answers HTTP 200 and give me that exact link. If the deploy fails, '
+    'report the real error from the tool, never a login request.]\n\n$task';
+
 /// The cards strip shown at the foot of the chat, under the last reply.
 /// Also watches finished turns: a turn that built a website (an .html
 /// artifact) is published free right away and its live link card appears —

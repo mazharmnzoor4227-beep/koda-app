@@ -383,12 +383,31 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
 
       // 2. Offer official OAuth/MCP Connect card if task targets an unconnected connector.
       final wanted = connectorWanted(typed);
+      if (wanted != null && ref.read(remoteConnectorStateProvider(wanted)) == RemoteConnectorState.connected) {
+        // Already authorized in KODA: tell the agent plainly so it deploys
+        // through the grant instead of hunting for CLI tokens or asking for
+        // another login. Plan mode cannot deploy, so leave it first.
+        if ((view.mode ?? '').contains('plan')) {
+          final buildMode = view.capabilities.modes.where((o) => !o.id.contains('plan')).firstOrNull;
+          if (buildMode != null) {
+            await _controller.setMode(buildMode.id);
+            if (mounted) showBriefNotice(context, 'Plan mode off — deploying now.');
+          }
+        }
+        final ok = await _controller.send(connectedConnectorInstruction(wanted, text));
+        if (ok) {
+          Feel.cue(Cue.send);
+        } else if (mounted) {
+          _giveBack(typed, drafts, quote);
+        }
+        return;
+      }
       if (wanted != null && ref.read(remoteConnectorStateProvider(wanted)) != RemoteConnectorState.connected) {
         offerConnectCard(
           ref,
           deployKey,
           wanted,
-          continuePrompt: '${wanted.title} is now connected. Continue my task: $text',
+          continuePrompt: connectedConnectorInstruction(wanted, text),
         );
         _input.clear();
         _saveDraft();
