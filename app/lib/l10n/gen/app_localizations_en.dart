@@ -25294,7 +25294,7 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwSlimMode =>
-      'simple,simplify,hide,declutter,too many features,bloat,companion,room,tavern,pet,whale island,community,forum';
+      'simple,simplify,hide,declutter,too many features,bloat,companion,room,tavern,pet,panda island,community,forum';
 
   @override
   String get searchKwAgents => 'agents,Claude,Codex,Antigravity,agy,external agent,agent sign-in,permission mode';
@@ -27006,7 +27006,7 @@ class L10nEn extends L10n {
   String get porchPostcardReturn => 'Send her back to visit';
 
   @override
-  String get porchPostmarkTown => 'WHALE POST';
+  String get porchPostmarkTown => 'PANDA POST';
 
   @override
   String get porchNeighbors => 'Neighbors';
@@ -35926,22 +35926,22 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get visitMilestoneFirst => 'Your first bubble — welcome to the sea';
+  String get visitMilestoneFirst => 'Your first pawprint — welcome to KODA';
 
   @override
-  String get visitMilestone3 => 'Three days in a row — the whale remembers you';
+  String get visitMilestone3 => 'Three days in a row — your panda remembers you';
 
   @override
-  String get visitMilestone7 => 'A whole week — a familiar face by the sea';
+  String get visitMilestone7 => 'A whole week — a familiar face in the bamboo grove';
 
   @override
-  String get visitMilestone14 => 'Two weeks straight — even the waves know you';
+  String get visitMilestone14 => 'Two weeks straight — your panda feels right at home';
 
   @override
-  String get visitMilestone30 => 'Thirty days — a month of bubbles';
+  String get visitMilestone30 => 'Thirty days — a whole month together';
 
   @override
-  String get visitMilestone100 => 'A hundred days — part of this sea is yours';
+  String get visitMilestone100 => 'A hundred days — this bamboo grove is yours';
 
   @override
   String get visitMilestone365 => 'A whole year — thank you for every day';

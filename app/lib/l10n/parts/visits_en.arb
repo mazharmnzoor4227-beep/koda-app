@@ -21,12 +21,12 @@
       }
     }
   },
-  "visitMilestoneFirst": "Your first bubble — welcome to the sea",
-  "visitMilestone3": "Three days in a row — the whale remembers you",
-  "visitMilestone7": "A whole week — a familiar face by the sea",
-  "visitMilestone14": "Two weeks straight — even the waves know you",
-  "visitMilestone30": "Thirty days — a month of bubbles",
-  "visitMilestone100": "A hundred days — part of this sea is yours",
+  "visitMilestoneFirst": "Your first pawprint — welcome to KODA",
+  "visitMilestone3": "Three days in a row — your panda remembers you",
+  "visitMilestone7": "A whole week — a familiar face in the bamboo grove",
+  "visitMilestone14": "Two weeks straight — your panda feels right at home",
+  "visitMilestone30": "Thirty days — a whole month together",
+  "visitMilestone100": "A hundred days — this bamboo grove is yours",
   "visitMilestone365": "A whole year — thank you for every day",
   "visitTopLine": "{count, plural, =1{{count} day here} other{{count} days here}}",
   "@visitTopLine": {

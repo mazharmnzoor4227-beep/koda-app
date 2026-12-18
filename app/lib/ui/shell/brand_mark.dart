@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
 import 'brand_glyph.g.dart';
+import 'panda_mark.dart';
 
 /// The dsh-go mark: a fish tail with its bubble.
 ///
@@ -48,16 +49,8 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // KODA's mark is the panda everywhere (drawer, welcome, about, update);
-    // the old whale glyph is gone. Mono spots tint the panda silhouette.
-    final panda = Image.asset(
-      'assets/whale/panda.png',
-      height: tile ? size * 0.72 : size,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.none,
-      color: tile ? null : color,
-      colorBlendMode: tile || color == null ? null : BlendMode.srcIn,
-    );
+    final markSize = tile ? size * 0.68 : size;
+    final panda = PandaMark(size: markSize, color: tile ? null : color);
     return Semantics(
       label: AppInfo.wordmark,
       image: true,
@@ -70,8 +63,9 @@ class BrandMark extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF9AB0E8), Color(0xFF405AAD)],
+                  colors: [Color(0xFF1F2A44), Color(0xFF0E1320)],
                 ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
               ),
               alignment: Alignment.center,
               child: panda,

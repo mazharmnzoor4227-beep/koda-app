@@ -8,6 +8,7 @@ import '../../state/attachments.dart' show splitUploadedFiles;
 import '../../state/chat_state.dart' show CommandNotice, PendingPrompt, SendMode;
 import '../../state/settings_state.dart';
 import '../common/bleed.dart';
+import '../common/think_glyph.dart';
 import '../features/feature_format.dart' show formatWhen;
 import '../theme/theme.dart';
 import 'agent/agent_cards.dart';
@@ -22,6 +23,7 @@ import 'widgets/command_row.dart';
 import 'widgets/message_stamp.dart';
 import 'widgets/notice_row.dart';
 import 'widgets/question_card.dart';
+import 'widgets/thinking_pill.dart';
 import 'widgets/tool_row.dart';
 import 'widgets/turn_footnote.dart';
 import 'widgets/user_bubble.dart';
@@ -37,6 +39,7 @@ class AgentChatList extends ConsumerStatefulWidget {
     required this.items,
     required this.turns,
     required this.running,
+    this.opening = false,
     this.transcript,
     this.approvals = const [],
     this.questions = const [],
@@ -59,6 +62,7 @@ class AgentChatList extends ConsumerStatefulWidget {
   final List<ChatItem> items;
   final List<TurnTrace> turns;
   final bool running;
+  final bool opening;
 
   /// Compactions, command output and images come from here.
   final AgentTranscript? transcript;
@@ -231,7 +235,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       return _rows;
     }
     _made = made;
-    return _rows = deriveRows(
+    final built = deriveRows(
       items: made.items,
       approvals: made.approvals,
       questions: made.questions,
@@ -241,6 +245,36 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       turns: made.turns,
       foldTurns: fold,
     );
+    final busy = widget.running || widget.opening || widget.pending != null;
+    if (busy && widget.approvals.isEmpty && widget.questions.isEmpty && !_hasVisibleLiveTail(made.items)) {
+      return _rows = [
+        ...built,
+        NoticeRowData(
+          NoticeChatItem(
+            seq: -1,
+            kind: 'agent-thinking',
+            text: widget.opening ? appL10n.chatStarting : appL10n.chatThinkingActive,
+          ),
+        ),
+      ];
+    }
+    return _rows = built;
+  }
+
+  static bool _hasVisibleLiveTail(List<ChatItem> items) {
+    for (final item in items.reversed) {
+      if (item is UserChatItem) return false;
+      if (item is ToolChatItem &&
+          (item.status == ToolStatus.streaming ||
+              item.status == ToolStatus.running ||
+              item.status == ToolStatus.awaitingApproval)) {
+        return true;
+      }
+      if (item is AssistantChatItem && (item.text.trim().isNotEmpty || item.reasoning.trim().isNotEmpty)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @override
@@ -377,6 +411,17 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       ),
       // The list draws the fold itself, with this for the rows inside.
       TurnProcessRow() => const SizedBox.shrink(),
+      NoticeRowData(:final item) when item.kind == 'agent-thinking' => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ThinkGlyph(size: 15, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            ThinkingLabel(item.text, active: true),
+          ],
+        ),
+      ),
       NoticeRowData(:final item) => NoticeRow(item: item),
       ChangeCardRow(:final files) => ChangeCard(files: files),
       ArtifactCardRow() => const SizedBox.shrink(),

@@ -24,7 +24,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.net.Uri
@@ -37,6 +39,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
+import android.util.TypedValue
 import android.view.Choreographer
 import android.view.Display
 import android.view.Gravity
@@ -47,6 +50,7 @@ import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
+import android.widget.TextView
 import android.widget.Toast
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
@@ -208,6 +212,10 @@ internal object PetOverlay {
     private val tucking = CompanionTuck(TUCK_AFTER_MS)
     private val peeking = EdgePeek(main, canPeek = ::canPeek, onLook = ::edgePose, onMove = ::peekMove)
     private var leanAnim: ValueAnimator? = null
+    private var workScaleAnim: ValueAnimator? = null
+    private var workScaleTarget = 0.78f
+    private var restorePill: TextView? = null
+    private var restoreParams: WindowManager.LayoutParams? = null
     private lateinit var alert: PetAlert
     private var bubbleView: BubbleView? = null
     private var bubbleId: String? = null
@@ -663,6 +671,8 @@ internal object PetOverlay {
                     val bubble = if (d.bubble?.ask != null || answerState.bubbleId != null) d.bubble else
                         companionBubble ?: companionWords(d.bubble)
                     tuck(bubble, t)
+                    updateWorkScale(active = machine.last?.active == true)
+                    syncRestorePill(show = tucking.tucked)
                     showBubble(bubble, pop = ring != null)
                     // Her bubble stands in for the quieted notification: it rings as that would have. Hidden by
                     // the system (another app's setHideOverlayWindows), the notification is not quiet and rings itself.
@@ -847,7 +857,8 @@ internal object PetOverlay {
         val want = tucking.wanted(
             bubble != null, machine.holding,
             blocked = dragging || askView != null || menuView != null,
-            calm = machine.last?.active != true, lastCallAt = machine.lastCallAt, now = t,
+            // Never auto-slip half off-screen while idle; only tuck when explicitly parked via menu.
+            calm = false, lastCallAt = machine.lastCallAt, now = t,
         )
         // A bubble while she is tucked or still sliding (out after a tap, in on her own): at rest at
         // once, so it is placed against her and shows in this same turn, not after the slide's poll.
@@ -867,6 +878,7 @@ internal object PetOverlay {
     /** At rest out of the edge at once, for what is placed around her right after (a bubble, the menu, the bar). */
     private fun untuckNow(v: PetView, p: WindowManager.LayoutParams) {
         tucking.letGo()
+        removeRestorePill()
         if (!tucking.tucked && slideAnim == null) return
         tucking.tucked = false
         peeking.stop()
@@ -874,6 +886,105 @@ internal object PetOverlay {
         placeRest(v, p, dockedRest(v))
         update(v, p)
         edgePose()
+    }
+
+    /** Smoothly scales the pet between compact idle (still clearly visible & grabbable) and full working size. */
+    private fun updateWorkScale(active: Boolean) {
+        val v = petView ?: return
+        val to = if (active) 1.0f else 0.78f
+        if (to == workScaleTarget && workScaleAnim != null) return
+        workScaleTarget = to
+        if (!animationsOn()) {
+            workScaleAnim?.cancel()
+            workScaleAnim = null
+            v.workScale = to
+            return
+        }
+        if (v.workScale == to) return
+        val ticket = windowTickets[v]
+        workScaleAnim?.cancel()
+        workScaleAnim = ValueAnimator.ofFloat(v.workScale, to).apply {
+            duration = 280L
+            interpolator = easing
+            addUpdateListener { a ->
+                if (!alive(ticket)) return@addUpdateListener
+                v.workScale = a.animatedValue as Float
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (workScaleAnim === animation) workScaleAnim = null
+                }
+            })
+            start()
+        }
+    }
+
+    private fun syncRestorePill(show: Boolean) {
+        if (!show || capture.inFlight) {
+            removeRestorePill()
+            return
+        }
+        val pv = petView ?: run { removeRestorePill(); return }
+        val pp = petParams ?: run { removeRestorePill(); return }
+        val ctx = hostContext ?: return
+        val w = wm ?: return
+        val area = safeArea()
+        val leftSide = dock.side == Side.LEFT
+        val pillW = ctx.dp(24f)
+        val pillH = ctx.dp(44f)
+        val x = if (leftSide) area.left else (area.screenW - area.right - pillW)
+        val midY = pp.y + (pv.frame.height / 2) - (pillH / 2)
+        val y = midY.coerceIn(area.top + ctx.dp(8f), (area.screenH - area.bottom - pillH - ctx.dp(8f)).coerceAtLeast(area.top + ctx.dp(8f)))
+        val label = if (leftSide) "›" else "‹"
+        val existing = restorePill
+        val params = restoreParams
+        if (existing != null && params != null && alive(windowTickets[existing])) {
+            existing.text = label
+            params.x = x
+            params.y = y
+            update(existing, params)
+            return
+        }
+        removeRestorePill()
+        val ticket = windows.claim(OverlayWindowOwner.Role.RESTORE) ?: return
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(Color.argb(232, 20, 26, 38))
+            setStroke(ctx.dp(1f).coerceAtLeast(1), Color.argb(90, 255, 255, 255))
+            val r = ctx.dp(12f).toFloat()
+            cornerRadii = if (leftSide) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+            else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+        }
+        val pill = TextView(ctx).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            gravity = Gravity.CENTER
+            background = bg
+            contentDescription = AppStrings.get(app, R.string.pet_show_now)
+            setOnClickListener {
+                if (!alive(ticket)) return@setOnClickListener
+                touched()
+                val curView = petView ?: return@setOnClickListener
+                val curParams = petParams ?: return@setOnClickListener
+                untuckNow(curView, curParams)
+                evaluate()
+            }
+        }
+        val lp = baseParams(pillW, pillH).apply {
+            this.x = x
+            this.y = y
+        }
+        if (installWindow(ticket, pill, w, lp)) {
+            restorePill = pill
+            restoreParams = lp
+        }
+    }
+
+    private fun removeRestorePill() {
+        restorePill?.let { remove(it) }
+        restorePill = null
+        restoreParams = null
     }
 
     // ---- at the edge: leaning on it, peeking round it -------------------------------------------
@@ -1287,10 +1398,13 @@ internal object PetOverlay {
         if (initialized) app.getSystemService(NotificationManager::class.java)?.cancel(NOTICE_ID)
         slideAnim?.cancel()
         slideAnim = null
+        workScaleAnim?.cancel()
+        workScaleAnim = null
         dismissMenu()
         removeAsk()
         removeBubble()
         removeTarget()
+        removeRestorePill()
         petView?.let { remove(it) }
         petView = null
         petTicket = null
@@ -1529,16 +1643,13 @@ internal object PetOverlay {
             val drop = dropAt ?: restPos(v, p)
             dock = if (v.companionGeometry == null) EdgeSnap.dockFor(drop, v.pixelWidth, v.reach, area, edge(v.context), velocityX)
                 else EdgeSnap.dockFor(drop.x, drop.y, v.frame.width, v.frame.height, area, edge(v.context), velocityX)
-            // Flung at a side, she tucks into it; a tap brings her back.
-            val flung = abs(velocityX) >= EdgeSnap.FLING_PX_PER_S
-            if (flung) {
-                putAway()
-                tucking.tucked = true
-                edgePose()
-            }
+            // Keep the pet fully visible on screen after drags/flings; never slip off the edge unless explicitly parked via menu.
+            tucking.letGo()
+            tucking.tucked = false
+            removeRestorePill()
+            edgePose()
             prefs.edit().putString(K_SIDE, if (dock.side == Side.LEFT) "left" else "right").putFloat(K_Y, dock.yFraction).apply()
             slide(v, p, dockedRest(v, area)) {
-                if (flung && tucking.tucked) peeking.schedule()
                 evaluate()
             }
         }

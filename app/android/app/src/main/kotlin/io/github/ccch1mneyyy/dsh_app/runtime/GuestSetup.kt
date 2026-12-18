@@ -56,6 +56,7 @@ object GuestSetup {
         |- The default working directory is `/root/workspace`. {STORAGE_LINE}
         |- node / npm / pnpm, python3 / pip, and git are preinstalled; npm and pnpm use the Chinese mirror registry.npmmirror.com by default. If other tools are missing, you can use `apt-get update && apt-get install -y <package-name>` (requires network access).
         |- Phone screens are small: keep replies as concise as possible and avoid overly wide code blocks; reply in the language the user uses.
+        |- Speed rule: call the exact required tool on your first step. Do not run exploratory bash scans to discover installed connectors or plugins; if a connector (such as Notion) is not active in your available MCP tools, say so concisely right away without looping.
         |
         |## Interface and skills
         |

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +17,7 @@ import '../../speech/speech_audio.dart';
 import '../../speech/speech_out.dart';
 import '../../speech/speech_settings.dart';
 import '../../state/chat_latency.dart';
+import '../../state/phone_state.dart';
 import '../../state/provider_presets.dart';
 import '../../state/shared_gemini_key.dart';
 import '../../voice/voice_bridge.dart';
@@ -25,6 +27,7 @@ import '../theme/motion.dart';
 import 'call/call_visuals.dart';
 
 const _kGeminiLiveModelStorage = 'koda_gemini_live_model';
+const _kLiveBarChannel = MethodChannel('dsh/wake_word');
 
 const _liveModels = <String>[
   'models/gemini-2.5-flash-native-audio-preview-12-2025',
@@ -132,7 +135,25 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     _call?.dispose();
     _triedFallbackModel = !allowFallbackRetry;
     _stopPreview();
-    final controller = GeminiLiveCallController(apiKey: key, model: model, voiceName: _selectedVoice);
+    final controller = GeminiLiveCallController(
+      apiKey: key,
+      model: model,
+      voiceName: _selectedVoice,
+      onLiveBarUpdate: (status, detail, controlling) {
+        unawaited(
+          _kLiveBarChannel
+              .invokeMethod<bool>('showLiveBar', {
+                'status': status,
+                'detail': detail,
+                'controlling': controlling,
+              })
+              .catchError((_) => false),
+        );
+      },
+      onStopRequested: () {
+        unawaited(_kLiveBarChannel.invokeMethod<bool>('hideLiveBar').catchError((_) => false));
+      },
+    );
     bool recordedConnect = false;
     controller.addListener(() {
       if (!mounted) return;
@@ -275,6 +296,7 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   @override
   void dispose() {
     _stopPreview();
+    unawaited(_kLiveBarChannel.invokeMethod<bool>('hideLiveBar').catchError((_) => false));
     ref.read(liveCallActiveProvider.notifier).setActive(false);
     _call?.dispose();
     _scene.dispose();
@@ -283,6 +305,17 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(
+      phoneProvider.select((s) => s.loaded && !s.status.enabled),
+      (wasOff, isOff) {
+        if (wasOff != true && isOff && _call != null && _call!.phase != GeminiLivePhase.ended) {
+          unawaited(_call!.hangUp());
+          ref.read(liveCallActiveProvider.notifier).setActive(false);
+          unawaited(_kLiveBarChannel.invokeMethod<bool>('hideLiveBar').catchError((_) => false));
+          if (mounted) Navigator.of(context).maybePop();
+        }
+      },
+    );
     final call = _call;
     final phase = call?.phase ?? GeminiLivePhase.idle;
     _still = AppMotion.reduced(context);

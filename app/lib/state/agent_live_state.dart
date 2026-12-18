@@ -16,9 +16,19 @@ import 'connection_state.dart';
 final agentLiveProvider = FutureProvider.autoDispose<List<AgentLiveSession>>((ref) async {
   final connection = ref.watch(activeConnectionProvider).value;
   if (connection == null || !connection.client.canReachAgentBackends) return const [];
-  // A turn starting or ending here changes a row.
-  ref.watch(agentChatProvider.select((v) => (v.session?.key, v.running)));
-  return (await connection.client.agentBackends(only: const [])).live;
+  // Re-poll while an external agent run is opening, active, or live on Host so
+  // background indicators, floating pet, and dynamic bar track the whole run
+  // and clear promptly when finished or failed.
+  final active = ref.watch(
+    agentChatProvider.select((v) => v.running || v.opening || v.pending != null),
+  );
+  ref.watch(agentChatProvider.select((v) => v.session?.key));
+  final snapshot = await connection.client.agentBackends(only: const []);
+  if (active || snapshot.live.any((s) => s.status == 'running' || s.status == 'requires-action')) {
+    final timer = Timer(const Duration(seconds: 3), () => ref.invalidateSelf());
+    ref.onDispose(timer.cancel);
+  }
+  return snapshot.live;
 });
 
 /// The Host's own limits on sessions; null where it has none to set (an

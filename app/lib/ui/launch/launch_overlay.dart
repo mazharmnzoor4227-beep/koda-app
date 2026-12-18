@@ -21,6 +21,7 @@ import '../../launch/launch_state.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
+import '../shell/panda_mark.dart';
 import '../theme/theme.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
@@ -477,9 +478,9 @@ class CustomLaunchView extends StatelessWidget {
 
 /// KODA's own intro: the panda walks in from the left with its real walk
 /// cycle, stops in the centre sitting facing front, and KODA fades in below.
-/// Minimalist dark-mode KODA intro (`<1.5s`): crisp centered panda mark,
-/// subtle ambient halo, and clean typographic wordmark lockup. Tap anywhere
-/// to skip; [reduceMotion] / Fast Mode skips directly to the app.
+/// Minimalist dark-mode KODA intro (~1.25s): crisp vector panda mark,
+/// subtle ambient radial bloom, and clean typographic wordmark lockup.
+/// Tap anywhere to skip; reduced motion / Fast Mode skips directly.
 class _KodaIntro extends StatelessWidget {
   const _KodaIntro({super.key, required this.animation});
 
@@ -493,84 +494,121 @@ class _KodaIntro extends StatelessWidget {
       animation: animation,
       builder: (context, _) {
         final t = animation.value;
-        final markIn = Curves.easeOutCubic.transform((t / 0.44).clamp(0.0, 1.0));
-        final wordIn = Curves.easeOutCubic.transform(((t - 0.20) / 0.48).clamp(0.0, 1.0));
-        final scale = 0.90 + 0.10 * markIn;
+        final markIn = Curves.easeOutCubic.transform((t / 0.42).clamp(0.0, 1.0));
+        final wordIn = Curves.easeOutCubic.transform(((t - 0.18) / 0.44).clamp(0.0, 1.0));
+        final halo = Curves.easeOutCubic.transform((t / 0.72).clamp(0.0, 1.0));
+        final scale = 0.88 + 0.12 * markIn;
         final markShift = 10.0 * (1.0 - markIn);
         final wordShift = 8.0 * (1.0 - wordIn);
 
         return DecoratedBox(
           decoration: const BoxDecoration(
-            color: Color(0xFF090B10),
+            color: Color(0xFF07090E),
             gradient: RadialGradient(
               center: Alignment(0, -0.06),
-              radius: 0.72,
-              colors: [Color(0xFF141B29), Color(0xFF090B10)],
+              radius: 0.78,
+              colors: [Color(0xFF121A2B), Color(0xFF07090E)],
             ),
           ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          child: SafeArea(
+            child: Stack(
               children: [
-                Transform.translate(
-                  offset: Offset(0, markShift),
-                  child: Transform.scale(
-                    scale: scale,
-                    child: Opacity(
-                      opacity: markIn,
-                      child: Container(
-                        width: 104,
-                        height: 104,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF111622),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(color: const Color(0x1FFFFFFF)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x55000000),
-                              blurRadius: 28,
-                              offset: Offset(0, 12),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 148,
+                        height: 148,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Opacity(
+                              opacity: 0.55 * halo,
+                              child: Container(
+                                width: 136,
+                                height: 136,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      Color(0x3D4D6BFE),
+                                      Color(0x1438BDF8),
+                                      Color(0x0007090E),
+                                    ],
+                                    stops: [0.0, 0.55, 1.0],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Transform.translate(
+                              offset: Offset(0, markShift),
+                              child: Transform.scale(
+                                scale: scale,
+                                child: Opacity(
+                                  opacity: markIn,
+                                  child: const PandaMark(size: 88),
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                        child: Image.asset(
-                          'assets/whale/panda.png',
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.none,
+                      ),
+                      const SizedBox(height: 10),
+                      Transform.translate(
+                        offset: Offset(0, wordShift),
+                        child: Opacity(
+                          opacity: wordIn,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(left: 10),
+                                child: Text(
+                                  'KODA',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Color(0xFFF8FAFC),
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 10,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                width: 32 * wordIn,
+                                height: 2,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF4D6BFE), Color(0xFF38BDF8)],
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 22),
-                Transform.translate(
-                  offset: Offset(0, wordShift),
-                  child: Opacity(
-                    opacity: wordIn,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'KODA',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 11,
-                          ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 28,
+                  child: Center(
+                    child: Opacity(
+                      opacity: 0.42 * wordIn,
+                      child: const Text(
+                        'Tap anywhere to skip',
+                        style: TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.4,
                         ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: 28 * wordIn,
-                          height: 1.5,
-                          decoration: BoxDecoration(
-                            color: const Color(0x6694A3B8),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

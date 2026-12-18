@@ -180,9 +180,9 @@ class PetPackTest {
         // physical px per art px, 22/30/40 dp over a 49 px body, the three sizes at least one apart.
         val expected = mapOf(
             2.0f to listOf(1, 2, 3),
-            2.625f to listOf(1, 2, 3),
-            2.75f to listOf(1, 2, 3),
-            3.0f to listOf(1, 2, 3),
+            2.625f to listOf(2, 3, 4),
+            2.75f to listOf(2, 3, 4),
+            3.0f to listOf(2, 3, 4),
             3.5f to listOf(2, 3, 4),
         )
         for ((density, ks) in expected) {
@@ -196,13 +196,13 @@ class PetPackTest {
                   "box": {"x": 12, "y": 26, "w": 36, "h": 24}, "frames": [{"i": 0, "ms": 50}]}}}""",
         )
         assertFalse(hiRes.crisp)
-        assertEquals(4f, hiRes.screenScale(PetSize.MEDIUM, 2.625f))
+        assertEquals(5f, hiRes.screenScale(PetSize.MEDIUM, 2.625f))
         // A smooth (non-pixel-art) pack draws at the target body height instead.
         val smooth = PetPack.parse(json.replace("\"pixelArt\": true", "\"pixelArt\": false"))
-        assertEquals(30 * 2.625f / 49, smooth.screenScale(PetSize.MEDIUM, 2.625f), 1e-4f)
-        assertEquals(22f, PetSize.SMALL.dp)
-        assertEquals(30f, PetSize.MEDIUM.dp)
-        assertEquals(40f, PetSize.LARGE.dp)
+        assertEquals(44 * 2.625f / 49, smooth.screenScale(PetSize.MEDIUM, 2.625f), 1e-4f)
+        assertEquals(32f, PetSize.SMALL.dp)
+        assertEquals(44f, PetSize.MEDIUM.dp)
+        assertEquals(58f, PetSize.LARGE.dp)
         assertEquals(PetSize.MEDIUM, PetSize.fromName(null))
         assertEquals(PetSize.LARGE, PetSize.fromName("large"))
         assertEquals(PetSize.SMALL, PetSize.fromName("small"))
@@ -215,17 +215,17 @@ class PetPackTest {
         val expected = mapOf(
             "whale-girl" to mapOf(
                 2.0f to listOf(1, 2, 3),
-                2.625f to listOf(1, 2, 3),
-                2.75f to listOf(1, 2, 3),
-                3.0f to listOf(1, 2, 3),
+                2.625f to listOf(2, 3, 4),
+                2.75f to listOf(2, 3, 4),
+                3.0f to listOf(2, 3, 4),
                 3.5f to listOf(2, 3, 4),
             ),
             "deepy-whale" to mapOf(
-                2.0f to listOf(2, 3, 4),
-                2.625f to listOf(3, 4, 5),
-                2.75f to listOf(3, 4, 5),
-                3.0f to listOf(3, 4, 5),
-                3.5f to listOf(4, 5, 6),
+                2.0f to listOf(3, 4, 5),
+                2.625f to listOf(4, 5, 7),
+                2.75f to listOf(4, 6, 7),
+                3.0f to listOf(4, 6, 8),
+                3.5f to listOf(5, 7, 9),
             ),
         )
         for ((id, byDensity) in expected) {

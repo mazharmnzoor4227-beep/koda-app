@@ -321,7 +321,7 @@ class WakeWordController extends Notifier<WakeWordState> {
       return;
     }
 
-    state = state.copyWith(starting: false, enabled: true);
+    state = state.copyWith(starting: true, enabled: true);
     final started = await _startListening();
     if (!ref.mounted) return;
     try {
@@ -528,15 +528,22 @@ class WakeWordController extends Notifier<WakeWordState> {
     if (!await targetDir.exists()) {
       await targetDir.create(recursive: true);
     }
+    const stampVersion = 'kws-zipformer-gigaspeech-3.3M-nonmobile-v2';
+    final stampFile = File('${targetDir.path}/.model_stamp');
+    final stampMatches = await stampFile.exists() && (await stampFile.readAsString()).trim() == stampVersion;
     for (final name in _kWakeAssetFiles) {
       final outFile = File('${targetDir.path}/$name');
       final data = await rootBundle.load('assets/speech/kws/$name');
       final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      // Re-write if missing or size changed (e.g., keywords.txt updated in an app upgrade).
-      if (!await outFile.exists() || await outFile.length() != bytes.length) {
+      // Re-write if missing, size changed, or bundle model version updated.
+      if (!stampMatches || !await outFile.exists() || await outFile.length() != bytes.length) {
         await outFile.writeAsBytes(bytes, flush: true);
       }
     }
+    if (!stampMatches) {
+      await stampFile.writeAsString(stampVersion, flush: true);
+    }
+    _modelDir = targetDir.path;
     return targetDir.path;
   }
 
@@ -826,6 +833,14 @@ void _kwsIsolateEntry(Map<String, Object?> init) {
     sherpa.initBindings();
     spotter = createSpotter(threshold);
     stream = spotter.createStream();
+    // Warm up and verify the ONNX execution graph with a short silent buffer before reporting ready.
+    final warmUp = Float32List(4800);
+    stream.acceptWaveform(samples: warmUp, sampleRate: 16000);
+    while (spotter.isReady(stream)) {
+      spotter.decode(stream);
+      spotter.getResult(stream);
+    }
+    spotter.reset(stream);
   } catch (e, st) {
     replyPort.send({'type': 'error', 'message': 'Could not load KWS model: $e\n$st'});
     cmdPort.close();

@@ -1,23 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed-icon (Android 13+) layer: KODA panda silhouette centered inside the 108dp adaptive safe zone. -->
+<!-- Adaptive monochrome panda icon (Android 13+ themed icons), matching ic_stat_dsh geometry
+     centered inside the 108dp canvas's 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:translateX="18"
-        android:translateY="18"
-        android:scaleX="3"
-        android:scaleY="3">
+        android:translateX="22.2"
+        android:translateY="22.5"
+        android:scaleX="2.65"
+        android:scaleY="2.65">
         <path
-            android:fillColor="#FFFFFFFF"
+            android:fillColor="#FF000000"
             android:fillType="evenOdd"
-            android:pathData="M6.2,3.0 A3.1,3.1 0 1,0 6.2,9.2 A3.1,3.1 0 1,0 6.2,3.0 Z
-                              M17.8,3.0 A3.1,3.1 0 1,0 17.8,9.2 A3.1,3.1 0 1,0 17.8,3.0 Z
-                              M12.0,6.6 A8.2,6.8 0 1,0 12.0,20.2 A8.2,6.8 0 1,0 12.0,6.6 Z
-                              M8.7,10.2 A1.9,2.3 0 1,0 8.7,14.8 A1.9,2.3 0 1,0 8.7,10.2 Z
-                              M15.3,10.2 A1.9,2.3 0 1,0 15.3,14.8 A1.9,2.3 0 1,0 15.3,10.2 Z
-                              M10.4,15.6 Q12.0,15.0 13.6,15.6 Q13.0,17.2 12.0,17.2 Q11.0,17.2 10.4,15.6 Z" />
+            android:pathData="M8.637,7.357 A8.6,7 0 0,1 15.363,7.357 A3.25,3.25 0 1,1 18.722,9.434 A8.6,7 0 1,1 5.278,9.434 A3.25,3.25 0 1,1 8.637,7.357 Z
+                              M6.449,12.232 A2.05,2.7 22 1,1 10.251,13.768 A2.05,2.7 22 1,1 6.449,12.232 Z
+                              M13.749,13.768 A2.05,2.7 -22 1,1 17.551,12.232 A2.05,2.7 -22 1,1 13.749,13.768 Z
+                              M7.8,12.5 A0.85,0.85 0 1,1 9.5,12.5 A0.85,0.85 0 1,1 7.8,12.5 Z
+                              M14.5,12.5 A0.85,0.85 0 1,1 16.2,12.5 A0.85,0.85 0 1,1 14.5,12.5 Z
+                              M10.55,16.05 A1.45,0.95 0 1,1 13.45,16.05 A1.45,0.95 0 1,1 10.55,16.05 Z" />
     </group>
 </vector>

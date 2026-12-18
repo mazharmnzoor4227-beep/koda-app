@@ -12,9 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dsh_app/companion/companion_voice_source.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/performance/performance_policy.dart';
+import 'package:dsh_app/pets/pet_prefs.dart';
+import 'package:dsh_app/pets/pet_state.dart';
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/speech/call/gemini_live_call.dart';
 import 'package:dsh_app/state/chat_latency.dart';
+import 'package:dsh_app/state/connector_status_cache.dart';
 import 'package:dsh_app/state/fast_cloud_chat.dart';
 import 'package:dsh_app/state/provider_presets.dart';
 import 'package:dsh_app/state/turn_failure_text.dart';
@@ -370,6 +373,59 @@ void main() {
       expect(kGeminiPresetVoices.map((v) => v.id).toList(), expected);
       final companionGemini = companionVoicePreset('gemini').voices.map((v) => v.id).toList();
       expect(companionGemini, containsAll(expected));
+    });
+  });
+
+  group('KODA 2.5.0 Bug Hunter fixes', () {
+    test('KWS encoder ONNX binary is the verified non-mobile export (>4.5MB)', () {
+      final enc = File('assets/speech/kws/encoder.int8.onnx');
+      expect(enc.existsSync(), isTrue);
+      expect(enc.lengthSync(), greaterThan(4500000));
+    });
+
+    test('notification smallIcon and monochrome icon use non-overlapping panda contour without whales', () {
+      final stat = File('android/app/src/main/res/drawable/ic_stat_dsh.xml').readAsStringSync();
+      final mono = File('android/app/src/main/res/drawable/ic_launcher_monochrome.xml').readAsStringSync();
+      expect(stat, contains('M8.637,7.357'));
+      expect(mono, contains('M8.637,7.357'));
+      expect(builtInPets, isNot(contains('whale-girl')));
+      expect(PetSize.small.bodyHeight, 32);
+      expect(PetSize.medium.bodyHeight, 44);
+      expect(PetSize.large.bodyHeight, 58);
+
+      final arb = File('lib/l10n/app_en.arb').readAsStringSync();
+      final map = jsonDecode(arb) as Map<String, Object?>;
+      for (final entry in map.entries) {
+        if (entry.key.startsWith('@')) continue;
+        expect('${entry.value}'.toLowerCase(), isNot(contains('whale')), reason: 'Whale leaked in ${entry.key}');
+      }
+    });
+
+    test('ConnectorStatusCache detects Notion queries and inspects status cleanly without blocking', () {
+      expect(ConnectorStatusCache.matchConnectorQuery('Check my Notion workspace'), 'notion');
+      expect(ConnectorStatusCache.matchConnectorQuery('How are my connectors doing?'), 'all');
+      expect(ConnectorStatusCache.matchConnectorQuery('What is the capital of France?'), isNull);
+
+      final offlineSnap = ConnectorCheckSnapshot(
+        checkedAt: DateTime.now(),
+        engineConnected: false,
+        installedBundles: const [],
+        accounts: const [],
+        mcpServers: const [],
+        customMcp: const [],
+        hostMcp: const [],
+        elapsedMs: 4,
+      );
+      final notionStatus = ConnectorStatusCache.inspectTarget(offlineSnap, 'notion');
+      expect(notionStatus.installed, isFalse);
+      expect(notionStatus.signedIn, isFalse);
+      expect(notionStatus.summary, contains('Notion'));
+    });
+
+    test('promptNeedsEngineTools routes simple coding explanations fast while keeping tool requests on engine', () {
+      expect(promptNeedsEngineTools('Explain how Python asyncio works'), isFalse);
+      expect(promptNeedsEngineTools('Send message on WhatsApp to Muzaffar'), isTrue);
+      expect(promptNeedsEngineTools('python script.py'), isTrue);
     });
   });
 }

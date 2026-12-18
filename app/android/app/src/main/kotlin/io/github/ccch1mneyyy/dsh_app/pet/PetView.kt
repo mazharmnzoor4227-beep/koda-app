@@ -141,6 +141,15 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
             invalidate()
         }
 
+    /** Smooth visual scale factor: smaller while idle, full size when work runs. */
+    var workScale = 1f
+        set(value) {
+            val clamped = value.coerceIn(0.65f, 1.0f)
+            if (clamped == field) return
+            field = clamped
+            invalidate()
+        }
+
     fun setSprites(loaded: PetSprites.Loaded?) {
         sprites = loaded
         paint.isFilterBitmap = loaded?.pack?.crisp == false
@@ -223,10 +232,14 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         val from = fromAnim
         val t = (SystemClock.uptimeMillis() - fadeStart).toFloat() / BLEND_MS
         val leaning = lean != 0f
-        if (leaning) {
+        val scaling = workScale != 1f
+        if (leaning || scaling) {
             val rest = s.frames.rest
+            val px = (rest.left + rest.right) / 2f - frame.left
+            val py = (rest.bottom - frame.top).toFloat()
             canvas.save()
-            canvas.rotate(lean, (rest.left + rest.right) / 2f - frame.left, (rest.bottom - frame.top).toFloat())
+            if (leaning) canvas.rotate(lean, px, py)
+            if (scaling) canvas.scale(workScale, workScale, px, py)
         }
         if (from != null && t < 1f && s.sheet(from) != null) {
             // Old × (1 − t) plus new × t in one layer: a true crossfade, the body never goes see-through.
@@ -247,7 +260,7 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
             }
             drawCell(canvas, s, a, cell, paint)
         }
-        if (leaning) canvas.restore()
+        if (leaning || scaling) canvas.restore()
     }
 
     private fun drawCell(canvas: Canvas, s: PetSprites.Loaded, a: PetAnimation, cell: Int, paint: Paint) {

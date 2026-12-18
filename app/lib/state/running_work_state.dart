@@ -67,7 +67,15 @@ final runningWorkProvider = Provider.autoDispose<List<RunningWork>>((ref) {
   final live = ref.watch(agentLiveProvider).value ?? const [];
   final chat = ref.watch(
     agentChatProvider.select(
-      (v) => (backendId: v.backendId, sessionId: v.sessionId, running: v.running, title: v.title ?? '', cwd: v.cwd ?? ''),
+      (v) => (
+        backendId: v.backendId,
+        sessionId: v.sessionId,
+        opening: v.opening,
+        hasPending: v.pending != null,
+        running: v.running,
+        title: v.title ?? '',
+        cwd: v.cwd ?? '',
+      ),
     ),
   );
   final sessions = ref.watch(sessionsProvider).value ?? const [];
@@ -91,14 +99,16 @@ final runningWorkProvider = Provider.autoDispose<List<RunningWork>>((ref) {
       ),
     );
   }
-  // The agent chat in front of the person, before the Host list says so.
-  if (chat.running && chat.backendId.isNotEmpty && chat.sessionId != null) {
+  // Include the active external agent chat immediately while opening, pending,
+  // or running, even before Host assigns a sessionId or updates its live list.
+  if ((chat.running || chat.opening || chat.hasPending) && chat.backendId.isNotEmpty) {
+    final activeId = chat.sessionId ?? 'pending:${chat.backendId}';
     add(
       RunningWork(
         backendId: chat.backendId,
-        sessionId: chat.sessionId!,
+        sessionId: activeId,
         label: known[chat.backendId] ?? chat.backendId,
-        title: chat.title,
+        title: chat.title.isNotEmpty ? chat.title : (chat.opening ? 'Connecting…' : ''),
         needsAction: false,
         cwd: chat.cwd,
       ),

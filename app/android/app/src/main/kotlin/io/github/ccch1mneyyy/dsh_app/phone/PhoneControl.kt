@@ -396,8 +396,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             override fun existingReplayDriver(owner: PhoneTasks.Owner, app: PhoneAppIdentity): PhoneDriver? =
                 background.existingReplayDriver(owner, app) { task.isCurrent(owner) }
                     ?.let { observations.bind(it, owner) }
-            // She is talking with the person right now: put the system page in front of them.
-            override fun notifyFix(kind: String) = notifyFixFor(task, kind, open = companion() && kind == "a11y")
+            // During voice/live-call phone control, post a non-disruptive notice instead of hijacking focus over target apps.
+            override fun notifyFix(kind: String) = notifyFixFor(task, kind, open = companion() && kind == "a11y" && !isVoiceSession)
         }
         task.addListener { state -> onSessionTask(task, state) }
         return PhoneCore(env, task, log, core.worker, skillTrace = skillTrace,
@@ -574,6 +574,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         if (!enabled) {
             // l10n:keep agent stop reason
             sessions.stopAll("手机操控已关闭")
+            prompts.clearAllPending()
             retireSkills()
             stopBridge(stopTransport = false)
             runCatching {

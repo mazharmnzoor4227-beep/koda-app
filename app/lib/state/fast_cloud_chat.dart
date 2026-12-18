@@ -110,25 +110,48 @@ Future<FastChatRoute?> resolveFastCloudRoute({
 bool promptNeedsEngineTools(String text) {
   final lower = text.trim().toLowerCase();
   if (lower.isEmpty || lower.startsWith('/')) return true;
+  if (RegExp(
+    r'(/sdcard/|~/|/root/|\b(?:whatsapp|youtube|tiktok|instagram|facebook|twitter)\b|\b(?:git|npm|flutter|python3?|pip3?|bash)\s+(?:status|commit|push|pull|diff|log|branch|checkout|install|run|test|build|analyze|exec|-[a-z]|\S+\.(?:py|js|ts|sh|dart)\b)|\b(?:terminal|apt-get)\s)',
+  ).hasMatch(lower)) {
+    return true;
+  }
   return RegExp(
-    r'\b(open|launch|kholo|khol|whatsapp|youtube|torch|flashlight|wifi|bluetooth|brightness|screenshot|alarm|timer|call|phone|screen|file|folder|terminal|bash|git|npm|flutter|python|node|code|edit|run|script|install)\b',
+    r'\b(open|launch|kholo|khol|take screenshot|screenshot|flashlight|torch|toggle wifi|turn on|turn off|read file|write file|edit file|run script|send message|call )\b',
   ).hasMatch(lower);
 }
 
 @immutable
 class FastCloudChatState {
-  const FastCloudChatState({this.messages = const [], this.running = false, this.queuedForEngine});
+  const FastCloudChatState({
+    this.messages = const [],
+    this.running = false,
+    this.queuedForEngine,
+    this.statusLabel,
+    this.startedAt,
+  });
 
   final List<FastChatMessage> messages;
   final bool running;
   final String? queuedForEngine;
+  final String? statusLabel;
+  final DateTime? startedAt;
 
-  FastCloudChatState copyWith({List<FastChatMessage>? messages, bool? running, String? queuedForEngine, bool clearQueued = false}) =>
-      FastCloudChatState(
-        messages: messages ?? this.messages,
-        running: running ?? this.running,
-        queuedForEngine: clearQueued ? null : queuedForEngine ?? this.queuedForEngine,
-      );
+  FastCloudChatState copyWith({
+    List<FastChatMessage>? messages,
+    bool? running,
+    String? queuedForEngine,
+    bool clearQueued = false,
+    String? statusLabel,
+    bool clearStatus = false,
+    DateTime? startedAt,
+    bool clearStartedAt = false,
+  }) => FastCloudChatState(
+    messages: messages ?? this.messages,
+    running: running ?? this.running,
+    queuedForEngine: clearQueued ? null : queuedForEngine ?? this.queuedForEngine,
+    statusLabel: clearStatus ? null : statusLabel ?? this.statusLabel,
+    startedAt: clearStartedAt ? null : startedAt ?? this.startedAt,
+  );
 }
 
 class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
@@ -149,13 +172,37 @@ class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
     state = const FastCloudChatState();
   }
 
-  void queueForEngine(String text) {
-    state = state.copyWith(queuedForEngine: text);
+  void setStatus(String? label) {
+    state = label == null
+        ? state.copyWith(clearStatus: true)
+        : state.copyWith(statusLabel: label, startedAt: state.startedAt ?? DateTime.now());
+  }
+
+  void addInstantPair(String userText, String replyText, {String? modelLabel}) {
+    final run = ++_seq;
+    state = state.copyWith(
+      running: false,
+      clearStatus: true,
+      clearStartedAt: true,
+      messages: [
+        ...state.messages,
+        FastChatMessage(id: 'fast-u-$run', isUser: true, text: userText),
+        FastChatMessage(id: 'fast-a-$run', isUser: false, text: replyText, modelLabel: modelLabel ?? 'KODA · Fast Check'),
+      ],
+    );
+  }
+
+  void queueForEngine(String text, {String? statusLabel}) {
+    state = state.copyWith(
+      queuedForEngine: text,
+      statusLabel: statusLabel ?? 'Waiting for local engine…',
+      startedAt: DateTime.now(),
+    );
   }
 
   String? takeQueuedForEngine() {
     final text = state.queuedForEngine;
-    if (text != null) state = state.copyWith(clearQueued: true);
+    if (text != null) state = state.copyWith(clearQueued: true, clearStatus: true, clearStartedAt: true);
     return text;
   }
 
@@ -193,6 +240,8 @@ class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
     ];
     state = state.copyWith(
       running: true,
+      statusLabel: 'Connecting ${route.label}…',
+      startedAt: DateTime.now(),
       messages: [
         ...state.messages,
         FastChatMessage(id: userId, isUser: true, text: trimmed),
@@ -270,7 +319,7 @@ class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
       ref.read(chatLatencyProvider.notifier).commit(sw);
       final finalText = acc.toString().trim();
       _updateBot(botId, finalText.isEmpty ? 'No reply received.' : finalText, streaming: false);
-      state = state.copyWith(running: false);
+      state = state.copyWith(running: false, clearStatus: true, clearStartedAt: true);
       return true;
     } catch (e) {
       if (ref.mounted && run == _seq) {
@@ -295,6 +344,8 @@ class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
     if (run != _seq) return;
     state = state.copyWith(
       running: false,
+      clearStatus: true,
+      clearStartedAt: true,
       messages: [
         for (final m in state.messages)
           m.id == botId ? m.copyWith(streaming: false, error: error, text: error) : m,

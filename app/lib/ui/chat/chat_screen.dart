@@ -35,6 +35,7 @@ import '../../state/provider_keys.dart';
 import '../../state/commands_state.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/composer_insert.dart';
+import '../../state/connector_status_cache.dart';
 import '../../state/phone_skill_use.dart';
 import '../../state/composer_quote.dart';
 import '../../state/connection_state.dart';
@@ -721,23 +722,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         setups.settled(host, sessionId, preset: preset);
         if (!current()) return false;
       }
-      if (owed.permission case final permission?) {
-        final CommandResult result;
-        try {
-          result = await client.setPermissionPreset(sessionId, permission);
-        } finally {
-          container.invalidate(permissionStateProvider(sessionId));
-        }
-        if (!result.success) throw DshRemoteException('permission', result.text ?? permission);
-        setups.settled(host, sessionId, permission: permission);
-        if (!current()) return false;
-      }
-      if (owed.model case final model?) {
-        // setModel says itself what went wrong.
-        if (!await ref.read(chatProvider(sessionId).notifier).setModel(model)) return false;
-        setups.settled(host, sessionId, model: model);
-        if (!current()) return false;
-      }
+      final results = await Future.wait<bool>([
+        if (owed.permission case final permission?)
+          () async {
+            final CommandResult result;
+            try {
+              result = await client.setPermissionPreset(sessionId, permission);
+            } finally {
+              container.invalidate(permissionStateProvider(sessionId));
+            }
+            if (!result.success) throw DshRemoteException('permission', result.text ?? permission);
+            setups.settled(host, sessionId, permission: permission);
+            return true;
+          }(),
+        if (owed.model case final model?)
+          () async {
+            if (!await ref.read(chatProvider(sessionId).notifier).setModel(model)) return false;
+            setups.settled(host, sessionId, model: model);
+            return true;
+          }(),
+      ]);
+      if (results.contains(false) || !current()) return false;
       return true;
     } catch (e) {
       // The session exists by now, so the new-chat error slot is gone: say it
@@ -801,6 +806,56 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         }
         return;
       }
+    }
+
+    // Fast path for New Chat simple prompts & parallel connector checks (e.g. Notion)
+    // so simple questions answer in seconds instead of waiting on PRoot agent tool loops.
+    final activeHost = ref.read(activeHostProvider);
+    final currentSession = ref.read(currentSessionProvider);
+    final isSlash = drafts.isEmpty && quote == null && generate == null && parseSlashInput(text) != null;
+    if (activeHost.isLocal &&
+        currentSession == null &&
+        drafts.isEmpty &&
+        generate == null &&
+        !isSlash &&
+        mode == SendMode.now) {
+      final connectorTarget = ConnectorStatusCache.matchConnectorQuery(text);
+      if (connectorTarget != null) {
+        final fast = ref.read(fastCloudChatProvider.notifier);
+        fast.setStatus('Checking $connectorTarget connector in parallel…');
+        _input.clear();
+        _saveDraft();
+        if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
+        Feel.cue(Cue.send);
+        final snap = await ref.read(connectorStatusCheckProvider)();
+        if (!mounted) return;
+        final status = ConnectorStatusCache.inspectTarget(snap, connectorTarget);
+        if (!status.signedIn || !status.enabled || !status.installed) {
+          fast.addInstantPair(text, status.summary);
+          return;
+        }
+        // Connector IS connected & signed in: proceed into DSH engine with parallel setup below.
+        fast.clear();
+        _input.text = text;
+      } else if (!promptNeedsEngineTools(text)) {
+        final route = await resolveFastCloudRoute(
+          vault: ref.read(providerKeyVaultProvider),
+          settings: ref.read(settingsProvider),
+        );
+        if (!mounted) return;
+        if (route != null) {
+          _input.clear();
+          _saveDraft();
+          if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
+          Feel.cue(Cue.send);
+          unawaited(ref.read(fastCloudChatProvider.notifier).send(text));
+          return;
+        }
+      }
+    }
+
+    if (ref.read(fastCloudChatProvider).messages.isNotEmpty) {
+      ref.read(fastCloudChatProvider.notifier).clear();
     }
 
     final sessionId = await _ensureSession(isCurrent: ownsDraft);
@@ -898,6 +953,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     unawaited(EngineControl.ensureStarted(ProviderScope.containerOf(context)));
     final quote = ref.read(composerQuoteProvider)[_draftKey];
     final text = quote == null ? typed : withQuote(quote, typed);
+    final connectorTarget = ConnectorStatusCache.matchConnectorQuery(text);
+    if (connectorTarget != null) {
+      final fast = ref.read(fastCloudChatProvider.notifier);
+      _input.clear();
+      _saveDraft();
+      if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
+      Feel.cue(Cue.send);
+      fast.setStatus('Checking $connectorTarget connector in parallel…');
+      final snap = await ref.read(connectorStatusCheckProvider)();
+      if (!mounted) return;
+      final status = ConnectorStatusCache.inspectTarget(snap, connectorTarget);
+      fast.addInstantPair(text, status.summary);
+      return;
+    }
     if (!promptNeedsEngineTools(text)) {
       final route = await resolveFastCloudRoute(
         vault: ref.read(providerKeyVaultProvider),
@@ -913,7 +982,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         return;
       }
     }
-    ref.read(fastCloudChatProvider.notifier).queueForEngine(text);
+    ref.read(fastCloudChatProvider.notifier).queueForEngine(
+      text,
+      statusLabel: 'Starting local engine for tools…',
+    );
     _input.clear();
     _saveDraft();
     if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
@@ -2128,7 +2200,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 aside: typing,
                 body: sessionId == null &&
                         (ref.watch(fastCloudChatProvider).messages.isNotEmpty ||
-                            ref.watch(fastCloudChatProvider).queuedForEngine != null)
+                            ref.watch(fastCloudChatProvider).queuedForEngine != null ||
+                            ref.watch(fastCloudChatProvider).statusLabel != null)
                     ? _FastCloudChatView(
                         topInset: headerHeight,
                         bottomInset: ChatLayout.overlap,
@@ -2896,6 +2969,11 @@ class _FastCloudChatView extends ConsumerWidget {
             ],
           ),
         ),
+        if (fast.statusLabel != null || fast.queuedForEngine != null || fast.running)
+          _LiveFastProgressRow(
+            label: fast.statusLabel ?? (fast.queuedForEngine != null ? 'Waiting for local engine…' : 'Thinking…'),
+            startedAt: fast.startedAt,
+          ),
         if (fast.queuedForEngine != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -2948,6 +3026,58 @@ class _FastCloudChatView extends ConsumerWidget {
                   ),
           ),
       ],
+    );
+  }
+}
+
+class _LiveFastProgressRow extends StatefulWidget {
+  const _LiveFastProgressRow({required this.label, this.startedAt});
+
+  final String label;
+  final DateTime? startedAt;
+
+  @override
+  State<_LiveFastProgressRow> createState() => _LiveFastProgressRowState();
+}
+
+class _LiveFastProgressRowState extends State<_LiveFastProgressRow> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final elapsed = widget.startedAt == null ? 0 : DateTime.now().difference(widget.startedAt!).inSeconds;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              elapsed > 0 ? '${widget.label} (${elapsed}s)' : widget.label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

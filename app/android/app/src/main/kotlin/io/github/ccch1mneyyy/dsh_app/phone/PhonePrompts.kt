@@ -48,6 +48,38 @@ class PhonePrompts(
 
     fun approveVoiceConfirm(sessionId: String) {
         synchronized(voiceLock) { voiceApproved[sessionId] = SystemClock.elapsedRealtime() + VOICE_CONFIRM_MS }
+        val active = arbiter.current()
+        if (active != null && active.content.sessionId == sessionId) {
+            main.post { active.approveFromVoice() }
+        }
+    }
+
+    fun clearAllPending() {
+        synchronized(voiceLock) {
+            voicePending.clear()
+            voiceApproved.clear()
+        }
+        arbiter.stopAll()
+        clearDisplay()
+    }
+
+    private fun consumeVoiceApproval(sessionId: String, sentence: String, packageName: String?): Boolean {
+        synchronized(voiceLock) {
+            val now = SystemClock.elapsedRealtime()
+            val norm = normalizeVoiceSentence(sentence)
+            val pending = voicePending[sessionId]
+            val approvedUntil = voiceApproved[sessionId] ?: 0L
+            val matched = pending != null && pending.deadlineMs > now && approvedUntil > now && (
+                normalizeVoiceSentence(pending.sentence) == norm ||
+                    (packageName != null && pending.packageName == packageName)
+                )
+            if (matched) {
+                voicePending.remove(sessionId)
+                voiceApproved.remove(sessionId)
+                return true
+            }
+            return false
+        }
     }
 
     private fun normalizeVoiceSentence(s: String): String =
@@ -136,12 +168,11 @@ class PhonePrompts(
         if (Looper.myLooper() == Looper.getMainLooper()) return Decision.UNAVAILABLE
         val taskOwner = request.owner ?: task.activeOwner() ?: return Decision.STOP
         if (!task.isCurrent(taskOwner)) return Decision.STOP
-        // Live call: ask by voice instead of blocking on a card (see above).
-        // Plan-app grants (appPackages) keep the card: one spoken yes must
-        // not approve a list of apps.
         if (isLiveCall(sessionId) && request.appPackages.isEmpty()) {
             if (!enabled() || locked()) return Decision.UNAVAILABLE
-            return voiceConfirm(sessionId!!, request.sentence, request.packageName)
+            if (consumeVoiceApproval(sessionId!!, request.sentence, request.packageName)) {
+                return Decision.ALLOW_ONCE
+            }
         }
         val shown = request.copy(sentence = labelled(sessionId, request.sentence))
         // A plan grant must show every package it will approve, including after the session label.
@@ -149,8 +180,22 @@ class PhonePrompts(
         val ticket = arbiter.begin(null, task,
             PromptContent(PromptKind.NATIVE_CONFIRM, text, shown, sessionId = sessionId), request.timeoutMs.coerceIn(1, 120_000),
             { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return Decision.UNAVAILABLE
+        if (isLiveCall(sessionId)) {
+            runCatching {
+                WakeOverlayBar.show(
+                    app,
+                    "Approval needed — tap Allow or say Yes",
+                    request.sentence.replace('\n', ' ').take(100),
+                    controlling = true,
+                )
+            }
+        }
         schedule(ticket)
         val result = ticket.await()
+        if (result.outcome == PromptOutcome.UNAVAILABLE && isLiveCall(sessionId) && request.appPackages.isEmpty()) {
+            if (!enabled() || locked()) return Decision.UNAVAILABLE
+            return voiceConfirm(sessionId!!, request.sentence, request.packageName)
+        }
         // Revocation/lock is not a user STOP. Reuse the worker interruption path.
         if (result.outcome == PromptOutcome.STOPPED && result.reason != null) throw InterruptedException()
         return when (result.outcome) {
@@ -265,6 +310,11 @@ class PhonePrompts(
             val overlay = PhoneRegistry.overlayGate as? PhonePromptPresenter
             if (overlay != null && show(ticket, PromptSurface.OVERLAY, overlay::showPrompt)) return@onMain
             if (show(ticket, PromptSurface.NOTIFICATION, notifications::showPrompt)) return@onMain
+            // During a live voice call or wake-word task, never launch MainActivity over the foreground app.
+            if (isLiveCall(ticket.content.sessionId)) {
+                ticket.unavailable()
+                return@onMain
+            }
             showApp(ticket)
         }
     }

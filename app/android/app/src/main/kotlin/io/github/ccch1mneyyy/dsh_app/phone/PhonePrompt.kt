@@ -227,6 +227,10 @@ class PromptTicket internal constructor(
     }
 
     fun unavailable() = finish(PromptOutcome.UNAVAILABLE, "unavailable")
+    fun approveFromVoice(): Boolean = synchronized(lock) {
+        val current = presentation ?: return@synchronized false
+        choose(current, PromptChoice.ALLOW_ONCE)
+    }
     fun stop(reason: String = "stale") = revoked.retire(reason)
     internal fun dismiss(p: PromptPresentation): Boolean =
         owns(p) && p.shown && finish(PromptOutcome.DISMISSED, expected = p)

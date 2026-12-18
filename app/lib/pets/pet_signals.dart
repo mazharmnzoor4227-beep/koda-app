@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../feel/feel.dart';
 import '../notify/chat_alerts.dart';
 import '../performance/performance_state.dart';
+import '../state/agent_backend_state.dart';
 import '../state/bots_state.dart' show dsBotSessionFilterProvider;
 import '../state/chat_state.dart';
 import '../state/connection_state.dart';
@@ -22,6 +23,7 @@ import '../state/hosts_state.dart';
 import '../state/notify_state.dart' show FlagController, appForegroundProvider, chatOnScreenProvider;
 import '../state/run_activity.dart';
 import '../state/run_pulse.dart';
+import '../state/running_work_state.dart';
 import '../state/session_attention_state.dart';
 import '../state/slim_mode_state.dart';
 import 'overlay_channel.dart' show petOverlayChannelProvider;
@@ -818,15 +820,71 @@ final petCarryingProvider = NotifierProvider<FlagController, bool>(() => FlagCon
 final petSignalsProvider = Provider<PetSignals>((ref) {
   final rawFocus = ref.watch(petFocusProvider);
   final skipDsBot = ref.watch(dsBotSessionFilterProvider);
+  final activeHost = ref.watch(activeHostProvider);
   final focus = rawFocus != null && skipDsBot(rawFocus.host, rawFocus.sessionId) ? null : rawFocus;
-  final runs = [
+  final runs = <PetRun>[
     for (final r in ref.watch(petRunsProvider))
       if (!skipDsBot(r.host, r.sessionId) && !skipDsBot(r.host, r.root)) r,
   ];
-  final pending = [
+  final pending = <PetPending>[
     for (final p in ref.watch(petPendingProvider))
       if (!skipDsBot(p.host, p.sessionId)) p,
   ];
+  // Mirror active external agents (Antigravity, OpenCode, etc.) into the pet
+  // and dynamic-bar signals so they appear in-app and outside just like main chat.
+  final runningKeys = {for (final r in runs) (r.host, r.sessionId)};
+  final pendingKeys = {for (final p in pending) (p.host, p.sessionId)};
+  final agentChat = ref.watch(
+    agentChatProvider.select(
+      (v) => (
+        backendId: v.backendId,
+        sessionId: v.sessionId,
+        opening: v.opening,
+        hasPending: v.pending != null,
+        running: v.running,
+        title: v.title ?? v.backendId,
+      ),
+    ),
+  );
+  for (final work in ref.watch(runningWorkProvider)) {
+    if (work.backendId == null) continue;
+    final sid = work.sessionId;
+    if (runningKeys.add((activeHost, sid))) {
+      runs.add(
+        PetRun(
+          activeHost,
+          sid,
+          root: sid,
+          title: work.title.isNotEmpty ? work.title : work.label,
+        ),
+      );
+    }
+    if (work.needsAction && pendingKeys.add((activeHost, sid))) {
+      pending.add(
+        PetPending(
+          host: activeHost,
+          sessionId: sid,
+          key: 'agent-action:${work.key}',
+          detail: work.title.isNotEmpty ? work.title : work.label,
+        ),
+      );
+    }
+  }
+  if (focus == null &&
+      (agentChat.running || agentChat.opening || agentChat.hasPending) &&
+      agentChat.backendId.isNotEmpty) {
+    final sid = agentChat.sessionId ?? 'pending:${agentChat.backendId}';
+    if (runningKeys.add((activeHost, sid))) {
+      runs.add(
+        PetRun(
+          activeHost,
+          sid,
+          root: sid,
+          title: agentChat.title,
+        ),
+      );
+    }
+  }
   return PetSignals(
     focus: focus,
     viewed: focus != null && ref.watch(appForegroundProvider) && ref.watch(chatOnScreenProvider),

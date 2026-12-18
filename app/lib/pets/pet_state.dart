@@ -54,9 +54,9 @@ enum PetSize {
   /// drawn size snaps to a whole number of device pixels per art pixel.
   /// [custom] has none of its own: [PetPrefs.bodyHeight] holds it.
   double get bodyHeight => switch (this) {
-    small => 22,
-    medium || custom => 30,
-    large => 40,
+    small => 32,
+    medium || custom => 44,
+    large => 58,
   };
 
   static PetSize fromName(String? name) => values.asNameMap()[name] ?? medium;

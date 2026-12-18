@@ -9,9 +9,9 @@ data class PetFrame(val cell: Int, val ms: Int)
 
 /** The three sizes in 宠物设置, by body height (dp) — the app's PetSize (`pet_state.dart` §2.10). */
 enum class PetSize(val dp: Float) {
-    SMALL(22f),
-    MEDIUM(30f),
-    LARGE(40f);
+    SMALL(32f),
+    MEDIUM(44f),
+    LARGE(58f);
 
     companion object {
         /** The channel's name (`small` / `medium` / `large`); anything else reads as medium. */
@@ -22,7 +22,7 @@ enum class PetSize(val dp: Float) {
         }
 
         /** 宠物设置 › 自定义's range of body height, dp (the app's `PetSize.customMin` / `customMax`). */
-        const val CUSTOM_MIN = 15f
+        const val CUSTOM_MIN = 26f
         const val CUSTOM_MAX = 90f
 
         /** A size key as [PetPush.size] holds it: a preset name, or `custom:<dp>`. */

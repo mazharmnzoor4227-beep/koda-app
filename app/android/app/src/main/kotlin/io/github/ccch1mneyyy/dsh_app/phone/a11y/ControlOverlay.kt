@@ -1267,13 +1267,20 @@ internal class ControlOverlay(private val service: AccessibilityService) : UserG
     /** Called only by the shared main-thread coordinator; no blocking or implicit fallback. */
     override fun showPrompt(presentation: PromptPresentation): (() -> Unit)? {
         val p = presentation
-        if (Looper.myLooper() != Looper.getMainLooper() || !p.live || confirmCard != null || handoffCard != null) return null
+        if (Looper.myLooper() != Looper.getMainLooper() || !p.live) return null
+        if (confirmCard != null || handoffCard != null || sharedPrompt != null) {
+            sharedPrompt?.retire()
+            sharedPrompt = null
+            dismissConfirm()
+            dismissHandoff()
+        }
         val root = FrameLayout(service).apply {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             addView(PhonePromptUi.card(service, p), FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
         showWindow(root)
+        root.visibility = View.VISIBLE
         val layout = params(top = false, keepScreenOn = true)
         place(root, layout, top = false)
         if (!p.live || !add(root, layout)) return null

@@ -31,6 +31,7 @@ import '../../whale_island/whale_island_preview_cache.dart';
 import '../whale_island/whale_island_stage_sheet.dart' show showWhaleIslandStageSheet;
 import '../common/app_dialog.dart';
 import '../settings/stargazer_plaque.dart' show WhaleIslandCoverThumbnail;
+import '../shell/panda_mark.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
@@ -414,7 +415,10 @@ class StarPicture extends StatelessWidget {
               gradient: RadialGradient(colors: [glow, glow.withValues(alpha: 0)], stops: const [0.3, 1]),
             ),
           ),
-          Image.asset(asset, fit: BoxFit.contain, excludeFromSemantics: true),
+          if (asset == StarPromptDialog.asset)
+            Center(child: PandaMark(size: side * 0.72))
+          else
+            Image.asset(asset, fit: BoxFit.contain, excludeFromSemantics: true),
         ],
       ),
     );
