@@ -351,8 +351,8 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     if (drafts.isEmpty && quote == null && mode == SendMode.now) {
       final githubSkill = parseGithubSkillInstallRequest(typed);
       if (githubSkill != null) {
-        final channel = ref.read(agentChannelProvider).value;
-        if (channel == null) {
+        final client = ref.read(activeConnectionProvider).value?.client;
+        if (client == null || !client.canReachAgentBackends) {
           _toast('Local engine is offline — cannot download GitHub skill yet.');
           return;
         }
@@ -360,6 +360,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
         _saveDraft();
         Feel.cue(Cue.send);
         showBriefNotice(context, 'Installing skill from GitHub…');
+        final channel = client.openAgentChannel();
         try {
           final res = await channel.installSkillFromGithub(githubSkill.url, cwd: sessionCwd);
           if (!mounted) return;
@@ -375,6 +376,8 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
           _giveBack(typed, drafts, quote);
           _toast('Could not install skill: $e');
           return;
+        } finally {
+          unawaited(channel.close());
         }
       }
 

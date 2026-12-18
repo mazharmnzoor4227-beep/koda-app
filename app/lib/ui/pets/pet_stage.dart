@@ -896,7 +896,7 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
       final canvas = Size(pack.canvas.width * s, pack.canvas.height * s);
       if (prefs.sideDock != PetSideDock.none && _stage != Size.zero) {
         final left = prefs.sideDock == PetSideDock.left ? 4.0 : math.max(4.0, _stage.width - canvas.width - 4.0);
-        final top = (_stage.height * prefs.sideY).clamp(80.0, math.max(80.0, _stage.height - canvas.height - 80.0));
+        final top = (_stage.height * prefs.sideY).clamp(80.0, math.max(80.0, _stage.height - canvas.height - 80.0)).toDouble();
         startPos = Offset(left, top);
       } else {
         startPos = spot.rect.topLeft + Offset(_footX(spot) - pack.anchorX * s, -pack.baseline * s);
@@ -1082,7 +1082,7 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
         : (isSideDocked
               ? Offset(
                   prefs.sideDock == PetSideDock.left ? 4.0 : math.max(4.0, _stage.width - canvas.width - 4.0),
-                  (_stage.height * prefs.sideY).clamp(80.0, math.max(80.0, _stage.height - canvas.height - 80.0)),
+                  (_stage.height * prefs.sideY).clamp(80.0, math.max(80.0, _stage.height - canvas.height - 80.0)).toDouble(),
                 )
               : null);
 

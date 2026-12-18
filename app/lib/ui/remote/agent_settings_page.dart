@@ -359,7 +359,7 @@ class AgentSettingsPage extends ConsumerWidget {
                 ),
               ],
               gap,
-              if (!terminalOnlyAgentIds.contains(_id)) ...[
+              if (!chatTestRequiredAgentIds.contains(_id)) ...[
                 _NewChatDefaults(backendId: _id, label: backend.label),
                 AgentInventoryCard(backendId: _id),
               ],
@@ -814,8 +814,8 @@ class _TestBackendCardState extends ConsumerState<_TestBackendCard> {
 
   Future<void> _runTest() async {
     if (_running) return;
-    final channel = ref.read(agentChannelProvider).value;
-    if (channel == null) {
+    final client = ref.read(activeConnectionProvider).value?.client;
+    if (client == null || !client.canReachAgentBackends) {
       setState(() => _error = 'Local engine is not running yet.');
       return;
     }
@@ -823,6 +823,7 @@ class _TestBackendCardState extends ConsumerState<_TestBackendCard> {
       _running = true;
       _error = null;
     });
+    final channel = client.openAgentChannel();
     try {
       final result = await channel.testBackend(
         _id,
@@ -844,6 +845,7 @@ class _TestBackendCardState extends ConsumerState<_TestBackendCard> {
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
+      unawaited(channel.close());
       if (mounted) setState(() => _running = false);
     }
   }

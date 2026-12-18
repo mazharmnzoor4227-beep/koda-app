@@ -838,25 +838,27 @@ List<TurnArtifacts> deriveAgentTurnArtifacts({
 
     for (final item in items) {
       if (item is AssistantChatItem) {
-        if (item.seq < startSeq || (endSeq != null && item.seq > endSeq)) continue;
+        final seq = item.seq;
+        if (seq == null || seq < startSeq || (endSeq != null && seq > endSeq)) continue;
         for (final path in linkedPaths(item.text, cwd: cwd)) {
           if (isArtifactPath(path)) {
-            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.linked, turn: trace.turn, seq: item.seq));
+            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.linked, turn: trace.turn, seq: seq));
           }
         }
         for (final m in _bareArtifactPathRe.allMatches(item.text)) {
           final path = resolveSessionPath(m.group(1)!, cwd: cwd);
           if (isArtifactPath(path)) {
-            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.written, turn: trace.turn, seq: item.seq));
+            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.written, turn: trace.turn, seq: seq));
           }
         }
       } else if (item is ToolChatItem) {
-        if (item.seq < startSeq || (endSeq != null && item.seq > endSeq)) continue;
-        final text = '${item.arguments}\n${item.result ?? ''}';
+        final seq = item.seq;
+        if (seq == null || seq < startSeq || (endSeq != null && seq > endSeq)) continue;
+        final text = '${item.arguments}\n${item.resultText}';
         for (final m in _bareArtifactPathRe.allMatches(text)) {
           final path = resolveSessionPath(m.group(1)!, cwd: cwd);
           if (isArtifactPath(path)) {
-            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.written, turn: trace.turn, seq: item.seq));
+            files.putIfAbsent(path, () => Artifact(path: path, origin: ArtifactOrigin.written, turn: trace.turn, seq: seq));
           }
         }
       }
@@ -879,7 +881,7 @@ List<TurnArtifacts> deriveAgentTurnArtifacts({
       result.add(
         TurnArtifacts(
           turn: trace.turn,
-          delivered: files.values.any((f) => f.kind == ArtifactKind.video),
+          endSeq: endSeq ?? startSeq,
           files: files.values.toList(growable: false),
         ),
       );
