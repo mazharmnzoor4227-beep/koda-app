@@ -93,6 +93,7 @@ class AgentsPage extends ConsumerWidget {
 
     final choice = ref.watch(agentBackendChoiceProvider);
     final installs = ref.watch(agentInstallsProvider);
+    final tested = ref.watch(testedAgentsProvider);
     // Show OpenCode (pre-installed free), Antigravity, Gemini CLI, and Qwen Code upfront.
     final main = [
       for (final b in backends)
@@ -102,18 +103,25 @@ class AgentsPage extends ConsumerWidget {
       for (final b in backends)
         if (!main.contains(b)) b,
     ];
-    final ready = main.where((b) => agentBackendStatus(l10n, b).$1 == StatusTone.ok).length;
+    final ready = main.where((b) => agentBackendStatus(l10n, b, tested: tested.contains(b.id)).$1 == StatusTone.ok).length;
     void push(Route<void> route) => unawaited(Navigator.of(context).push(route));
 
     Widget row(AgentBackendInfo backend) {
       final progress = installs[backend.id];
       final installing = progress != null;
-      final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+      final (tone, state) = agentBackendStatus(l10n, backend, installing: installing, tested: tested.contains(backend.id));
       final signIn = agentSignInSummary(l10n, backend);
+      final free = agentIsFree(backend.id);
       final about = installing
           ? (progress.isEmpty ? state : progress)
+          : backend.id == 'acp:freebuff'
+          ? backend.installed
+                ? [?backend.version, freeAgentLine].join(' · ')
+                : '$freeAgentLine · $freebuffSizeLine'
           : backend.id == 'acp:opencode'
-          ? [?backend.version, 'Free models included · No key needed'].join(' · ')
+          ? [?backend.version, freeAgentLine, 'Free models included'].join(' · ')
+          : backend.id == 'acp:agy'
+          ? [?backend.version, freeAgentLine].join(' · ')
           : (backend.id == 'acp:gemini' || backend.id == 'acp:qwen')
           ? [
               if (backend.version != null) backend.version!,
@@ -130,7 +138,16 @@ class AgentsPage extends ConsumerWidget {
         leading: AgentMark(id: backend.id, label: backend.label),
         title: backend.label,
         subtitle: about,
-        badge: choice == backend.id ? BotTag(l10n.agentsInUse) : null,
+        badge: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AgentPriceBadge(free: free),
+            if (choice == backend.id && backend.id != 'acp:freebuff' && (!agentIsCustom(backend.id) || tested.contains(backend.id))) ...[
+              const SizedBox(width: 6),
+              BotTag(l10n.agentsInUse),
+            ],
+          ],
+        ),
         trailing: installing
             ? const AgentRowSpinner()
             : !backend.installed && backend.installVersion != null
@@ -193,6 +210,7 @@ class AgentsPage extends ConsumerWidget {
               leading: const AgentMark.icon(AppIcons.configure),
               title: l10n.agentCustomTitle,
               subtitle: l10n.agentCustomEntryHint,
+              badge: const AgentPriceBadge(free: false),
               onTap: () => push(AgentCustomAgentsPage.route()),
             ),
           ],

@@ -34,8 +34,13 @@ part 'companion_pack_export.dart';
 /// `runtime digest` printed by tooling/companion/build-pack.mjs.
 const companionRuntimeDigest = '20e4e35ce1de09bd9017197363a96afdb4d9fc045d574fb669ebf21b4bc92e81';
 
-/// Where the pack downloads from. Null until one is published: import works
-/// without it. (url, bytes, sha256)
+/// Where the full pack (runtime + character) downloads from, for builds that
+/// carry no bundled pack: a character-only pack's first install fetches this
+/// by itself, so one tap on Get is enough. Null until one is published —
+/// while it is null and no pack is bundled, a character-only pack has no
+/// runtime to land on and its install says so. To publish: build the pack
+/// with tooling/companion/build-pack.mjs, host the zip, and fill in
+/// (urls, bytes, sha256) from its printed output.
 const CompanionPackSource? companionPackSource = null;
 
 /// A pack that comes inside the app, unpacked the first time the room opens.
@@ -73,6 +78,40 @@ Future<Uint8List?> loadBundledCompanionPack([AssetBundle? bundle]) async {
     return null;
   }
 }
+
+/// The full pack's bytes from [companionPackSource], size- and digest-checked;
+/// null when no source is published or every mirror fails.
+Future<Uint8List?> downloadCompanionPackSource() async {
+  final source = companionPackSource;
+  if (source == null) return null;
+  for (final url in source.urls) {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      final response = await request.close().timeout(const Duration(minutes: 5));
+      if (response.statusCode != HttpStatus.ok) continue;
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        builder.add(chunk);
+        if (builder.length > source.bytes) break;
+      }
+      final bytes = builder.takeBytes();
+      if (bytes.length == source.bytes && sha256.convert(bytes).toString() == source.sha256) {
+        return bytes;
+      }
+    } on Object {
+      // This mirror failed; the next one gets its turn.
+    } finally {
+      client.close(force: true);
+    }
+  }
+  return null;
+}
+
+/// A full pack to take the runtime from: the bundled one when this build
+/// carries it, else the published download. Null when neither exists.
+Future<Uint8List?> loadRuntimePackBytes([AssetBundle? bundle]) async =>
+    await loadBundledCompanionPack(bundle) ?? await downloadCompanionPackSource();
 
 @immutable
 class CompanionPackSource {

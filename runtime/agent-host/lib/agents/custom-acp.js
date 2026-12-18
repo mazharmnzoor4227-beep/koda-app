@@ -17,6 +17,74 @@ function agentSpec(raw) {
   return { label: raw.label.slice(0, 128), command: raw.command, args: [...raw.args] };
 }
 
+import { spawn } from 'node:child_process';
+
+/**
+ * A real test run before a custom agent is accepted: spawn the command and
+ * speak ACP `initialize` to it. A command that merely exists (an interactive
+ * TUI with no ACP/headless mode, e.g. Freebuff) must never be listed as
+ * Ready — it fails here, with the reason, and is not added.
+ */
+export async function probeCustomAgent(raw, { timeoutMs = 15_000 } = {}) {
+  const spec = agentSpec(raw);
+  const line = [spec.command, ...spec.args].join(' ');
+  await new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn(spec.command, spec.args, { stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
+    } catch (error) {
+      reject(new AgentError('custom-agent-test-failed', `Could not start "${line}": ${error.message}`));
+      return;
+    }
+    let settled = false;
+    let buffer = '';
+    let stderr = '';
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { child.kill('SIGTERM'); } catch {}
+      setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 2000).unref?.();
+      error ? reject(error) : resolve();
+    };
+    const timer = setTimeout(() => finish(new AgentError('custom-agent-test-failed',
+      `"${line}" did not answer ACP initialize within ${Math.round(timeoutMs / 1000)}s. `
+      + 'It may be an interactive-only program with no ACP/headless mode; only ACP agents can be added here.')), timeoutMs);
+    child.on('error', error => finish(new AgentError('custom-agent-test-failed',
+      error.code === 'ENOENT'
+        ? `Command not found: "${spec.command}". Install it first, then add it again.`
+        : `Could not start "${line}": ${error.message}`)));
+    child.on('exit', (code, signal) => finish(new AgentError('custom-agent-test-failed',
+      `"${line}" exited (${signal ?? code ?? 'unknown'}) without answering ACP. `
+      + 'It may not support ACP/headless mode; only ACP agents can be added here.'
+      + (stderr.trim() ? ` It said: ${stderr.trim().split('\n').slice(-2).join(' ').slice(0, 200)}` : ''))));
+    child.stderr?.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
+    child.stdout?.on('data', chunk => {
+      buffer += chunk;
+      let at;
+      while ((at = buffer.indexOf('\n')) >= 0) {
+        const text = buffer.slice(0, at).trim();
+        buffer = buffer.slice(at + 1);
+        if (!text.startsWith('{')) continue;
+        let message;
+        try { message = JSON.parse(text); } catch { continue; }
+        if (message.id !== 1) continue;
+        if (message.error) {
+          finish(new AgentError('custom-agent-test-failed',
+            `"${line}" refused ACP initialize: ${message.error.message ?? JSON.stringify(message.error).slice(0, 200)}`));
+        } else if (message.result) {
+          finish(null);
+        }
+      }
+    });
+    child.stdin?.on('error', () => {});
+    child.stdin?.write(`${JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'koda', version: '1' } },
+    })}\n`);
+  });
+}
+
 export class CustomAcpAgents {
   #file;
   #entries;

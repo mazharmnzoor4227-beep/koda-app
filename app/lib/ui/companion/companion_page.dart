@@ -689,6 +689,12 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       widget.bundledPack?.call() ??
       (widget.storeOverride == null ? loadBundledCompanionPack() : Future<Uint8List?>.value());
 
+  /// A full pack to take the runtime from when an imported character brings
+  /// none: bundled, else downloaded on the spot.
+  Future<Uint8List?> _runtimePack() async =>
+      await _bundled() ??
+      (widget.storeOverride == null ? downloadCompanionPackSource() : null);
+
   @override
   void dispose() {
     _rooms.remove(this);
@@ -1908,7 +1914,6 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       showPostcardSheet(
         sheetContext,
         postcard: postcard,
-        onVisitIsland: (card) => openNeighborIsland(sheetContext, card),
         onVisitBack: (neighbor) {
           Navigator.of(sheetContext).pop();
           unawaited(showVisitSendSheet(sheetContext, neighbor));
@@ -3276,7 +3281,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
       } on CompanionPackException catch (error) {
         // A model on its own needs the runtime, which the pack inside the app
         // brings: unpack that first, then the model over it.
-        final bundled = error.problem == CompanionPackProblem.noRuntime ? await _bundled() : null;
+        final bundled = error.problem == CompanionPackProblem.noRuntime ? await _runtimePack() : null;
         if (bundled == null) rethrow;
         final runtime = File(
           '${store.root.parent.path}/companion-runtime-${DateTime.now().microsecondsSinceEpoch}.zip',

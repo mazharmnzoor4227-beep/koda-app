@@ -28,15 +28,12 @@ enum SlimFeature {
   /// she share: it has its own switch).
   pets,
 
-  /// 鲸屿's card at the top of 设置 (关于 keeps its own).
-  whaleIsland,
-
   /// 社区: the forum and the groups.
   community,
 }
 
 class SlimModeState {
-  const SlimModeState({this.hidden = const {SlimFeature.companion, SlimFeature.tavern, SlimFeature.whaleIsland, SlimFeature.community}, this.loaded = false});
+  const SlimModeState({this.hidden = const {SlimFeature.companion, SlimFeature.tavern, SlimFeature.community}, this.loaded = false});
 
   /// Put away. Empty: 精简模式 is off and everything shows.
   final Set<SlimFeature> hidden;
@@ -74,7 +71,7 @@ class SlimModeController extends Notifier<SlimModeState> {
   }
 
   Future<void> _load() async {
-    var hidden = const {SlimFeature.companion, SlimFeature.tavern, SlimFeature.whaleIsland, SlimFeature.community};
+    var hidden = const {SlimFeature.companion, SlimFeature.tavern, SlimFeature.community};
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getStringList(key);

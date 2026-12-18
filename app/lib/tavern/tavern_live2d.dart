@@ -27,8 +27,8 @@ final tavernCompanionPackProvider = Provider<Future<Directory> Function()>(
       () async => Directory('${(await getApplicationSupportDirectory()).path}/companion/pack'),
 );
 
-/// The pack that comes inside the app, if this build has one.
-final tavernBundledPackProvider = Provider<Future<Uint8List?> Function()>((ref) => loadBundledCompanionPack);
+/// A full pack to take the runtime from: inside the app, else downloaded.
+final tavernBundledPackProvider = Provider<Future<Uint8List?> Function()>((ref) => loadRuntimePackBytes);
 
 /// A zip the person picks, copied where the unzipper can seek (picks may be
 /// content URIs); null when backed out. The caller deletes it.

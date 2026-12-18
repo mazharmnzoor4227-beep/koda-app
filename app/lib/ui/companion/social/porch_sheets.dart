@@ -23,22 +23,9 @@ import '../../theme/app_icons.dart';
 import '../../theme/motion.dart';
 import '../../theme/semantic_colors.dart';
 import '../../theme/shapes.dart';
-import '../../whale_island/whale_island_stage_sheet.dart';
 import 'outfit_card.dart';
 import 'porch_style.dart';
 import 'social_glyphs.dart';
-
-/// A neighbor's island, read-only. Only cards with a verified island have one.
-void openNeighborIsland(BuildContext context, SocialCard card) {
-  final island = card.island;
-  if (island == null) return;
-  unawaited(
-    showWhaleIslandStageSheet(
-      context,
-      guest: WhaleIslandGuest(dna: island.dna, serialNo: island.serialNo, handle: island.handle ?? card.githubLogin),
-    ),
-  );
-}
 
 // ── 收拾行囊 ──────────────────────────────────────────────────────────────────
 
@@ -744,14 +731,6 @@ class _NeighborSheet extends ConsumerWidget {
             Row(
               spacing: 10,
               children: [
-                if (neighbor.card.island != null)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => openNeighborIsland(context, neighbor.card),
-                      icon: const Icon(AppIcons.whaleIsland, size: 18),
-                      label: Text(l10n.porchPostcardIsland, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
                 Expanded(
                   child: FilledButton(
                     onPressed: here || state.outing != null

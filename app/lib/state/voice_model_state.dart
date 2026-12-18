@@ -336,13 +336,11 @@ class VoiceModelController extends Notifier<VoiceModelState> {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      var wanted = prefs.getBool(wantedKey) ?? false;
-      if (prefs.getBool(onboardingKey) == true && prefs.getBool(onboardingHandledKey) != true) {
-        // The person chose voice input during setup (the size was shown there).
-        await prefs.setBool(onboardingHandledKey, true);
-        await prefs.setBool(wantedKey, true);
-        wanted = true;
-      }
+      // The Chinese SenseVoice model never downloads by itself any more
+      // (owner order): no onboarding auto-download, no resume-on-connect.
+      // A download only starts from an explicit tap that names its size.
+      final wanted = false;
+      await prefs.setBool(wantedKey, false);
       if (ref.mounted && wanted != state.wanted) state = state.copyWith(wanted: wanted);
     } catch (_) {
       // Unreadable preferences: nothing resumes by itself this run.
@@ -417,7 +415,7 @@ class VoiceModelController extends Notifier<VoiceModelState> {
       doneBytes: present,
       totalBytes: total,
     );
-    if (state.wanted && !_cancelled && !failed) unawaited(_start(announce: true));
+    // No auto-start: see _load.
   }
 
   /// Download (or go on with) the model. The settings page asks about mobile data first.

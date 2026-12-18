@@ -34,11 +34,16 @@ String speechErrorText(L10n l10n, Object error, {bool listening = false}) => swi
   },
   // A technical reason (HTTP 404 …, timeout) rides along so a failure is
   // never a silent mystery; the sentence itself stays localized.
+  // A full sentence from the voice layer (Kokoro download, live call) stands
+  // as it is; a short technical reason rides along in brackets.
+  String reason when !listening && reason.contains('. ') => reason,
   String reason when !listening && reason != 'voice' => '${l10n.speechReadFailed} ($reason)',
   _ => listening ? l10n.speechListenFailed : l10n.speechReadFailed,
 };
 
-/// Reads the reply [id] ([markdown]) aloud, or stops it; failures as a brief notice.
+/// Reads the reply [id] ([markdown]) aloud, or stops it. A failure is never
+/// silent and never falls back to another voice: it stays on screen with a
+/// Retry that tries the same voice again (main and agent chats alike).
 void readAloudReply(BuildContext context, String id, String markdown) {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -49,7 +54,19 @@ void readAloudReply(BuildContext context, String id, String markdown) {
           id,
           // Keys and tokens in a reply are neither sent to a voice nor spoken.
           maskSecrets(markdown, mark: ''),
-          onError: (error) => messenger?.showBriefNotice(speechErrorText(l10n, error)),
+          onNotice: (notice) => messenger?.showSnackBar(
+            SnackBar(content: Text(notice), duration: const Duration(seconds: 4)),
+          ),
+          onError: (error) => messenger?.showSnackBar(
+            SnackBar(
+              content: Text(speechErrorText(l10n, error)),
+              duration: const Duration(seconds: 8),
+              action: SnackBarAction(
+                label: 'Retry',
+                onPressed: () => readAloudReply(context, id, markdown),
+              ),
+            ),
+          ),
         ),
   );
 }

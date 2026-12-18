@@ -61,11 +61,22 @@ import 'agent_providers_page.dart' show agentSignsInPerService;
 import 'agent_sign_in_page.dart';
 import 'model_channels_page.dart';
 
-/// The host sheet's dot and word for [backend].
-(StatusTone, String) agentBackendStatus(L10n l10n, AgentBackendInfo backend, {bool installing = false}) => installing
+/// The host sheet's dot and word for [backend]. Ready is earned: Freebuff
+/// (no ACP/headless mode) never says it, and a custom agent says it only
+/// after a real session opened ([tested]).
+(StatusTone, String) agentBackendStatus(
+  L10n l10n,
+  AgentBackendInfo backend, {
+  bool installing = false,
+  bool tested = true,
+}) => installing
     ? (StatusTone.busy, l10n.agentBackendInstalling)
     : !backend.installed
     ? (StatusTone.idle, l10n.agentBackendNotInstalled)
+    : backend.id == 'acp:freebuff'
+    ? (StatusTone.warn, 'Installed · chat not available yet')
+    : agentIsCustom(backend.id) && !tested
+    ? (StatusTone.warn, 'Not tested yet')
     : backend.installVersion != null
     ? (StatusTone.warn, l10n.agentBackendInstallComponent)
     : backend.stale
@@ -75,7 +86,7 @@ import 'model_channels_page.dart';
     : (StatusTone.ok, l10n.agentBackendReady);
 
 /// ACP agent rows shown directly in the main Agents list (not hidden behind "More").
-const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:gemini', 'acp:qwen'};
+const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:gemini', 'acp:qwen'};
 
 /// The agents the Host can install/update itself using bundled/shared runtimes.
 const installableAgentIds = {
@@ -83,10 +94,26 @@ const installableAgentIds = {
   'codex',
   'acp:pi',
   'acp:opencode',
+  'acp:freebuff',
   'acp:gemini',
   'acp:qwen',
   'acp:agy',
 };
+
+/// Agents that need no paid account and no API key: install and use. Every
+/// other external agent runs on the user's own paid account or API key, so
+/// its row says PAID (Claude Agent, Codex, Gemini CLI, Qwen Code, Pi, and
+/// custom agents alike).
+const freeAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff'};
+
+bool agentIsFree(String backendId) => freeAgentIds.contains(backendId);
+
+/// The line under a free agent's name, everywhere it is listed.
+const freeAgentLine = 'Free to use — install and use';
+
+/// What installing Freebuff puts on the phone, said before it starts: the npm
+/// package is a small launcher; its first run fetches the native binary.
+const freebuffSizeLine = '~50 MB download / ~140 MB installed';
 
 /// Curated OpenCode Zen free models (zero API key or account needed).
 const openCodeFreeModels = <(String id, String label, String note)>[
@@ -169,7 +196,7 @@ class AgentSettingsPage extends ConsumerWidget {
     final signIn = agentSignInSummary(l10n, backend, keys: keys);
     final progress = ref.watch(agentInstallsProvider)[_id];
     final installing = progress != null;
-    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing, tested: ref.watch(testedAgentsProvider).contains(_id));
     final keyHint = agentApiKeyHint(l10n, _id);
     final channels = ref.watch(modelChannelsProvider).value;
     final current = ref.watch(agentBackendChoiceProvider) == _id;
@@ -194,8 +221,11 @@ class AgentSettingsPage extends ConsumerWidget {
             ),
           ],
         ),
-        trailing: !backend.installed
-            ? null
+        // Freebuff has no ACP/headless mode (verified on 0.2.39: TUI only), so
+        // KODA cannot chat with it yet; no Use button until a real test run
+        // answers. Its card below says so plainly.
+        trailing: !backend.installed || _id == 'acp:freebuff'
+            ? AgentPriceBadge(free: agentIsFree(_id))
             : current
             ? BotTag(l10n.agentsInUse)
             : FilledButton.tonal(
@@ -215,7 +245,13 @@ class AgentSettingsPage extends ConsumerWidget {
                     ListPageRow(
                       icon: AppIcons.download,
                       title: installing ? state : l10n.agentSettingsInstall,
-                      subtitle: installing && progress.isNotEmpty ? progress : l10n.agentsInstallHint(backend.label),
+                      subtitle: installing && progress.isNotEmpty
+                          ? progress
+                          : _id == 'acp:freebuff'
+                          ? '$freeAgentLine · $freebuffSizeLine'
+                          : agentIsFree(_id)
+                          ? freeAgentLine
+                          : l10n.agentsInstallHint(backend.label),
                       trailing: installing ? const AgentRowSpinner() : null,
                       chevron: false,
                       onTap: installing ? null : () => unawaited(installAgentWithNotice(context, ref, backend)),
@@ -230,9 +266,20 @@ class AgentSettingsPage extends ConsumerWidget {
                     child: AgentCommandBox(command: hint),
                   ),
               ],
-              FeatureNote(l10n.agentsAfterInstall),
+              if (_id == 'acp:freebuff')
+                const FeatureNote(
+                  'Freebuff is completely free: no API key, no card. One honest limit: '
+                  'Freebuff only has an interactive terminal screen — it has no ACP or '
+                  'headless mode, so KODA cannot chat with it inside the app yet. '
+                  'Installing puts the freebuff command on this phone for terminal use.',
+                )
+              else
+                FeatureNote(l10n.agentsAfterInstall),
             ] else ...[
-              if (_id == 'acp:opencode') ...[
+              if (_id == 'acp:freebuff') ...[
+                const _FreebuffCard(),
+                gap,
+              ] else if (_id == 'acp:opencode') ...[
                 const _OpenCodeFreeCard(),
                 gap,
               ] else if (_id == 'acp:gemini' || _id == 'acp:qwen') ...[
@@ -285,8 +332,10 @@ class AgentSettingsPage extends ConsumerWidget {
                 ),
               ],
               gap,
-              _NewChatDefaults(backendId: _id, label: backend.label),
-              AgentInventoryCard(backendId: _id),
+              if (_id != 'acp:freebuff') ...[
+                _NewChatDefaults(backendId: _id, label: backend.label),
+                AgentInventoryCard(backendId: _id),
+              ],
               ListPageCard(
                 children: [
                   ListPageRow(icon: AppIcons.info, title: l10n.commonVersion, value: backend.version ?? '—'),
@@ -712,6 +761,44 @@ class _EnvApiKeyCardState extends ConsumerState<_EnvApiKeyCard> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(_status!, style: Theme.of(context).textTheme.bodySmall),
           ),
+      ],
+    );
+  }
+}
+
+/// Freebuff installed: what it is, and the honest limit. No sign-in or key
+/// card — it is free — and no chat defaults, because KODA cannot open a
+/// Freebuff chat until Freebuff offers an ACP/headless mode or an adapter
+/// exists. The defaults/inventory sections below stay empty for it.
+class _FreebuffCard extends StatelessWidget {
+  const _FreebuffCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListPageCard(
+          title: 'Freebuff (free)',
+          children: [
+            ListPageRow(
+              icon: AppIcons.selected,
+              title: freeAgentLine,
+              subtitle: 'No API key, no card, no paid plan needed · $freebuffSizeLine',
+              subtitleMaxLines: 2,
+              chevron: false,
+            ),
+            ListPageRow(
+              icon: AppIcons.info,
+              title: 'Chat inside KODA: not available yet',
+              subtitle:
+                  'Freebuff only runs as an interactive terminal screen (no ACP/headless mode), '
+                  'so KODA cannot send it messages yet. The installed freebuff command works in the terminal.',
+              subtitleMaxLines: 3,
+              chevron: false,
+            ),
+          ],
+        ),
       ],
     );
   }

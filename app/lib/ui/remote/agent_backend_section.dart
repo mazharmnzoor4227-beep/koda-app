@@ -40,6 +40,7 @@ class AgentBackendSection extends ConsumerWidget {
         if (!b.acp || visibleAcpAgentIds.contains(b.id) || b.installed || b.id == choice) b,
     ];
     final installs = ref.watch(agentInstallsProvider);
+    final tested = ref.watch(testedAgentsProvider);
 
     return SheetGroup(
       title: title ? l10n.agentBackendGroup : null,
@@ -65,7 +66,7 @@ class AgentBackendSection extends ConsumerWidget {
             title: l10n.agentBackendDetectFailed,
             onTap: () => ref.read(agentBackendsRefreshProvider.notifier).refresh(),
           ),
-        for (final backend in shown) _backendRow(context, ref, backend, choice, installs[backend.id]),
+        for (final backend in shown) _backendRow(context, ref, backend, choice, installs[backend.id], tested.contains(backend.id)),
         if (backends.isNotEmpty)
           SettingsTile(
             leading: const AgentMark.icon(AppIcons.configure),
@@ -77,14 +78,21 @@ class AgentBackendSection extends ConsumerWidget {
     );
   }
 
-  Widget _backendRow(BuildContext context, WidgetRef ref, AgentBackendInfo backend, String? choice, String? progress) {
+  Widget _backendRow(BuildContext context, WidgetRef ref, AgentBackendInfo backend, String? choice, String? progress, bool tested) {
     final l10n = context.l10n;
     final installing = progress != null;
-    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing);
+    final (tone, state) = agentBackendStatus(l10n, backend, installing: installing, tested: tested);
+    final free = agentIsFree(backend.id);
     final subtitle = installing && progress.isNotEmpty
         ? progress
+        : backend.id == 'acp:freebuff'
+        ? backend.installed
+              ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
+              : '$freeAgentLine · $freebuffSizeLine'
         : backend.id == 'acp:opencode'
-        ? [if (backend.version != null) backend.version!, 'Free models included · No key needed'].join(' · ')
+        ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
+        : backend.id == 'acp:agy'
+        ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
         : (backend.id == 'acp:gemini' || backend.id == 'acp:qwen')
         ? [if (backend.version != null) backend.version!, 'Needs your API key'].join(' · ')
         : [
@@ -95,7 +103,7 @@ class AgentBackendSection extends ConsumerWidget {
     return _row(
       context,
       leading: AgentMark(id: backend.id, label: backend.label),
-      title: backend.label,
+      title: '${backend.label} · ${free ? 'FREE' : 'PAID'}',
       subtitle: subtitle.isEmpty ? null : subtitle,
       status: (tone, state),
       selected: choice == backend.id,
@@ -156,6 +164,9 @@ class AgentBackendSection extends ConsumerWidget {
   }
 
   Future<void> _tap(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
+    // Freebuff cannot chat inside KODA yet (no ACP/headless mode): its page
+    // explains and installs; never select it as the chat engine.
+    if (backend.id == 'acp:freebuff') return _open(context, AgentSettingsPage.route(backend.id));
     if (backend.installVersion != null) return installAgentWithNotice(context, ref, backend);
     // How to get it, on its own page.
     if (!backend.installed) return _open(context, AgentSettingsPage.route(backend.id));

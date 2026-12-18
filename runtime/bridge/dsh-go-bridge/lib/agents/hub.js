@@ -30,7 +30,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { bundledClaude, useInstalledClaudeSdk } from './claude-sdk.js';
 import { installationOf, installAgent } from './agent-install.js';
-import { CustomAcpAgents, customAgentRow } from './custom-acp.js';
+import { CustomAcpAgents, customAgentRow, probeCustomAgent } from './custom-acp.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 import { activeApiKey, agyApiKeyEnv, API_KEY_BACKENDS, listApiKeys, removeApiKey, saveApiKey, useApiKey } from './api-keys.js';
 import { AgentError } from './errors.js';
@@ -102,6 +102,7 @@ export class AgentHub {
   }, bundledClaude: () => bundledClaude(this.#dataRoot) });
   #reaper;
   #load;
+  #probeCustom;
   #mcpServers;
   #mcpKeys = new Map(); // hub key -> the MCP key its reopened sessions keep
   #channels;
@@ -109,7 +110,7 @@ export class AgentHub {
   #disposed = false;
 
   /** `mcpServers(cwd, key)`: MCP servers a session opened in `cwd` gets (ask_dsh); `key` survives reopening it in this hub. */
-  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, load, mcpServers } = {}) {
+  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, load, mcpServers, probeCustom } = {}) {
     // Native phone launchers set these paths; an observer's platform cannot identify this host.
     this.#phone = Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
     // The phone runtime is PRoot's pretend root inside the app's own sandbox. Claude Code
@@ -124,6 +125,7 @@ export class AgentHub {
     this.#settings = new SessionSettings(dataRoot, { idleMinutes: this.#idleMs / 60_000, maxLive: this.#maxLive });
     this.#load = load ?? (() => import(VENDOR.href));
     this.#mcpServers = mcpServers;
+    this.#probeCustom = probeCustom ?? probeCustomAgent;
     this.#reaper = setInterval(() => this.#reap(), 60_000);
     this.#reaper.unref?.();
   }
@@ -229,6 +231,9 @@ export class AgentHub {
 
   async addCustomAgent(raw) {
     const { module, backends } = await this.#backends();
+    // Real test run first: a command that does not answer ACP is refused
+    // with the reason, never listed as Ready.
+    await this.#probeCustom(raw);
     const spec = await this.#custom.add(raw);
     const backend = module.createAcpBackend(spec);
     backends.set(backend.id, backend);

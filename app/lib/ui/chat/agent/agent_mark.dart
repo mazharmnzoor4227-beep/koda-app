@@ -116,6 +116,39 @@ class AgentMark extends StatelessWidget {
   }
 }
 
+/// The FREE / PAID label every agent row carries, in English: green for an
+/// agent that needs no account or key, quiet amber for one that runs on the
+/// user's own paid account or API key.
+class AgentPriceBadge extends StatelessWidget {
+  const AgentPriceBadge({super.key, required this.free});
+
+  final bool free;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = free ? (dark ? const Color(0xFF7BD88F) : const Color(0xFF1E7B34)) : (dark ? const Color(0xFFE3B341) : const Color(0xFF8A6100));
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: ink.withValues(alpha: 0.14),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: ink.withValues(alpha: 0.45), width: 0.5),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          free ? 'FREE' : 'PAID',
+          textScaler: TextScaler.noScaling,
+          style: theme.textTheme.labelSmall?.copyWith(color: ink, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+        ),
+      ),
+    );
+  }
+}
+
 /// An agent's mark without its tile, [size] high, for a capsule or a line of
 /// text; its initials where it has none. [color] tints a one-colour mark and
 /// the initials (on a filled capsule).

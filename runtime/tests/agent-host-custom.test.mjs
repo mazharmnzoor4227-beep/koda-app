@@ -48,7 +48,8 @@ function fixture(t, Hub = AgentHub) {
     createAcpBackend(spec) { specs.push(spec); return backend(`acp:${spec.key}`, spec.label); },
   };
   const makeHub = (load = async () => module) => {
-    const hub = new Hub({ dataRoot: root, load });
+    // Registration config only here; the ACP test-run probe has its own coverage.
+    const hub = new Hub({ dataRoot: root, load, probeCustom: async () => {} });
     hubs.push(hub);
     return hub;
   };

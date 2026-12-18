@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../companion/companion_voice_source.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
+import '../../speech/kokoro_voice.dart';
 import '../../speech/speech_audio.dart';
 import '../../speech/speech_settings.dart';
 import '../../state/android_features.dart';
@@ -117,16 +118,6 @@ class VoiceSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
-  @override
-  void initState() {
-    super.initState();
-    // What is on disk may have changed since the controller last looked.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(activeHostProvider).kind != HostKind.relay) {
-        unawaited(ref.read(voiceModelProvider.notifier).refresh());
-      }
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,13 +144,19 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
       children: [
         SettingsSection(
           title: l10n.speechReadSection,
-          footer: Text(l10n.speechReadFooter),
+          footer: const Text(
+            'Only two voices read replies aloud: your Gemini key voice when a Gemini key is saved, '
+            'otherwise the Kokoro Hindi/Urdu voice on this phone. No phone robotic voice, no Chinese default voice.',
+          ),
           children: [
+            const KokoroVoiceCard(),
             SettingsTile(
               key: const ValueKey('speech-voice'),
               icon: AppIcons.readAloud,
               tinted: false,
               spot: SettingsIndex.entry(SettingsPageId.voiceReading),
+              title: 'Gemini voice',
+              subtitle: 'Used when a Gemini key is saved in Models',
               value: Text(speechVoiceLabel(l10n, ref.watch(speechVoiceSettingsProvider))),
               onTap: () =>
                   Navigator.of(context)
@@ -206,14 +203,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           ],
         ),
         if (!wordsForIos && selected == VoiceMode.cloud) const _CloudAsrForm(),
-        if (remote)
-          RemoteSpeechSettings(key: ObjectKey(host?.client), host: host)
-        else if (!harmonyLocal && !wordsForIos)
-          SettingsSection(
-            title: l10n.voiceModelSection,
-            footer: Text(l10n.voiceModelFooter),
-            children: const [VoiceModelCard()],
-          ),
+        if (remote) RemoteSpeechSettings(key: ObjectKey(host?.client), host: host),
         if (!wordsForIos)
           SettingsSection(
             title: l10n.speechLiveSection,
@@ -390,192 +380,6 @@ class _CloudAsrFormState extends ConsumerState<_CloudAsrForm> {
 }
 
 /// The model's status, progress and actions, inside the settings card.
-class VoiceModelCard extends ConsumerWidget {
-  const VoiceModelCard({super.key});
-
-  /// Card edge → content, on all four sides.
-  static const padding = EdgeInsets.fromLTRB(SettingsMetrics.inset, 14, SettingsMetrics.inset, SettingsMetrics.inset);
-
-  /// Between two buttons in a row.
-  static const buttonGap = 12.0;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = DshColors.of(context);
-    final model = ref.watch(voiceModelProvider);
-    final controller = ref.read(voiceModelProvider.notifier);
-    final total = voiceModelMegabytes(model.totalBytes);
-    final partial = model.doneBytes > 0 && model.doneBytes < model.totalBytes;
-
-    final (status, statusColor) = switch (model.status) {
-      VoiceModelStatus.waiting => (l10n.voiceModelWaiting, colors.textTertiary),
-      VoiceModelStatus.unsupported => (l10n.voiceModelUnsupported, colors.textTertiary),
-      VoiceModelStatus.absent => (l10n.voiceModelAbsent, theme.colorScheme.onSurfaceVariant),
-      VoiceModelStatus.downloading => ('${((model.fraction ?? 0) * 100).floor()}%', theme.colorScheme.onSurfaceVariant),
-      VoiceModelStatus.preparing => (l10n.voiceModelPreparing, theme.colorScheme.onSurfaceVariant),
-      VoiceModelStatus.ready => (l10n.voiceModelReady, colors.success),
-      VoiceModelStatus.failed => (l10n.voiceModelFailed, colors.danger),
-    };
-    final note = switch (model.status) {
-      VoiceModelStatus.downloading => l10n.voiceModelBytes(voiceModelMegabytes(model.doneBytes), total),
-      VoiceModelStatus.preparing => null,
-      VoiceModelStatus.ready => l10n.voiceModelReadyNote(total),
-      VoiceModelStatus.failed => voiceModelFailureText(l10n, model.failure, neededBytes: model.neededBytes),
-      VoiceModelStatus.waiting when model.wanted => l10n.voiceModelWaitingNote,
-      VoiceModelStatus.absent ||
-      VoiceModelStatus.waiting when partial => l10n.voiceModelBytes(voiceModelMegabytes(model.doneBytes), total),
-      VoiceModelStatus.absent || VoiceModelStatus.waiting => l10n.voiceModelAbsentNote(total),
-      VoiceModelStatus.unsupported => null,
-    };
-
-    (String, Widget) primary(String label, VoidCallback onPressed, {Key? key}) => (
-      label,
-      FilledButton(
-        key: key,
-        onPressed: onPressed,
-        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
-    );
-    (String, Widget) secondary(String label, VoidCallback onPressed, {Key? key, bool danger = false}) => (
-      label,
-      OutlinedButton(
-        key: key,
-        onPressed: onPressed,
-        style: danger ? OutlinedButton.styleFrom(foregroundColor: colors.danger) : null,
-        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
-    );
-
-    final List<(String, Widget)> actions = switch (model.status) {
-      VoiceModelStatus.unsupported => const [],
-      VoiceModelStatus.waiting when model.wanted => [
-        secondary(l10n.commonCancel, () => unawaited(controller.cancel()), key: const ValueKey('voice-model-cancel')),
-      ],
-      VoiceModelStatus.absent || VoiceModelStatus.waiting => [
-        primary(
-          partial ? l10n.voiceModelResume : l10n.voiceModelDownload,
-          () => unawaited(downloadVoiceModel(context, ref)),
-          key: const ValueKey('voice-model-download'),
-        ),
-      ],
-      VoiceModelStatus.downloading || VoiceModelStatus.preparing => [
-        secondary(l10n.commonCancel, () => unawaited(controller.cancel()), key: const ValueKey('voice-model-cancel')),
-      ],
-      VoiceModelStatus.ready => [
-        secondary(
-          l10n.voiceModelRedownload,
-          () => unawaited(downloadVoiceModel(context, ref, again: true)),
-          key: const ValueKey('voice-model-redownload'),
-        ),
-        secondary(
-          l10n.commonDelete,
-          () => unawaited(_delete(context, ref)),
-          key: const ValueKey('voice-model-delete'),
-          danger: true,
-        ),
-      ],
-      VoiceModelStatus.failed => [
-        primary(
-          l10n.commonRetry,
-          () => unawaited(downloadVoiceModel(context, ref)),
-          key: const ValueKey('voice-model-retry'),
-        ),
-      ],
-    };
-    final buttons = [for (final (_, b) in actions) b];
-    final labels = [for (final (l, _) in actions) l];
-
-    return Padding(
-      key: const ValueKey('voice-model-card'),
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            // The name on the left edge, the status flush with the right one.
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(voiceModelName, style: settingsTitleStyle(context)),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  status,
-                  key: const ValueKey('voice-model-status'),
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: statusColor),
-                ),
-              ),
-            ],
-          ),
-          if (model.busy) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: AppShape.radiusXs,
-              child: LinearProgressIndicator(
-                key: const ValueKey('voice-model-progress'),
-                value: model.status == VoiceModelStatus.downloading ? model.fraction : null,
-                minHeight: 4,
-              ),
-            ),
-          ],
-          if (note != null) ...[
-            SizedBox(height: model.busy ? 8 : 4),
-            Text(
-              note,
-              key: const ValueKey('voice-model-note'),
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-            ),
-          ],
-          if (buttons.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _Actions(key: const ValueKey('voice-model-actions'), labels: labels, children: buttons),
-          ],
-        ],
-      ),
-    );
-  }
-
-  static Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    final l10n = context.l10n;
-    final ok = await showAppDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(l10n.voiceModelDeleteTitle),
-        content: Text(l10n.voiceModelDeleteBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
-          FilledButton(
-            key: const ValueKey('voice-model-delete-ok'),
-            style: FilledButton.styleFrom(
-              backgroundColor: DshColors.of(dialog).danger,
-              foregroundColor: DshColors.of(dialog).onDanger,
-            ),
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    Feel.thud();
-    final controller = ref.read(voiceModelProvider.notifier);
-    final deleted = await controller.delete();
-    if (!deleted && context.mounted) {
-      // A download that has not stopped yet: nothing was touched, later works.
-      final text = controller.downloadStopping ? l10n.voiceModelDeleteStopping : l10n.voiceModelDeleteFailed;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-    }
-  }
-}
-
-/// The streaming recognizer for live captions: download (about 198 MB), progress, delete.
-/// HarmonyOS's own recognizer for live captions: what its probe says now, and a
-/// retry when it was busy or failed. It never downloads or deletes anything.
 class SystemAsrCard extends ConsumerWidget {
   const SystemAsrCard({super.key});
 
@@ -602,7 +406,7 @@ class SystemAsrCard extends ConsumerWidget {
     final retry = probe is AsyncError || probe.value == SystemAsrReadiness.busy;
     return Padding(
       key: const ValueKey('live-system-card'),
-      padding: VoiceModelCard.padding,
+      padding: const EdgeInsets.fromLTRB(SettingsMetrics.inset, 14, SettingsMetrics.inset, SettingsMetrics.inset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -700,7 +504,7 @@ class StreamingAsrModelCard extends ConsumerWidget {
     };
     return Padding(
       key: const ValueKey('live-model-card'),
-      padding: VoiceModelCard.padding,
+      padding: const EdgeInsets.fromLTRB(SettingsMetrics.inset, 14, SettingsMetrics.inset, SettingsMetrics.inset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -784,7 +588,7 @@ class _Actions extends StatelessWidget {
     builder: (context, constraints) {
       final style = Theme.of(context).textTheme.labelLarge;
       final scaler = MediaQuery.textScalerOf(context);
-      final half = (constraints.maxWidth - VoiceModelCard.buttonGap) / 2;
+      final half = (constraints.maxWidth - 12.0) / 2;
       final fits =
           children.length < 2 ||
           labels.every((label) {
@@ -802,7 +606,7 @@ class _Actions extends StatelessWidget {
         return Row(
           children: [
             for (final (i, button) in children.indexed) ...[
-              if (i > 0) const SizedBox(width: VoiceModelCard.buttonGap),
+              if (i > 0) const SizedBox(width: 12.0),
               Expanded(child: button),
             ],
           ],
@@ -811,4 +615,91 @@ class _Actions extends StatelessWidget {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: children);
     },
   );
+}
+
+/// The Kokoro Hindi/Urdu voice: size, download progress, retry, delete.
+/// It downloads itself on first read-aloud use; this card is where its state
+/// is seen and controlled.
+class KokoroVoiceCard extends ConsumerWidget {
+  const KokoroVoiceCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = DshColors.of(context);
+    final model = ref.watch(kokoroModelProvider);
+    final controller = ref.read(kokoroModelProvider.notifier);
+    final sizeMb = (kokoroDownloadBytes / 1048576).round();
+    final doneMb = (model.doneBytes / 1048576).round();
+    final (status, statusColor) = switch (model.status) {
+      KokoroStatus.absent => ('Not downloaded', theme.colorScheme.onSurfaceVariant),
+      KokoroStatus.downloading => ('Downloading ${(model.fraction * 100).floor()}%', theme.colorScheme.onSurfaceVariant),
+      KokoroStatus.extracting => ('Preparing…', theme.colorScheme.onSurfaceVariant),
+      KokoroStatus.ready => ('Ready', colors.success),
+      KokoroStatus.failed => ('Download failed', colors.danger),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(SettingsMetrics.inset, 14, SettingsMetrics.inset, SettingsMetrics.inset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Kokoro Hindi/Urdu voice',
+                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15, height: 1.4),
+                ),
+              ),
+              Text(status, style: theme.textTheme.bodySmall?.copyWith(color: statusColor)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            switch (model.status) {
+              KokoroStatus.absent =>
+                '$sizeMb MB one-time download from sherpa-onnx (GitHub), then it speaks offline. '
+                    'It downloads itself the first time you tap listen.',
+              KokoroStatus.downloading => '$doneMb MB of $sizeMb MB downloaded.',
+              KokoroStatus.extracting => 'Download complete, preparing the voice…',
+              KokoroStatus.ready => 'On this phone, works offline. Read-aloud uses it when no Gemini key is saved.',
+              KokoroStatus.failed => model.error ?? 'Download failed. Tap Retry.',
+            },
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary, height: 1.35),
+          ),
+          if (model.busy) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(value: model.status == KokoroStatus.extracting ? null : model.fraction),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: model.busy || model.ready ? null : () => unawaited(controller.ensure()),
+                  child: Text(
+                    switch (model.status) {
+                      KokoroStatus.absent => 'Download ($sizeMb MB)',
+                      KokoroStatus.failed => 'Retry download',
+                      KokoroStatus.ready => 'Downloaded',
+                      _ => 'Downloading…',
+                    },
+                  ),
+                ),
+              ),
+              if (model.ready) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => unawaited(controller.delete()),
+                    child: const Text('Delete'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -240,6 +240,11 @@ class CompanionSpeaker {
   /// Why the last fetched sentence failed, for the settings page.
   String? lastError;
 
+  /// Whether a failed fetched sentence may be read in the phone's own voice.
+  /// Read-aloud turns this off: only Gemini or Kokoro may speak there, and a
+  /// failure must surface as an error, never as the robotic default voice.
+  bool phoneFallback = true;
+
   Stream<CompanionVoiceEvent> get events => _events.stream;
   /// A preview or another caller can stop a sentence before native playback knows its ID.
   Stream<void> get stops => _stops.stream;
@@ -439,7 +444,7 @@ class CompanionSpeaker {
             await Future.any([warmPhone(), cut]);
             if (line.generation != _generation) continue;
           }
-          if (!started && _phoneReady) {
+          if (!started && _phoneReady && phoneFallback) {
             _events.add(CompanionVoiceEvent(CompanionVoiceEventType.fallback, line.id));
             if (line.text.length > _systemSpeechLimit) {
               await _speakLongFallback(line);

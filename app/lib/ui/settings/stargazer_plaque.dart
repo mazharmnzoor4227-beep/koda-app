@@ -1,15 +1,9 @@
-// Whale Island ("鲸屿") entry surfaces: the About page card, the Settings Hub
-// banner and the keepsake medallion.
-//
-// Both entries are plain native rows — cover thumbnail, title, subtitle,
-// chevron — built on `GlassSurface` so they sit in the same visual system as
-// every other settings row. Resting UI uses the pre-rendered 3D WebP theme
-// cover (or the locally cached 3D snapshot once visited) with zero resident
-// WebView or WebGL overhead; tapping opens the on-demand 360°
-// `WhaleIslandStageSheet`.
+// The stargazer surfaces: the About page's star-verify card, the Settings
+// Hub pill and the keepsake medallion. (The 3D island scene that used to
+// sit behind these entries was removed to slim the app; the star claim and
+// its serial number stay.)
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,22 +15,12 @@ import '../../state/stargazer_verify_state.dart';
 import '../../state/workshop_account_state.dart';
 import '../../whale_island/whale_island_client.dart'
     show WhaleIslandClaimError, formatWhaleIslandSerialDigits, whaleIslandTotalClaimedProvider;
-import '../../whale_island/whale_island_dna.dart';
-import '../whale_island/whale_island_stage_sheet.dart';
 import '../star/star_prompt_dialog.dart' show openStarProject;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../workshop/workshop_sign_in.dart' show showGitHubSignInSheet;
 import '../common/app_sheet.dart' show SheetGroup;
-import 'settings_widgets.dart' show SettingsTile;
 import 'voxel_badge.dart';
-
-/// Identity hue for the Whale Island row. 2 (藕荷) is the one tint no group on
-/// the Settings Hub uses, so the row reads as its own thing without shouting.
-const whaleIslandHue = 2;
-
-/// Bundled pre-rendered 3D WebP cover asset for [theme] (zero WebGL overhead).
-String whaleIslandCoverAsset(WhaleIslandTheme theme) => 'assets/whale_island/covers/${theme.wireId}.webp';
 
 String formatStargazerDate(int utcMs) {
   final dt = DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true).toLocal();
@@ -45,10 +29,6 @@ String formatStargazerDate(int utcMs) {
   final d = dt.day.toString().padLeft(2, '0');
   return '$y.$m.$d';
 }
-
-/// Opens the interactive 360° Whale Island stage sheet.
-Future<void> showStargazerSheet(BuildContext context, {bool triggerUnlockCeremony = false}) =>
-    showWhaleIslandStageSheet(context, triggerUnlockCeremony: triggerUnlockCeremony);
 
 /// Quiet, understated version + star indicator on the Settings Hub's About row.
 class StargazerHubPill extends StatelessWidget {
@@ -100,141 +80,8 @@ class StargazerMedallion extends StatelessWidget {
   );
 }
 
-/// Rounded pre-rendered 3D Whale Island cover thumbnail shared by every entry
-/// surface (About card, Settings Hub banner, Star Prompt preview card).
-class WhaleIslandCoverThumbnail extends StatelessWidget {
-  const WhaleIslandCoverThumbnail({
-    super.key,
-    required this.theme,
-    required this.width,
-    required this.height,
-    this.cachedPreview,
-    this.borderRadius = AppShape.radiusSm,
-    this.assetKey,
-    this.previewKey,
-  });
-
-  final WhaleIslandTheme theme;
-  final double width;
-  final double height;
-  final Uint8List? cachedPreview;
-  final BorderRadiusGeometry borderRadius;
-
-  /// Optional keys so entry surfaces can be addressed in widget tests.
-  final Key? assetKey;
-  final Key? previewKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = dark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.06);
-    return SizedBox(
-      width: width,
-      height: height,
-      child: ClipRSuperellipse(
-        borderRadius: borderRadius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _WhaleIslandCoverFallback(theme: theme),
-            if (cachedPreview != null)
-              Image.memory(
-                cachedPreview!,
-                key: previewKey,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => _WhaleIslandCoverAsset(key: assetKey, theme: theme),
-              )
-            else
-              _WhaleIslandCoverAsset(key: assetKey, theme: theme),
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: borderRadius,
-                    side: BorderSide(color: borderColor, width: 0.75),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One line of status under the entry title: the island's number once it has
-/// one, otherwise what is still missing.
-String whaleIslandEntrySubtitle(L10n l10n, StargazerRecord? stargazer) => switch (stargazer) {
-  final record? when record.serialNo != null => l10n.whaleIslandSettingsEntryLit(record.serialNo!),
-  _? => l10n.whaleIslandCardLitPendingSubtitle,
-  null => l10n.whaleIslandSettingsEntryUnlit,
-};
-
-/// The Whale Island row itself: a settings row like any other — tinted icon,
-/// title, one line of status, chevron — so both entries read as part of the
-/// page instead of an advert pasted on top of it.
-class _WhaleIslandEntryTile extends ConsumerWidget {
-  const _WhaleIslandEntryTile({required this.tileKey, this.statusOnTheRight = false});
-
-  final Key tileKey;
-
-  /// The Settings Hub keeps every row one line tall, so there the status sits
-  /// on the right instead of under the title.
-  final bool statusOnTheRight;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final stargazer = ref.watch(easterEggProvider.select((s) => s.stargazer));
-    final serialNo = stargazer?.serialNo;
-    return Builder(
-      builder: (rowContext) => SettingsTile(
-        key: tileKey,
-        icon: AppIcons.whaleIsland,
-        tint: whaleIslandHue,
-        title: l10n.whaleIslandSettingsEntryTitle,
-        subtitle: statusOnTheRight ? null : whaleIslandEntrySubtitle(l10n, stargazer),
-        value: statusOnTheRight
-            ? Text(
-                serialNo != null
-                    ? formatWhaleIslandSerial(serialNo)
-                    : stargazer != null
-                    ? l10n.whaleIslandSyncNumber
-                    : l10n.whaleIslandEntryValueUnlit,
-                style: serialNo != null ? AppType.monoLabel() : null,
-              )
-            : null,
-        titleMaxLines: 1,
-        onTap: () {
-          Feel.tap();
-          CardOrigin.remember(rowContext);
-          unawaited(showWhaleIslandStageSheet(rowContext));
-        },
-      ),
-    );
-  }
-}
-
-/// Whale Island entry row perched under `SettingsOverview` on the Settings Hub.
-class WhaleIslandSettingsBanner extends StatelessWidget {
-  const WhaleIslandSettingsBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) => const SheetGroup(
-    margin: EdgeInsets.fromLTRB(16, 0, 16, 24),
-    children: [
-      _WhaleIslandEntryTile(tileKey: ValueKey('settings-whale-island-banner'), statusOnTheRight: true),
-    ],
-  );
-}
-
-/// Whale Island entry card at the top of `AboutPage`.
-///
-/// A native row (3D cover thumbnail, title, subtitle, chevron) on
-/// `GlassSurface(tier: GlassTier.card)`, with a contextual action below it when
-/// the island still needs a Star or a serial-number sync.
+/// Star-verify card at the top of `AboutPage`: shown only while the star
+/// still needs verifying or its serial number still needs syncing.
 class StargazerPlaqueCard extends ConsumerStatefulWidget {
   const StargazerPlaqueCard({super.key});
 
@@ -299,10 +146,7 @@ class _StargazerPlaqueCardState extends ConsumerState<StargazerPlaqueCard> with 
       }
       final ok = await ref.read(stargazerVerifyProvider.notifier).verifySignedInAccount();
       if (!mounted) return;
-      if (ok) {
-        Feel.moment(Haptic.launch, Cue.done);
-        await showWhaleIslandStageSheet(context, triggerUnlockCeremony: true);
-      }
+      if (ok) Feel.moment(Haptic.launch, Cue.done);
     } finally {
       _autoVerifyInFlight = false;
     }
@@ -315,10 +159,7 @@ class _StargazerPlaqueCardState extends ConsumerState<StargazerPlaqueCard> with 
       Feel.tap();
       final ok = await ref.read(stargazerVerifyProvider.notifier).verifySignedInAccount();
       if (!mounted) return;
-      if (ok) {
-        Feel.moment(Haptic.launch, Cue.done);
-        await showWhaleIslandStageSheet(context, triggerUnlockCeremony: true);
-      } else {
+      if (ok) Feel.moment(Haptic.launch, Cue.done); else {
         Feel.moment(Haptic.question);
       }
     } finally {
@@ -360,25 +201,24 @@ class _StargazerPlaqueCardState extends ConsumerState<StargazerPlaqueCard> with 
     final totalClaimed = lit ? null : ref.watch(whaleIslandTotalClaimedProvider).value;
     final hasAction = !lit || stargazer.serialNo == null;
 
+    if (!hasAction) return const SizedBox.shrink();
     return SheetGroup(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
-        const _WhaleIslandEntryTile(tileKey: ValueKey('stargazer-plaque-card')),
-        if (hasAction)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
-            child: !lit
-                ? _UnlitAction(
-                    verify: verify,
-                    signedIn: signedIn,
-                    signedInLogin: signedInLogin,
-                    awaitingReturn: _awaitingGitHubStarReturn,
-                    totalClaimed: totalClaimed,
-                    onStar: () => unawaited(_onOneTapStar()),
-                    onRetryVerify: () => unawaited(_retryVerifyOnCard()),
-                  )
-                : _PendingSyncAction(verify: verify, onSync: () => unawaited(_syncClaimNumber())),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: !lit
+              ? _UnlitAction(
+                  verify: verify,
+                  signedIn: signedIn,
+                  signedInLogin: signedInLogin,
+                  awaitingReturn: _awaitingGitHubStarReturn,
+                  totalClaimed: totalClaimed,
+                  onStar: () => unawaited(_onOneTapStar()),
+                  onRetryVerify: () => unawaited(_retryVerifyOnCard()),
+                )
+              : _PendingSyncAction(verify: verify, onSync: () => unawaited(_syncClaimNumber())),
+        ),
       ],
     );
   }
@@ -552,55 +392,6 @@ class _PendingSyncAction extends StatelessWidget {
           label: Text(verify.syncingClaim ? l10n.whaleIslandSyncingNumber : l10n.whaleIslandSyncNumber),
         ),
       ],
-    );
-  }
-}
-
-/// Pre-rendered 3D theme cover asset backed by a theme-toned gradient so there
-/// is never a blank frame while the WebP decodes or if decoding fails.
-class _WhaleIslandCoverAsset extends StatelessWidget {
-  const _WhaleIslandCoverAsset({super.key, required this.theme});
-
-  final WhaleIslandTheme theme;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      _WhaleIslandCoverFallback(theme: theme),
-      Image.asset(
-        whaleIslandCoverAsset(theme),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-      ),
-    ],
-  );
-}
-
-/// Lightweight theme-toned gradient block shown only if a cover asset fails to decode.
-class _WhaleIslandCoverFallback extends StatelessWidget {
-  const _WhaleIslandCoverFallback({required this.theme});
-
-  final WhaleIslandTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    final backdrop = Color(theme.backdropArgb);
-    final ambient = Color(theme.ambientArgb);
-    final metal = Color(theme.metalArgb);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            backdrop,
-            Color.lerp(backdrop, ambient, 0.55)!,
-            Color.lerp(backdrop, metal, 0.22)!,
-          ],
-        ),
-      ),
     );
   }
 }

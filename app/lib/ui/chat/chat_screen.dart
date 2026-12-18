@@ -36,6 +36,9 @@ import '../../state/commands_state.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/composer_insert.dart';
 import '../../state/connector_status_cache.dart';
+import '../../connectors/connector_connect.dart' show RemoteConnectorState, remoteConnectorStateProvider;
+import '../../state/artifacts.dart' show ArtifactKind, sessionArtifactsProvider;
+import 'widgets/deploy_cards.dart';
 import '../../state/phone_skill_use.dart';
 import '../../state/composer_quote.dart';
 import '../../state/connection_state.dart';
@@ -816,6 +819,42 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final currentSession = ref.read(currentSessionProvider);
     final isSlash = drafts.isEmpty && quote == null && generate == null && parseSlashInput(text) != null;
     if (activeHost.isLocal && drafts.isEmpty && generate == null && !isSlash && mode == SendMode.now) {
+      // A task that needs a connector that is not connected yet gets the
+      // connect card right here in chat (official OAuth/MCP sign-in, then
+      // the task continues by itself) instead of failing or sending the
+      // user to Settings. Connected already: the agent just does the task.
+      // A status question ("Notion connect he deko") still answers from
+      // cache below; only a task that needs the connector gets the card.
+      final wanted = currentSession == null || ConnectorStatusCache.isStatusOnlyQuery(text)
+          ? null
+          : connectorWanted(text);
+      if (wanted != null &&
+          ref.read(remoteConnectorStateProvider(wanted)) != RemoteConnectorState.connected) {
+        final web = ref
+            .read(sessionArtifactsProvider(currentSession!))
+            .expand((t) => t.files)
+            .where((f) => f.kind == ArtifactKind.web)
+            .lastOrNull;
+        offerConnectCard(
+          ref,
+          currentSession,
+          wanted,
+          websitePath: web?.path,
+          continuePrompt:
+              '${wanted.title} is now connected. Continue my task: $text',
+        );
+        final fast = ref.read(fastCloudChatProvider.notifier);
+        _input.clear();
+        _saveDraft();
+        Feel.cue(Cue.send);
+        fast.addInstantPair(
+          text,
+          '${wanted.title} is not connected yet. Tap Connect on the ${wanted.title} card below — '
+              'it opens ${wanted.title}\'s official sign-in page, and then I will continue automatically. '
+              'No password or token is needed in chat.',
+        );
+        return;
+      }
       final connectorTarget = ConnectorStatusCache.matchConnectorQuery(text);
       if (connectorTarget != null && ConnectorStatusCache.isStatusOnlyQuery(text)) {
         final fast = ref.read(fastCloudChatProvider.notifier);
@@ -2310,6 +2349,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                               child: _SessionFastConnectorBanner(
                                 onDismiss: () => ref.read(fastCloudChatProvider.notifier).clear(),
                               ),
+                            ),
+                          if (sessionId != null)
+                            Positioned(
+                              left: 14,
+                              right: 14,
+                              bottom: 16,
+                              child: ChatDeployCards(sessionId: sessionId),
                             ),
                         ],
                       ),

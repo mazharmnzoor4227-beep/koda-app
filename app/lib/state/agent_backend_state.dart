@@ -56,6 +56,45 @@ final agentBackendChoiceProvider = NotifierProvider<AgentBackendChoiceController
   AgentBackendChoiceController.new,
 );
 
+/// Backends whose session has actually opened on this Host (ACP initialize
+/// and session creation answered): the only ones that may say Ready. A
+/// custom agent that merely exists on disk — an interactive TUI with no ACP
+/// mode — never lands here, so it never shows a fake Ready/In use.
+class TestedAgentsController extends Notifier<Set<String>> {
+  String _key = '';
+
+  @override
+  Set<String> build() {
+    final host = ref.watch(activeHostProvider);
+    _key = 'agent_tested.${host.kind.name}.${host.id}';
+    final key = _key;
+    unawaited(() async {
+      try {
+        final stored = (await SharedPreferences.getInstance()).getStringList(key);
+        if (ref.mounted && _key == key && stored != null) state = stored.toSet();
+      } catch (_) {}
+    }());
+    return const {};
+  }
+
+  void mark(String backendId) {
+    if (state.contains(backendId)) return;
+    state = {...state, backendId};
+    final key = _key;
+    final values = state.toList();
+    unawaited(() async {
+      try {
+        await (await SharedPreferences.getInstance()).setStringList(key, values);
+      } catch (_) {}
+    }());
+  }
+}
+
+final testedAgentsProvider = NotifierProvider<TestedAgentsController, Set<String>>(TestedAgentsController.new);
+
+/// A custom agent the user registered: Ready only after a real test run.
+bool agentIsCustom(String backendId) => backendId.startsWith('acp:custom-');
+
 /// Bumped to look again past the Host's detection cache (after an install).
 class AgentBackendsRefresh extends Notifier<int> {
   /// The bump the Host has answered: a later read of the list is an ordinary one.
@@ -632,6 +671,22 @@ class AgentChatController extends Notifier<AgentChatView> {
     await again();
   }
 
+  /// Tests the agent again after its process exited: opens a session; the
+  /// banner clears only when one really opens, else it says why again.
+  Future<void> _retest() async {
+    final channel = _channel;
+    if (channel == null) return;
+    try {
+      await _session(channel, _generation);
+      if (ref.mounted) state = _view();
+    } catch (error) {
+      if (!ref.mounted) return;
+      if (_notLive(error)) _ended();
+      _again = _retest;
+      state = _view(error: _describe(error), retryable: true);
+    }
+  }
+
   /// The app goes to the background: what is on screen is kept (it may not
   /// come back), and a conversation nothing is happening in lets go of its
   /// session, so the Host sees it idle and may close it. A running turn, or
@@ -666,6 +721,8 @@ class AgentChatController extends Notifier<AgentChatView> {
     _commandsRevision = _transcript.commandsRevision;
     _settlePending();
     state = _view(session: session, saved: null, capabilities: attachment.capabilities, connected: true);
+    // A session really opened: this agent may say Ready from now on.
+    ref.read(testedAgentsProvider.notifier).mark(_backend);
     unawaited(_remember(_conversationOf(session)));
     _save();
     // The agent's settings page offers what its sessions offer.
@@ -965,7 +1022,11 @@ class AgentChatController extends Notifier<AgentChatView> {
             _Problem.unsure || _Problem.timeout || _Problem.offline => true,
             _ => false,
           };
-      state = _view(error: unsure ? appL10n.agentSubmitUnsure : _describe(error));
+      // A process that exited before answering gets a Retry that really
+      // tests the agent again (opens a session), not a dead red banner.
+      final exited = _problemOf(error) == _Problem.processExited;
+      if (exited) _again = _retest;
+      state = _view(error: unsure ? appL10n.agentSubmitUnsure : _describe(error), retryable: exited);
       return submitted;
     }
   }
@@ -1260,6 +1321,9 @@ class AgentChatController extends Notifier<AgentChatView> {
     _Problem.rateLimit => _backend == 'acp:opencode'
         ? 'OpenCode daily free limit reached for this model. Switch to another free model in Agents > OpenCode, wait for the daily reset, or use your saved Gemini API key.'
         : 'Rate limit or daily quota reached. Switch models, wait a moment, or check your API key.',
+    _Problem.processExited =>
+      '$_label stopped before answering (its process exited). It may not support ACP/headless mode, '
+          'or it still needs install or sign-in. Open Agents > $_label to check, then tap Retry to test it again.',
     _Problem.timeout => appL10n.agentOpenTimeout,
     _Problem.offline => appL10n.agentBackendOffline,
     _Problem.gone => appL10n.agentOpenGone,
@@ -1282,7 +1346,7 @@ class _Superseded implements Exception {
   const _Superseded();
 }
 
-enum _Problem { tooMany, notInstalled, signIn, rateLimit, timeout, offline, gone, ended, unsure, other }
+enum _Problem { tooMany, notInstalled, signIn, rateLimit, processExited, timeout, offline, gone, ended, unsure, other }
 
 final _saysGone = RegExp(
   r'(找不到|未找到).*(会话|转录)|(session|thread|conversation|transcript)[^.]* not found|no conversation found',
@@ -1291,6 +1355,10 @@ final _saysGone = RegExp(
 final _saysNotInstalled = RegExp(r'未安装|未找到|not installed|was not found|command not found|ENOENT', caseSensitive: false);
 final _saysSignIn = RegExp(
   r'未登录|请先登录|not (logged|signed) in|log ?in required|sign in to|unauthori[sz]ed|authentication (failed|required)',
+  caseSensitive: false,
+);
+final _saysProcessExited = RegExp(
+  r'agent process exited|process exited while|exited \(\d+\)|exited \(unknown\)',
   caseSensitive: false,
 );
 final _saysRateLimit = RegExp(
@@ -1321,6 +1389,7 @@ _Problem _problemOf(Object error) {
         if (_saysNotInstalled.hasMatch(message)) return _Problem.notInstalled;
         if (_saysSignIn.hasMatch(message)) return _Problem.signIn;
         if (_saysRateLimit.hasMatch(message)) return _Problem.rateLimit;
+        if (_saysProcessExited.hasMatch(message)) return _Problem.processExited;
     }
     return _Problem.other;
   }

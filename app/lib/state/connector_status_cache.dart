@@ -4,6 +4,7 @@ import 'package:dsh_client/dsh_client.dart' hide OfficialConnector;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../connectors/remote_connectors.dart';
 import '../ui/plugins/official_connectors.dart';
 import 'connection_state.dart';
 import 'custom_mcp_state.dart';
@@ -154,6 +155,10 @@ class ConnectorStatusCache {
   static String? matchConnectorQuery(String text) {
     final lower = text.trim().toLowerCase();
     if (lower.isEmpty) return null;
+    if (RegExp(r'\bcloudflare\b').hasMatch(lower)) return 'cloudflare';
+    if (RegExp(r'\bvercel\b').hasMatch(lower)) return 'vercel';
+    if (RegExp(r'\bgithub\b').hasMatch(lower)) return 'github';
+    if (RegExp(r'\bsupabase\b').hasMatch(lower)) return 'supabase';
     if (RegExp(r'\bnotion\b').hasMatch(lower)) return 'notion';
     if (RegExp(r'\bfeishu\b|\blark\b').hasMatch(lower)) return 'feishu';
     if (RegExp(r'\bwecom\b').hasMatch(lower)) return 'wecom';
@@ -201,6 +206,8 @@ class ConnectorStatusCache {
       );
     }
 
+    final remote = RemoteConnector.byId(id);
+    if (remote != null) return _inspectRemote(snap, remote);
     final official = OfficialConnector.values.where((c) => c.id == id).firstOrNull;
     final title = official != null ? (id == 'notion' ? 'Notion' : id[0].toUpperCase() + id.substring(1)) : id;
     final pkg = official?.packageName ?? '@deepseek-ai/dsh-$id';
@@ -275,6 +282,38 @@ class ConnectorStatusCache {
     );
   }
 
+
+  /// A one-tap remote MCP connector (Cloudflare/Vercel/GitHub/Notion/
+  /// Supabase): connected only when the Host reports its server connected
+  /// or its account signed in with the server present — never guessed.
+  static ConnectorTargetStatus _inspectRemote(ConnectorCheckSnapshot snap, RemoteConnector remote) {
+    final row = snap.customMcp.where((m) => m.name == remote.serverName).firstOrNull;
+    final running = snap.mcpServers.where((m) => m.name == remote.serverName).firstOrNull;
+    final account = snap.accounts.where((a) => a.key == remote.accountKey).firstOrNull;
+    final connected = running?.status.state == 'connected' ||
+        (_accountSignedIn(account) && running != null);
+    if (connected) {
+      return ConnectorTargetStatus(
+        id: remote.id,
+        title: remote.title,
+        installed: true,
+        enabled: true,
+        signedIn: true,
+        summary: '${remote.title} is connected and active (checked in ${snap.elapsedMs}ms).',
+      );
+    }
+    return ConnectorTargetStatus(
+      id: remote.id,
+      title: remote.title,
+      installed: row != null,
+      enabled: row != null && row.state != 'off',
+      signedIn: false,
+      needsEngine: !snap.engineConnected,
+      summary: !snap.engineConnected
+          ? '${remote.title} is not connected yet (checked in ${snap.elapsedMs}ms; local engine is offline).'
+          : '${remote.title} is not connected yet (checked in ${snap.elapsedMs}ms). Tap Connect on the ${remote.title} card in chat or in Plugins → Connectors — it opens ${remote.title}\'s official sign-in page.',
+    );
+  }
   static bool _accountSignedIn(ConnectorAccount? account) {
     if (account == null) return false;
     final phase = '${account.display['phase'] ?? ''}'.toLowerCase();

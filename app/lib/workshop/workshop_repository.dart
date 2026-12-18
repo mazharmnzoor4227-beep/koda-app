@@ -131,8 +131,14 @@ class LocalWorkshopPackages implements WorkshopPackages {
   Future<int> copyOverhead(String kind) async {
     if (kind != 'companion') return 0;
     final bytes = await companion.runtimeBytes();
-    // Workshop characters bring no runtime; a bundled pack can supply the first one.
-    if (bytes == 0 && !await hasBundledCompanionPack()) workshopInvalid('workshop_runtime_missing');
+    // Workshop characters bring no runtime; the first one comes from the
+    // bundled pack, or is downloaded by the install itself (one tap on Get).
+    if (bytes == 0) {
+      if (await hasBundledCompanionPack()) return 0;
+      final source = companionPackSource;
+      if (source == null) workshopInvalid('workshop_runtime_missing');
+      return source.bytes;
+    }
     return bytes;
   }
 
@@ -147,10 +153,12 @@ class LocalWorkshopPackages implements WorkshopPackages {
           await companion.install(archive.path, workshop: receipt, replaceExisting: replaceExisting);
         } on CompanionPackException catch (error) {
           // Her first companion on this phone: a pack from the Workshop carries
-          // no runtime, so the one inside the app goes in first, as a file
-          // import does (she then waits on the shelf).
+          // no runtime, so a full pack goes in first — the one inside the app,
+          // or the published download fetched right here — as a file import
+          // does (she then waits on the shelf). One tap, nothing to import by
+          // hand first.
           if (error.problem != CompanionPackProblem.noRuntime) rethrow;
-          final bundled = await loadBundledCompanionPack();
+          final bundled = await loadRuntimePackBytes();
           if (bundled == null) rethrow;
           final stamp = DateTime.now().microsecondsSinceEpoch;
           final runtime = File('${companion.root.parent.path}/companion-runtime-$stamp.zip');

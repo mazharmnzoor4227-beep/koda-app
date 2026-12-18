@@ -143,7 +143,6 @@ class _PorchPageState extends ConsumerState<PorchPage> {
     showPostcardSheet(
       context,
       postcard: postcard,
-      onVisitIsland: (card) => openNeighborIsland(context, card),
       onVisitBack: (neighbor) {
         Navigator.of(context).pop();
         unawaited(showVisitSendSheet(context, neighbor));

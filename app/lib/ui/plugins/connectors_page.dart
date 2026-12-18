@@ -33,6 +33,7 @@ import 'mcp/mcp_probe.dart';
 import 'mcp/mcp_server_form_page.dart';
 import 'official_connectors.dart';
 import 'plugin_detail_sheet.dart';
+import 'remote_connectors_section.dart';
 
 /// MCP servers the Host manages, live; null when it does not say.
 final mcpServersProvider = StreamProvider.autoDispose<List<McpManagedServer>?>((ref) {
@@ -190,6 +191,9 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
       title: l10n.connectorsTitle,
       subtitle: Text(l10n.connectorsHint),
       children: [
+        // Cloudflare/Vercel/GitHub/Notion/Supabase: one-tap official MCP
+        // connectors, shown even before anything else is installed.
+        const RemoteConnectorsSection(),
         if (empty && (accounts.hasError || servers.hasError))
           EmptyView(
             icon: AppIcons.plugin,

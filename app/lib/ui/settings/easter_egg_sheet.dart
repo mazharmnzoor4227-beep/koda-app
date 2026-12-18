@@ -18,7 +18,7 @@ import '../common/sheet_title_bar.dart';
 import '../shell/brand_mark.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'stargazer_plaque.dart' show StargazerMedallion, showStargazerSheet;
+import 'stargazer_plaque.dart' show StargazerMedallion;
 
 enum _TicketChoice { openCabinet, keep }
 
@@ -503,10 +503,6 @@ class EasterEggCabinetSheet extends ConsumerWidget {
         title: l10n.stargazerBadgeTitle,
         desc: l10n.stargazerBadgeDesc(stargazer?.login ?? 'github'),
         hint: l10n.stargazerBadgeHint,
-        onTapUnlit: () async {
-          Navigator.of(context).pop();
-          if (context.mounted) await showStargazerSheet(context);
-        },
       ),
       _BadgeSpec(
         id: EasterEggBadgeId.chimneyKnocker,

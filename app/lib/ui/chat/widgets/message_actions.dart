@@ -190,7 +190,7 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
             ),
             icon: swap(switch (reading) {
               ReadAloudPhase.idle => const Icon(AppIcons.readAloud, key: ValueKey('read-idle')),
-              ReadAloudPhase.loading => fluid
+              ReadAloudPhase.loading || ReadAloudPhase.downloading => fluid
                   ? QuietArc(key: const ValueKey('read-loading'), size: 16, color: colors.primary)
                   : SizedBox.square(
                       key: const ValueKey('read-loading'),
