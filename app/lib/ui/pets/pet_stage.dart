@@ -327,7 +327,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   bool _dragging = false;
   double _dragFoot = 0;
   double _lift = 0;
-  Offset? _dragPos;
   late final AnimationController _drop = AnimationController(vsync: this, value: 1)..addListener(_tick);
   double _dropFrom = 0;
 
@@ -888,23 +887,8 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     _roamTimer?.cancel();
     _idleTimer?.cancel();
     _walk.stop();
-    final pack = _pack;
-    final prefs = ref.read(petPrefsProvider);
-    final s = _scale;
-    Offset? startPos;
-    if (pack != null) {
-      final canvas = Size(pack.canvas.width * s, pack.canvas.height * s);
-      if (prefs.sideDock != PetSideDock.none && _stage != Size.zero) {
-        final left = prefs.sideDock == PetSideDock.left ? 4.0 : math.max(4.0, _stage.width - canvas.width - 4.0);
-        final top = (_stage.height * prefs.sideY).clamp(80.0, math.max(80.0, _stage.height - canvas.height - 80.0)).toDouble();
-        startPos = Offset(left, top);
-      } else {
-        startPos = spot.rect.topLeft + Offset(_footX(spot) - pack.anchorX * s, -pack.baseline * s);
-      }
-    }
     setState(() {
       _dragFoot = _footX(spot);
-      _dragPos = startPos;
       _dragging = true;
       _walking = false;
       _roamed = null;
@@ -917,53 +901,22 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
 
   void _onDragUpdate(DragUpdateDetails details) {
     final spot = _spot;
-    final pack = _pack;
-    if (spot == null || pack == null || !_dragging) return;
-    final s = _scale;
-    final canvas = Size(pack.canvas.width * s, pack.canvas.height * s);
+    if (spot == null || !_dragging) return;
     final (lo, hi) = _range(spot);
     setState(() {
       _dragFoot = (_dragFoot + details.delta.dx).clamp(lo, hi);
+      // Held up a little; pulling up lifts it further, with some give.
       _lift = (_lift + details.delta.dy * 0.4).clamp(-PetMetrics.dragLift * 4, -PetMetrics.dragLift * 0.5);
-      final cur = _dragPos;
-      if (cur != null && _stage != Size.zero) {
-        _dragPos = Offset(
-          (cur.dx + details.delta.dx).clamp(0.0, math.max(0.0, _stage.width - canvas.width)),
-          (cur.dy + details.delta.dy).clamp(56.0, math.max(56.0, _stage.height - canvas.height)),
-        );
-      }
     });
   }
 
   void _onDragEnd([DragEndDetails? _]) {
     final spot = _spot;
-    final pack = _pack;
     if (!_dragging || spot == null) return;
-    final pos = _dragPos;
-    final s = _scale;
-    final canvasHeight = pack == null ? 44.0 : pack.canvas.height * s;
-    final canvasWidth = pack == null ? 44.0 : pack.canvas.width * s;
-    final centerX = pos == null ? _dragFoot : pos.dx + canvasWidth / 2;
-    const sideThreshold = 76.0;
-    final aboveComposer = pos != null && (pos.dy + canvasHeight) < (spot.rect.top - 18);
-    if (aboveComposer && _stage != Size.zero && (centerX <= sideThreshold || centerX >= _stage.width - sideThreshold)) {
-      final dock = centerX <= _stage.width / 2 ? PetSideDock.left : PetSideDock.right;
-      final normalizedY = (pos.dy / _stage.height).clamp(0.16, 0.78);
-      setState(() {
-        _dragging = false;
-        _dragPos = null;
-        _dropFrom = 0;
-        _lift = 0;
-      });
-      unawaited(ref.read(petPrefsProvider.notifier).setSideDock(dock, normalizedY));
-      if (_lastState == PetStateName.idle) _armIdle();
-      return;
-    }
-
-    final x = _clear(spot, pos != null ? (pos.dx + (pack?.anchorX ?? 50) * s - spot.rect.left).clamp(_range(spot).$1, _range(spot).$2) : _dragFoot);
+    // Let go: it settles on the perch, out of any area it keeps out of.
+    final x = _clear(spot, _dragFoot);
     setState(() {
       _dragging = false;
-      _dragPos = null;
       _dropFrom = _lift;
       _lift = 0;
     });
@@ -1076,17 +1029,11 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     if (shown) _bodyFullyHidden = false;
     final pauseSprite = !visible && (_bodyFullyHidden || fadeDuration == Duration.zero);
 
-    final isSideDocked = prefs.sideDock != PetSideDock.none && _stage != Size.zero;
-    final freeStagePos = _dragging
-        ? _dragPos
-        : (isSideDocked
-              ? Offset(
-                  prefs.sideDock == PetSideDock.left ? 4.0 : math.max(4.0, _stage.width - canvas.width - 4.0),
-                  (_stage.height * prefs.sideY).clamp(80.0, math.max(80.0, _stage.height - canvas.height - 80.0)).toDouble(),
-                )
-              : null);
-
-    final bodyInteractive = IgnorePointer(
+    final body = CompositedTransformFollower(
+      link: spot.link,
+      showWhenUnlinked: false,
+      offset: origin,
+      child: IgnorePointer(
         ignoring: !shown,
         child: AnimatedOpacity(
           opacity: shown ? 1 : 0,
@@ -1124,7 +1071,7 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
                       pack: pack,
                       anim: anim,
                       scale: s,
-                      flip: flip || (isSideDocked && prefs.sideDock == PetSideDock.left),
+                      flip: flip,
                       paused: pauseSprite,
                       onShown: () {
                         if (_ready) return;
@@ -1140,16 +1087,8 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
             ),
           ),
         ),
+      ),
     );
-
-    final body = freeStagePos != null
-        ? Positioned(left: freeStagePos.dx, top: freeStagePos.dy, child: bodyInteractive)
-        : CompositedTransformFollower(
-            link: spot.link,
-            showWhenUnlinked: false,
-            offset: origin,
-            child: bodyInteractive,
-          );
 
     final bubble = shown && !_dragging ? pet.bubble : null;
     const room = 160.0;

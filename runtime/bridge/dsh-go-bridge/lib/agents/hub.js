@@ -570,7 +570,7 @@ export class AgentHub {
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(),
       instructionPaths: new Set(),
       queue: [], // ACP only: inputs waiting for the turn to end, oldest first ({input, staged, sent})
-      model: null, title: null,
+      model: session.capabilities?.models?.current?.()?.model ?? null, title: null,
       instanceId: randomUUID(), turnToken: 0, activeTurn: null, openTurns: new Map(), cancellation: undefined,
       tellsContext: false, contextReads: 0,
     };
@@ -842,7 +842,9 @@ export class AgentHub {
   }
 
   async setModel(key, model) {
-    return this.#capability(key, 'models', 'cannot switch models').set({ model });
+    const models = this.#capability(key, 'models', 'cannot switch models');
+    if (typeof models.set !== 'function') throw new AgentError('unsupported', 'this session cannot switch models');
+    return models.set({ model });
   }
 
   async setMode(key, mode) {

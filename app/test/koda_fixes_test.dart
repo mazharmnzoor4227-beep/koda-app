@@ -16,6 +16,7 @@ import 'package:dsh_app/pets/pet_prefs.dart';
 import 'package:dsh_app/pets/pet_state.dart';
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/speech/call/gemini_live_call.dart';
+import 'package:dsh_app/state/agent_settings_state.dart';
 import 'package:dsh_app/state/chat_latency.dart';
 import 'package:dsh_app/state/connector_status_cache.dart';
 import 'package:dsh_app/state/fast_cloud_chat.dart';
@@ -461,6 +462,56 @@ void main() {
       expect(ConnectorStatusCache.isStatusOnlyQuery('How are my connectors?'), isTrue);
       expect(ConnectorStatusCache.isStatusOnlyQuery('Search Notion for Q4 sprint notes'), isFalse);
       expect(ConnectorStatusCache.isStatusOnlyQuery('Create a new page in Notion'), isFalse);
+    });
+  });
+
+  group('KODA 2.8.1 fixes', () {
+    test('default pet is deepy-whale and koda-panda migration reverts cleanly while preserving user packs', () async {
+      expect(builtInPets, ['deepy-whale', 'pink-fish']);
+      expect(defaultPetId, 'deepy-whale');
+
+      SharedPreferences.setMockInitialValues({
+        'pet.pack': 'koda-panda',
+        'pet.migrated_panda_v1': true,
+        'pet.side_dock': 'left',
+        'pet.side_y': 0.5,
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(petPrefsProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final loaded = container.read(petPrefsProvider);
+      expect(loaded.loaded, isTrue);
+      expect(loaded.packId, 'deepy-whale');
+      expect(loaded.packExplicit, isTrue);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('pet.pack'), 'deepy-whale');
+      expect(prefs.containsKey('pet.migrated_panda_v1'), isFalse);
+      expect(prefs.containsKey('pet.side_dock'), isFalse);
+      expect(prefs.containsKey('pet.side_y'), isFalse);
+
+      SharedPreferences.setMockInitialValues({
+        'pet.pack': 'user-panda',
+      });
+      final userContainer = ProviderContainer();
+      addTearDown(userContainer.dispose);
+      userContainer.read(petPrefsProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final userLoaded = userContainer.read(petPrefsProvider);
+      expect(userLoaded.packId, 'user-panda');
+      expect(userLoaded.packExplicit, isTrue);
+    });
+
+    test('AgentChatDefaultsController learns observed model when backend has no model chooser', () async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(agentChatDefaultsProvider('acp:freebuff').notifier);
+      await notifier.learn(const AgentSessionCapabilities(model: 'DeepSeek V4.1 Flash'));
+      final defaults = container.read(agentChatDefaultsProvider('acp:freebuff'));
+      expect(defaults.model, 'DeepSeek V4.1 Flash');
+      expect(defaults.models, isEmpty);
     });
   });
 }

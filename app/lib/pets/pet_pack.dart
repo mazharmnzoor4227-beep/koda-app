@@ -11,9 +11,6 @@ import 'package:flutter/services.dart';
 
 import 'pet_state.dart';
 
-/// Built-in vector KODA Panda mascot ID (no external spritesheet asset needed).
-const kodaPandaPetId = 'koda-panda';
-
 /// One frame of an animation: cell [i] of the sheet, shown for [ms].
 @immutable
 class PetFrame {
@@ -421,66 +418,8 @@ class PetPack {
     );
   }
 
-  /// Built-in vector Koda Panda mascot pack (renders cleanly at any DPI).
-  factory PetPack.kodaPanda() {
-    const box = Rect.fromLTWH(8, 6, 84, 90);
-    PetAnimation anim(String name, {bool loop = true, int frameMs = 240, int count = 4}) => PetAnimation(
-      name: name,
-      sheet: 'vector-panda',
-      frameWidth: 100,
-      frameHeight: 100,
-      cols: count,
-      box: box,
-      loop: loop,
-      frames: [for (var i = 0; i < count; i++) PetFrame(i, frameMs)],
-    );
-    return PetPack(
-      id: kodaPandaPetId,
-      name: 'Koda Panda',
-      canvas: const Size(100, 100),
-      anchorX: 50,
-      baseline: 94,
-      contentBox: box,
-      pixelArt: false,
-      animations: {
-        'idle': anim('idle', frameMs: 280),
-        'thinking': anim('thinking', frameMs: 180),
-        'working': anim('working', frameMs: 160),
-        'sleeping': anim('sleeping', frameMs: 420),
-        'waking': anim('waking', loop: false, frameMs: 180, count: 3),
-        'happy': anim('happy', loop: false, frameMs: 150, count: 4),
-        'walk': anim('walk', frameMs: 150),
-        'drag': anim('drag', frameMs: 180),
-      },
-      states: const {
-        'idle': ['idle'],
-        'thinking': ['thinking'],
-        'working': ['working'],
-        'juggling': ['working'],
-        'sweeping': ['working'],
-        'notification': ['happy'],
-        'attention': ['happy'],
-        'error': ['thinking'],
-        'carrying': ['idle'],
-        'sleeping': ['sleeping'],
-        'waking': ['waking'],
-      },
-      reactions: const {
-        'tapLeft': ['happy'],
-        'tapRight': ['happy'],
-        'tickle': ['happy'],
-        'annoyed': ['thinking'],
-        'drag': ['drag'],
-      },
-      roamAnim: 'walk',
-      roamFacing: PetFacing.front,
-    );
-  }
-
-  /// Reads `assets/pets/<id>/pack.json` from [bundle], or returns the built-in
-  /// vector [PetPack.kodaPanda] pack.
+  /// Reads `assets/pets/<id>/pack.json` from [bundle].
   static Future<PetPack> load(String id, [AssetBundle? bundle]) async {
-    if (id == kodaPandaPetId) return PetPack.kodaPanda();
     final raw = await (bundle ?? rootBundle).loadString('${folder(id)}/pack.json');
     final json = jsonDecode(raw);
     if (json is! Map<String, Object?>) throw const FormatException('pack.json');

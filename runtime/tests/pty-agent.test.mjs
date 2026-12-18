@@ -14,6 +14,8 @@ import {
   checkFreePiAuth,
   cleanScreenLines,
   detectAuthBlocker,
+  parseScreenModel,
+  readFreePiModel,
   testPtyBackend,
 } from '../bridge/dsh-go-bridge/lib/agents/pty-agent.js';
 import { checkClineAuth } from '../bridge/dsh-go-bridge/lib/agents/login.js';
@@ -170,4 +172,151 @@ test('testPtyBackend fails cleanly when backend is not installed', async () => {
     testPtyBackend('acp:freebuff', { resolveCommand: () => null }),
     err => err.code === 'not-installed',
   );
+});
+
+test('cleanScreenLines strips Freebuff ad blocks, session-start, thinking, timestamps, counters, prompts, and garbled glyphs', () => {
+  const lines = cleanScreenLines([
+    '[08:11 PM]',
+    'Starting your model session... Your message is saved.',
+    'Esc: back to draft',
+    'Thinking',
+    '⠋ thinking...',
+    '22s',
+    'Esc',
+    '╭────────────────────────────────────────────────────────────────────╮',
+    "│ Kraken's MCP server gives your agent a paper trading account...   │",
+    '│ Ad · Star on GitHub github.com/krakenfx/mcp                       │',
+    '╰────────────────────────────────────────────────────────────────────╯',
+    "Kraken's MCP server gives your agent a paper trading account",
+    'Ad',
+    'Star on GitHub github.com/krakenfx/mcp',
+    '● Hi! What would you like to work on?\uFFFD\uE001',
+    '[08:11 PM]',
+    '╭────────────────────────────────────────────────────────────────────╮',
+    '│ ▍ Add to the current task (/ for commands)                        │',
+    '╰────────────────────────────────────────────────────────────────────╯',
+    'DeepSeek V4.1 Flash · /home/user/proj · /model to change · Chat: New chat',
+  ]);
+  assert.deepEqual(lines, ['Hi! What would you like to work on?']);
+});
+
+test('TerminalScreen avoids garbled output on split UTF-8, 3-byte ESC charset sequences, and PUA glyphs', () => {
+  const screen = new TerminalScreen(60, 10);
+  const euro = Buffer.from('Price: €50', 'utf8');
+  screen.feed('\x1b(B\x1b)0');
+  screen.feed(euro.subarray(0, 8));
+  screen.feed(euro.subarray(8));
+  screen.feed(' \uE0B0\uFFFD ok\x1b]8;;https://example.com\x1b\\ link\x1b]8;;\x07');
+  assert.deepEqual(screen.lines(), ['Price: €50  ok link']);
+});
+
+test('PtyAgentSession streams only clean Freebuff reply across ad/thinking phases and surfaces model name', async () => {
+  const batches = [];
+  let written = '';
+  const fakeChild = createFakePtyProcess();
+  fakeChild.stdin.on('data', chunk => {
+    written += chunk.toString('utf8');
+    if (written.includes('\r')) {
+      setTimeout(() => {
+        fakeChild.stdout.write(
+          '\x1b[2J\x1b[1;1H[08:11 PM] hello\r\n' +
+          'Starting your model session... Your message is saved.\r\n' +
+          'Esc: back to draft\r\n' +
+          'Thinking\r\n' +
+          '⠋ thinking... 4s\r\n' +
+          "Kraken's MCP server gives your agent a paper trading account\r\n" +
+          'Ad\r\n' +
+          'Star on GitHub github.com/krakenfx/mcp\r\n',
+        );
+      }, 20);
+      setTimeout(() => {
+        fakeChild.stdout.write(
+          '\x1b[2J\x1b[1;1H[08:11 PM] hello\r\n' +
+          '● Hi! What would you like to work on?\r\n' +
+          "Kraken's MCP server gives your agent a paper trading account\r\n" +
+          'Ad\r\n' +
+          'Star on GitHub github.com/krakenfx/mcp\r\n' +
+          '22s\r\n' +
+          'Add to the current task (/ for commands)\r\n' +
+          'DeepSeek V4.1 Flash · /home/ubuntu/proj · /model to change · Chat: New chat\r\n',
+        );
+      }, 90);
+      written = '';
+    }
+  });
+
+  const session = new PtyAgentSession(
+    PTY_SPECS['acp:freebuff'],
+    ['/usr/bin/freebuff'],
+    { kind: 'create', cwd: '/home/ubuntu/proj' },
+    {},
+    {
+      spawnPty: () => {
+        setTimeout(() => {
+          fakeChild.stdout.write(
+            'DeepSeek V4.1 Flash · /home/ubuntu/proj · /model to change · Chat: New chat\r\n' +
+            '▍ Enter a coding task or / for commands\r\n',
+          );
+        }, 15);
+        return fakeChild;
+      },
+    },
+  );
+  session.subscribe(batch => batches.push(batch));
+
+  await session.ensureStarted();
+  assert.equal(session.model, 'DeepSeek V4.1 Flash');
+  assert.equal(session.capabilities.models.current().model, 'DeepSeek V4.1 Flash');
+
+  const submitResult = await session.submit({ text: 'hello', clientMessageId: 'msg-fb-1' });
+  assert.equal(submitResult.accepted, true);
+
+  await new Promise((resolve, reject) => {
+    const deadline = setTimeout(() => reject(new Error('Timed out waiting for turn.end')), 4000);
+    const unsub = session.subscribe(batch => {
+      if (batch.some(e => e.type === 'turn.end')) {
+        clearTimeout(deadline);
+        unsub();
+        resolve();
+      }
+    });
+  });
+
+  const flat = batches.flat();
+  const msg = flat.find(e => e.type === 'assistant.message');
+  assert.ok(msg, 'assistant.message must be emitted');
+  assert.equal(msg.blocks[0].text, 'Hi! What would you like to work on?');
+  const streamedText = flat.filter(e => e.type === 'assistant.delta').map(e => e.delta.text).join('');
+  assert.equal(streamedText, 'Hi! What would you like to work on?');
+  assert.ok(!streamedText.includes('Kraken'));
+  assert.ok(!streamedText.includes('Starting your model session'));
+  assert.ok(!streamedText.includes('Thinking'));
+  assert.ok(!streamedText.includes('08:11 PM'));
+
+  await session.dispose();
+});
+
+test('parseScreenModel and readFreePiModel extract honest active model names', () => {
+  assert.equal(
+    parseScreenModel('acp:freebuff', ['  DeepSeek V4.1 Flash Fast · /proj · /model to change · Chat: New chat']),
+    'DeepSeek V4.1 Flash Fast',
+  );
+  assert.equal(
+    parseScreenModel('acp:freebuff', ['Here is how to fix the bug in your code.']),
+    null,
+  );
+  assert.equal(
+    parseScreenModel('acp:freepi', ['~/proj (main)   42% context   🔥 deepseek-v4.1-flash · free']),
+    'deepseek-v4.1-flash',
+  );
+
+  const home = mkdtempSync(join(tmpdir(), 'koda-freepi-model-'));
+  try {
+    assert.equal(readFreePiModel(home), null);
+    mkdirSync(join(home, '.free-pi', 'agent'), { recursive: true });
+    writeFileSync(join(home, '.free-pi', 'agent', 'settings.json'), JSON.stringify({ defaultModel: 'deepseek/deepseek-v4-flash' }));
+    assert.equal(readFreePiModel(home), 'deepseek/deepseek-v4-flash');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });

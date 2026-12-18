@@ -225,7 +225,7 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
   /// no commands (it may not have got to it yet) leaves the last list alone.
   Future<void> learn(AgentSessionCapabilities caps) => _update(
     (d) => AgentChatDefaults(
-      model: d.model,
+      model: caps.models.isEmpty && caps.model != null ? caps.model : d.model,
       mode: d.mode,
       effort: d.effort,
       learned: true,

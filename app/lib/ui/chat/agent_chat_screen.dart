@@ -851,8 +851,13 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     // As DSH's: the Host's name off this phone, live background work, and on
     // a phone the folder the conversation runs in.
     final liveTasks = view.transcript.tasks.where((t) => t.background && t.live).length;
+    final activeModel = view.model?.trim();
+    final headerModel = activeModel != null && activeModel.isNotEmpty && view.capabilities.models.isEmpty
+        ? (agentShortModel(activeModel) ?? activeModel)
+        : null;
     final headerDetails = [
       if (!host.isLocal) hostLabel(host.kind, ref.watch(hostNameProvider(host))),
+      ?headerModel,
       if (liveTasks > 0) l10n.chatHeaderJobs(liveTasks),
       if (narrow && started) ?folderLabel(view.cwd),
     ];

@@ -21,7 +21,6 @@ import '../../launch/launch_state.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
-import '../shell/panda_mark.dart';
 import '../theme/theme.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
@@ -476,10 +475,8 @@ class CustomLaunchView extends StatelessWidget {
   }
 }
 
-/// KODA's own intro: the panda walks in from the left with its real walk
-/// cycle, stops in the centre sitting facing front, and KODA fades in below.
-/// Minimalist dark-mode KODA intro (~1.25s): crisp vector panda mark,
-/// subtle ambient radial bloom, and clean typographic wordmark lockup.
+/// KODA's own intro (~1.25s): the real panda asset sitting above the KODA
+/// wordmark with a subtle ambient radial bloom and clean typographic lockup.
 /// Tap anywhere to skip; reduced motion / Fast Mode skips directly.
 class _KodaIntro extends StatelessWidget {
   const _KodaIntro({super.key, required this.animation});
@@ -547,7 +544,13 @@ class _KodaIntro extends StatelessWidget {
                                 scale: scale,
                                 child: Opacity(
                                   opacity: markIn,
-                                  child: const PandaMark(size: 88),
+                                  child: Image.asset(
+                                    'assets/whale/black_idle.gif',
+                                    width: 88,
+                                    height: 88,
+                                    filterQuality: FilterQuality.none,
+                                    excludeFromSemantics: true,
+                                  ),
                                 ),
                               ),
                             ),

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
@@ -132,12 +133,26 @@ export function checkFreePiAuth(home = homedir()) {
   return 'missing';
 }
 
+/** Reads Free Pi's configured default model from ~/.free-pi/agent/settings.json if set. */
+export function readFreePiModel(home = homedir()) {
+  const file = join(home, '.free-pi', 'agent', 'settings.json');
+  if (!existsSync(file)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    if (parsed && typeof parsed === 'object' && typeof parsed.defaultModel === 'string' && parsed.defaultModel.trim()) {
+      return parsed.defaultModel.trim();
+    }
+  } catch { /* Ignore unreadable settings. */ }
+  return null;
+}
+
 export const PTY_SPECS = {
   'acp:freebuff': {
     id: 'acp:freebuff',
     label: 'Freebuff',
     bin: 'freebuff',
     authCheck: () => checkFreebuffAuth(),
+    initialModel: () => null,
     args: cwd => ['--cwd', cwd, '--trust-agents'],
     safeCwd: cwd => safeProjectCwd(cwd),
     env: { NO_COLOR: '1', CODEBUFF_DISABLE_ADS: '0' },
@@ -148,6 +163,7 @@ export const PTY_SPECS = {
     bin: 'free-pi-cli',
     shimEntry: ['node_modules', 'free-pi-cli', 'dist', 'index.js'],
     authCheck: () => checkFreePiAuth(),
+    initialModel: () => readFreePiModel(),
     args: () => ['--new'],
     safeCwd: cwd => cwd || homedir(),
     env: { NO_COLOR: '1', FREEPI_NO_AUTO_UPDATE: '1', FREEPI_HERDR: '0' },
@@ -166,6 +182,11 @@ function safeProjectCwd(cwd) {
 
 /** Compact VT100 character-cell screen buffer for reading clean TUI text. */
 export class TerminalScreen {
+  #state;
+  #params;
+  #oscEsc = false;
+  #decoder = new StringDecoder('utf8');
+
   constructor(cols = PTY_COLS, rows = PTY_ROWS) {
     this.cols = cols;
     this.rows = rows;
@@ -177,31 +198,34 @@ export class TerminalScreen {
     this.savedCol = 0;
     this.#state = 'ground';
     this.#params = '';
-    this.#escNext = '';
   }
-
-  #state;
-  #params;
-  #escNext;
 
   #emptyGrid() {
     return Array.from({ length: this.rows }, () => new Array(this.cols).fill(' '));
   }
 
   feed(chunk) {
-    const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      const code = text.charCodeAt(i);
+    const text = typeof chunk === 'string' ? chunk : this.#decoder.write(chunk);
+    for (const ch of text) {
+      const code = ch.codePointAt(0) ?? 0;
       if (this.#state === 'osc') {
+        if (this.#oscEsc) {
+          this.#oscEsc = false;
+          if (ch === '\\') { this.#state = 'ground'; continue; }
+        }
         if (code === 0x07) { this.#state = 'ground'; }
-        else if (code === 0x1b && text[i + 1] === '\\') { i++; this.#state = 'ground'; }
+        else if (code === 0x1b) { this.#oscEsc = true; }
+        continue;
+      }
+      if (this.#state === 'escIntermediate') {
+        if (code >= 0x30 && code <= 0x7e) this.#state = 'ground';
         continue;
       }
       if (this.#state === 'esc') {
         if (ch === '[') { this.#state = 'csi'; this.#params = ''; }
-        else if (ch === ']') { this.#state = 'osc'; }
-        else if (ch === 'P' || ch === '_' || ch === '^') { this.#state = 'osc'; }
+        else if (ch === ']') { this.#state = 'osc'; this.#oscEsc = false; }
+        else if (ch === 'P' || ch === '_' || ch === '^' || ch === 'X') { this.#state = 'osc'; this.#oscEsc = false; }
+        else if (code >= 0x20 && code <= 0x2f) { this.#state = 'escIntermediate'; }
         else if (ch === '7') { this.savedRow = this.row; this.savedCol = this.col; this.#state = 'ground'; }
         else if (ch === '8') { this.row = this.savedRow; this.col = this.savedCol; this.#state = 'ground'; }
         else if (ch === 'c') { this.grid = this.#emptyGrid(); this.row = 0; this.col = 0; this.#state = 'ground'; }
@@ -222,7 +246,19 @@ export class TerminalScreen {
       if (ch === '\n' || ch === '\v' || ch === '\f') { this.#newline(); continue; }
       if (ch === '\b') { if (this.col > 0) this.col--; continue; }
       if (ch === '\t') { this.col = Math.min(this.cols - 1, ((this.col >> 3) + 1) << 3); continue; }
-      if (code < 0x20 || code === 0x7f) continue;
+      if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) continue;
+      // Drop replacement characters, private-use icon glyphs, zero-width & variation selectors.
+      if (
+        code === 0xfffd ||
+        (code >= 0xe000 && code <= 0xf8ff) ||
+        code >= 0xf0000 ||
+        (code >= 0x200b && code <= 0x200f) ||
+        (code >= 0xfe00 && code <= 0xfe0f) ||
+        code === 0xfeff ||
+        /\p{Mn}|\p{Me}/u.test(ch)
+      ) {
+        continue;
+      }
       if (this.col >= this.cols) {
         this.col = 0;
         this.#newline();
@@ -342,21 +378,68 @@ export class TerminalScreen {
   }
 }
 
+const BOX_TOP_RE = /^[╭┌][─━]+[╮┐]\s*$/u;
+const BOX_BOTTOM_RE = /^[╰└][─━]+[╯┘]\s*$/u;
+const BOX_SIDE_RE = /^[│┃].*[│┃]\s*$/u;
+
+const AD_BADGE_RE = /^(?:\[?Ad\]?|AD|Sponsored|Promoted)$/i;
+const AD_LINE_RE = [
+  AD_BADGE_RE,
+  /^(?:Ad|AD|Sponsored|Promoted)\s*[·•|:—-]/i,
+  /[·•|]\s*(?:Ad|AD|Sponsored|Promoted)$/i,
+  /^AD\s*[▚▀▄█░▒▓]/i,
+  /\bAds keep (?:Freepi|Freebuff) Free\b/i,
+  /\bAd(?:\.{3}|…|\s*[·•|:—-]|\s+)(?:Star on GitHub|Learn more|Get started|Try free|Visit)\b/i,
+  /^(?:Upgrade|Subscribe|Sign in) to (?:hide|remove) ads\b/i,
+  /^▸\s*(?:Star on GitHub|Learn more|Get started|Try free|Visit|Sign up)\b/i,
+];
+const AD_CTA_OR_URL_RE = /(?:https?:\/\/\S+|github\.com\/\S+|Star on GitHub|Learn more|Get started|Try free|Sign up)/i;
+
 const CHROME_PATTERNS = [
-  /^[╭╮╰╯┌┐└┘─━│┃▀▄█░▒▓\s▍▌]+$/u,
+  /^[╭╮╰╯┌┐└┘─━│┃▀▄█░▒▓▍▌▐▕▏▎▊▋▉▔▁▂▃▄▅▆▇●○◉◎◌◍◐◑◒◓◔◕⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏•·*✢✳✶✻✽✦✧▸▹▾▿◀◁\s]+$/u,
   /May use data for AI training/i,
   /Try one of these:/i,
   /^→\s+(Explain this codebase|Find opportunities to refactor|Improve my test coverage)/i,
-  /Enter a coding task or \/ for commands/i,
+  /Starting your model session/i,
+  /Your message is saved\.?$/i,
+  /^Esc:\s*back to draft$/i,
+  /\bback to draft\b/i,
+  /^\[?Esc\]?(?:\s*[·•|:—-].*)?$/i,
+  /esc\s+to\s+(cancel|interrupt)/i,
+  /ctrl\+[a-z]\s+to\s+(exit|cancel|show|expand|hide)/i,
+  /shift\+tab/i,
+  /Enter a coding task(?:\s+or\s+\/\s+for\s+commands)?/i,
+  /Add to the current task(?:\s*\(\/\s*for\s+commands\))?/i,
+  /^\(\/\s*for\s+commands\)$/i,
+  /^Type a message(?:\.{0,3}|…)?$/i,
   /\/model\s+to\s+change/i,
   /←\s+for\s+history/i,
   /\?\s+for\s+help/i,
-  /DeepSeek V[\d.]+\s+Flash.*·/i,
+  /DeepSeek V[\d.]+\s+\w+.*·/i,
+  /^.+?\s*·\s*(?:\/|~|[A-Za-z]:\\)\S*\s*·/i,
   /Chat:\s+New chat/i,
-  /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏◐◓◑◒●○•·]\s*(Thinking|Working|Generating|Loading|Connecting|Streaming)?\.{0,3}$/i,
-  /esc\s+to\s+(cancel|interrupt)/i,
-  /ctrl\+c\s+to\s+(exit|cancel)/i,
-  /^(freebuff|freepi)\s+v[\d.]+/i,
+  /^(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏◐◓◑◒●○•·◌◍◎◉*✢✳✶✻✽✦✧]+\s*)?(?:Thinking|Working|Generating|Loading|Connecting|Reconnecting|Initializing|Streaming|Reasoning|Planning|Searching|Reading|Compacting)(?:\s*\([^)]*\))?(?:\s*\d+(?:\.\d+)?s)?(?:\.{0,3}|…)?$/i,
+  /^(?:Thought for|Thinking for)\s+\d+/i,
+  /Thinking is hidden/i,
+  /^\[?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\]?$/i,
+  /^(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏◐◓◑◒⏱]\s*)?(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s(?:\s*[·•|]\s*.*)?$/i,
+  /^\d+(?:\.\d+)?[kKmM]?\s*tokens?(?:\s*[·•|]\s*.*)?$/i,
+  /^(?:↑|↓|tokens?:?)\s*\d+(?:\.\d+)?[kKmM]?(?:\s*[·•|/]\s*(?:↑|↓)?\s*\d+(?:\.\d+)?[kKmM]?)*$/i,
+  /^\$\d+\.\d+(?:\s*[·•|].*)?$/,
+  /\b\d+(?:\.\d+)?%\s*(?:context|of\s+\d+[kKmM])/i,
+  /🔥\s*.*·\s*free/i,
+  /^(freebuff|freepi|free-pi-cli)\s+v?[\d.]+/i,
+];
+
+const BOX_NOISE_PATTERNS = [
+  ...AD_LINE_RE,
+  /Starting your model session/i,
+  /Your message is saved/i,
+  /Esc:\s*back to draft/i,
+  /Enter a coding task/i,
+  /Add to the current task/i,
+  /\/model\s+to\s+change/i,
+  /Type a message/i,
 ];
 
 const AUTH_BLOCKER_PATTERNS = [
@@ -370,6 +453,7 @@ const AUTH_BLOCKER_PATTERNS = [
 
 const READY_PATTERNS = [
   /Enter a coding task/i,
+  /Add to the current task/i,
   /Try one of these:/i,
   /Type a message/i,
   /free-pi-cli/i,
@@ -381,26 +465,128 @@ const READY_PATTERNS = [
 const BUSY_PATTERNS = [
   /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/,
   /esc\s+to\s+(cancel|interrupt)/i,
-  /\b(Thinking|Working|Generating|Streaming)\.\.\./i,
+  /Esc:\s*back to draft/i,
+  /Starting your model session/i,
+  /\b(Thinking|Working|Generating|Streaming)\b(?:\.{3}|…)?/i,
 ];
 
 function stripBorders(line) {
   return line
-    .replace(/^[│┃╭╮╰╯┌┐└┘\s]+/u, '')
-    .replace(/[│┃╭╮╰╯┌┐└┘\s]+$/u, '')
+    .replace(/^[│┃╭╮╰╯┌┐└┘▍▌▐▕▏\s]+/u, '')
+    .replace(/[│┃╭╮╰╯┌┐└┘▍▌▐▕▏\s]+$/u, '')
     .trimEnd();
 }
 
-export function cleanScreenLines(rawLines) {
-  const cleaned = [];
-  for (const raw of rawLines) {
-    const stripped = stripBorders(raw);
-    const trimmed = stripped.trim();
-    if (!trimmed) continue;
-    if (CHROME_PATTERNS.some(re => re.test(trimmed))) continue;
-    cleaned.push(stripped);
+function sanitizeLineText(line) {
+  const withoutGarbage = line
+    // Strip replacement glyphs, PUA icon glyphs, zero-width chars, variation selectors, and braille spinners.
+    .replace(/[\uFFFD\uE000-\uF8FF\u200B-\u200F\uFE00-\uFE0F\uFEFF\u2800-\u28FF]/gu, '')
+    // Strip leading/trailing inline timestamp badges like "[08:11 PM]".
+    .replace(/^\s*\[\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\]\s*/i, '')
+    .replace(/\s*\[\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?\]\s*$/i, '')
+    .trimEnd();
+  const hasAssistantDot = /^\s*[●◦◆]+\s+\S/u.test(withoutGarbage);
+  const text = withoutGarbage.replace(/^\s*[●◦◆]+\s+/u, '').trimEnd();
+  return { text, hasAssistantDot };
+}
+
+function findDroppedBoxLines(rawLines) {
+  const drop = new Set();
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i].trim();
+    let end = -1;
+    if (BOX_TOP_RE.test(line)) {
+      for (let j = i + 1; j < rawLines.length && j <= i + 16; j++) {
+        if (BOX_BOTTOM_RE.test(rawLines[j].trim())) {
+          end = j;
+          break;
+        }
+        if (BOX_TOP_RE.test(rawLines[j].trim())) break;
+      }
+    } else if (BOX_SIDE_RE.test(line)) {
+      let j = i;
+      while (j + 1 < rawLines.length && BOX_SIDE_RE.test(rawLines[j + 1].trim())) j++;
+      if (j > i) end = j;
+    }
+    if (end === -1) continue;
+    const inner = rawLines.slice(i, end + 1).map(l => sanitizeLineText(stripBorders(l)).text.trim()).filter(Boolean);
+    if (inner.some(text => BOX_NOISE_PATTERNS.some(re => re.test(text)))) {
+      for (let k = i; k <= end; k++) drop.add(k);
+    }
+    i = end;
   }
-  return cleaned;
+  return drop;
+}
+
+export function cleanScreenLines(rawLines) {
+  const boxDropped = findDroppedBoxLines(rawLines);
+  const entries = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    if (boxDropped.has(i)) continue;
+    const stripped = stripBorders(rawLines[i]);
+    const { text, hasAssistantDot } = sanitizeLineText(stripped);
+    const trimmed = text.trim();
+    if (!trimmed) {
+      entries.push({ blank: true });
+      continue;
+    }
+    const isAd = AD_LINE_RE.some(re => re.test(trimmed));
+    const isChrome = !isAd && CHROME_PATTERNS.some(re => re.test(trimmed));
+    entries.push({ blank: false, text, trimmed, hasAssistantDot, isAd, isChrome, drop: isAd || isChrome });
+  }
+
+  // Drop contiguous unboxed ad-card copy/CTA lines adjacent to an explicit Ad badge.
+  for (let i = 0; i < entries.length; i++) {
+    if (!entries[i].isAd) continue;
+    for (let j = i - 1; j >= 0 && j >= i - 3; j--) {
+      const prev = entries[j];
+      if (prev.blank || prev.isChrome || prev.hasAssistantDot) break;
+      prev.drop = true;
+    }
+    for (let j = i + 1; j < entries.length && j <= i + 2; j++) {
+      const next = entries[j];
+      if (next.blank || next.isChrome || next.hasAssistantDot) break;
+      if (next.isAd || AD_CTA_OR_URL_RE.test(next.trimmed)) next.drop = true;
+      else break;
+    }
+  }
+
+  return entries.filter(e => !e.blank && !e.drop).map(e => e.text);
+}
+
+const KNOWN_MODEL_NAME_RE =
+  /\b(DeepSeek\s+V[\d.]+(?:\s+(?:Flash(?:\s+(?:Fast|Efficient|Ultrafast))?|Pro|Coder|Reasoner))?|Particle-\d+|Solar\s+(?:Pro|Mini)\s+[\d.]+|Beam\s+[\d.]+|Nemotron\s+[\d.]+\s+\w+|Glyph\s+Cluster|GLM\s+[\d.]+\s+\w+|GPT-[\d.]+\s+\w+|Claude\s+\w+\s+[\d.]+|Kimi\s+K[\d.]+\s+\w+|Qwen[\d.]+\s+[\d\w]+|Muse\s+\w+(?:\s+[\d.]+)?)\b/i;
+
+/** Parses the active model name from Freebuff / Free Pi terminal screen lines when present. */
+export function parseScreenModel(backendId, rawLines) {
+  for (const raw of rawLines) {
+    const trimmed = stripBorders(raw).trim();
+    if (!trimmed) continue;
+    if (backendId === 'acp:freebuff') {
+      const statusMatch = /^(.+?)\s*·\s*(?:\/|~|[A-Za-z]:\\|\/model\s+to\s+change|Chat:)/i.exec(trimmed);
+      if (statusMatch) {
+        const candidate = sanitizeLineText(statusMatch[1]).text.trim();
+        if (candidate.length >= 3 && candidate.length <= 48 && !/^(?:freebuff|esc|ad|chat)$/i.test(candidate)) {
+          return candidate;
+        }
+      }
+      if (trimmed.length <= 48 && !/[.?!,]$/.test(trimmed)) {
+        const m = KNOWN_MODEL_NAME_RE.exec(trimmed);
+        if (m && trimmed === m[0]) return m[0];
+      }
+    } else if (backendId === 'acp:freepi') {
+      const tagMatch = /(?:🔥|🔒)\s*([^·\n]+?)\s*·\s*(?:free|private TEE)/i.exec(trimmed);
+      if (tagMatch) {
+        const candidate = tagMatch[1].trim();
+        if (candidate.length >= 3 && candidate.length <= 48) return candidate;
+      }
+      if (trimmed.length <= 72 && (/[·|%]/.test(trimmed) || trimmed.length <= 36) && !/[.?!,]$/.test(trimmed)) {
+        const m = KNOWN_MODEL_NAME_RE.exec(trimmed);
+        if (m) return m[0];
+      }
+    }
+  }
+  return null;
 }
 
 export function detectAuthBlocker(lines) {
@@ -441,6 +627,8 @@ export class PtyAgentSession {
   #cwd;
   #turnSeq = 0;
   #eventSeq = 0;
+  #model = null;
+  #bootSettled = false;
 
   constructor(spec, command, target, host, { spawnPty = defaultSpawnPty } = {}) {
     this.#spec = spec;
@@ -448,9 +636,29 @@ export class PtyAgentSession {
     this.#host = host;
     this.#spawnPty = spawnPty;
     this.#cwd = spec.safeCwd(target?.cwd || host?.cwd);
+    this.#model = spec.initialModel?.() ?? null;
     this.ref = { backendId: spec.id, sessionId: target?.kind === 'resume' && target.sessionId ? target.sessionId : randomUUID() };
     this.cwd = this.#cwd;
-    this.capabilities = { cancel: true };
+    this.capabilities = {
+      cancel: true,
+      models: {
+        current: () => ({ model: this.#model }),
+        list: async () => [],
+      },
+    };
+  }
+
+  get model() {
+    return this.#model;
+  }
+
+  #refreshModel(lines) {
+    const detected = parseScreenModel(this.#spec.id, lines);
+    if (!detected || detected === this.#model) return;
+    this.#model = detected;
+    if (this.#bootSettled) {
+      this.#emitBatch([{ type: 'model.changed', model: detected, time: Date.now() }]);
+    }
   }
 
   get status() {
@@ -499,12 +707,15 @@ export class PtyAgentSession {
       const finishReady = () => {
         if (settled) return;
         settled = true;
+        this.#bootSettled = true;
+        this.#refreshModel(this.#screen.lines());
         clearTimeout(bootTimeout);
         clearInterval(readyProbeTimer);
         this.#emitBatch([{
           type: 'session.ready',
           sessionId: this.ref.sessionId,
           cwd: this.#cwd,
+          ...(this.#model ? { model: this.#model } : {}),
           capabilities: this.capabilities,
           time: Date.now(),
         }]);
@@ -540,12 +751,14 @@ export class PtyAgentSession {
       };
 
       readyProbeTimer = setInterval(inspectBoot, 200);
+      readyProbeTimer.unref?.();
 
       child.stdout.on('data', chunk => {
         lastChunkAt = Date.now();
         this.#screen.feed(chunk);
+        const lines = this.#screen.lines();
+        this.#refreshModel(lines);
         if (!settled) {
-          const lines = this.#screen.lines();
           const blocker = detectAuthBlocker(lines);
           if (blocker) { failBoot(blocker); return; }
         }
@@ -664,7 +877,7 @@ export class PtyAgentSession {
   }
 
   #isEchoedPrompt(line, promptLine, promptPrefix) {
-    const trimmed = line.trim();
+    const trimmed = sanitizeLineText(line).text.trim();
     const unprefixed = trimmed.replace(/^[>›▍●•]\s*/u, '').trim();
     return (
       trimmed === promptLine ||
@@ -680,7 +893,7 @@ export class PtyAgentSession {
     if (!turn) return { replyLines: [], busy: false, authBlocker: null };
     const raw = this.#screen.lines();
     const authBlocker = detectAuthBlocker(raw);
-    const busy = BUSY_PATTERNS.some(re => re.test(raw.slice(-6).join('\n')));
+    const busy = BUSY_PATTERNS.some(re => re.test(raw.slice(-14).join('\n')));
     const cleaned = cleanScreenLines(raw);
     const promptPrefix = turn.promptLine.slice(0, Math.min(40, turn.promptLine.length)).trim();
 

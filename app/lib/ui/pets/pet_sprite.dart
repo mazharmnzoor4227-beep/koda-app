@@ -14,7 +14,6 @@ import 'package:flutter/widgets.dart';
 import '../../pets/pet_pack.dart';
 import '../../pets/pet_sheets.dart';
 import '../../pets/pet_state.dart';
-import '../shell/panda_mark.dart';
 import '../theme/motion.dart';
 
 /// Device pixels per art pixel for [size]: whole numbers, one apart at
@@ -200,18 +199,6 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
     _ended = false;
     final pack = widget.pack;
     final anim = widget.anim;
-    if (pack.id == kodaPandaPetId) {
-      _stopFade();
-      _image?.dispose();
-      _image = null;
-      _imagePack = pack;
-      _shown = anim;
-      _frame = 0;
-      _repaint.value++;
-      _schedule();
-      widget.onShown?.call();
-      return;
-    }
     final ready = PetSheets.instance.peek(pack, anim);
     if (ready != null) {
       _show(anim, ready);
@@ -392,14 +379,9 @@ class _SpritePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final anim = state._shown;
-    if (anim == null) return;
-    if (pack.id == kodaPandaPetId) {
-      _paintVectorPanda(canvas, size, anim.name, state._frame, flip);
-      return;
-    }
     final image = state._image;
-    if (image == null) return;
+    final anim = state._shown;
+    if (image == null || anim == null) return;
     if (flip) {
       canvas.save();
       canvas.translate(2 * pack.anchorX * scale, 0);
@@ -441,63 +423,6 @@ class _SpritePainter extends CustomPainter {
         ..isAntiAlias = false
         ..filterQuality = pack.pixelArt ? FilterQuality.none : FilterQuality.medium,
     );
-  }
-
-  void _paintVectorPanda(Canvas canvas, Size size, String animName, int frame, bool mirror) {
-    final side = math.min(size.width, size.height);
-    if (side <= 0) return;
-    final phase = (frame % 4) / 4.0;
-    final bob = switch (animName) {
-      'sleeping' => 1.5,
-      'happy' || 'waking' => -math.sin(phase * math.pi) * 4.5,
-      'drag' => -2.0,
-      'thinking' || 'working' || 'walk' => math.sin(phase * math.pi * 2) * 2.2,
-      _ => math.sin(phase * math.pi * 2) * 1.4,
-    };
-    final tilt = switch (animName) {
-      'thinking' || 'working' => math.sin(phase * math.pi * 2) * 0.05,
-      'walk' => math.cos(phase * math.pi * 2) * 0.06,
-      'drag' => 0.06,
-      _ => 0.0,
-    };
-    canvas.save();
-    if (mirror) {
-      canvas.translate(size.width, 0);
-      canvas.scale(-1, 1);
-    }
-    canvas.translate(size.width / 2, size.height / 2 + bob * (side / 100.0));
-    if (tilt != 0) canvas.rotate(tilt);
-    canvas.translate(-side / 2, -side / 2);
-
-    final s = side / 100.0;
-    final ink = const Color(0xFF151922);
-    final fur = const Color(0xFFF8FAFC);
-
-    // Chubby sitting panda body + dangling/resting feet at baseline
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(50 * s, 77 * s), width: 46 * s, height: 32 * s),
-      Paint()..color = fur,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(50 * s, 77 * s), width: 46 * s, height: 32 * s),
-      Paint()
-        ..color = const Color(0x280F172A)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6 * s,
-    );
-    // Arms & sitting feet
-    canvas.drawOval(Rect.fromCenter(center: Offset(31 * s, 73 * s), width: 15 * s, height: 11 * s), Paint()..color = ink);
-    canvas.drawOval(Rect.fromCenter(center: Offset(69 * s, 73 * s), width: 15 * s, height: 11 * s), Paint()..color = ink);
-    canvas.drawOval(Rect.fromCenter(center: Offset(37 * s, 89 * s), width: 15 * s, height: 10 * s), Paint()..color = ink);
-    canvas.drawOval(Rect.fromCenter(center: Offset(63 * s, 89 * s), width: 15 * s, height: 10 * s), Paint()..color = ink);
-
-    // Crisp vector Panda head sitting neatly on shoulders
-    canvas.save();
-    canvas.translate(15 * s, 4 * s);
-    PandaMark.paintPanda(canvas, Size.square(70 * s), dark: false);
-    canvas.restore();
-
-    canvas.restore();
   }
 
   @override
