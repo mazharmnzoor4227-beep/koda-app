@@ -845,7 +845,7 @@ class _TestBackendCardState extends ConsumerState<_TestBackendCard> {
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
-      unawaited(channel.close());
+      unawaited(channel.dispose());
       if (mounted) setState(() => _running = false);
     }
   }

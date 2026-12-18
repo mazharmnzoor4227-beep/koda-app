@@ -15,7 +15,7 @@ import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionTex
 import '../../speech/read_aloud.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_settings_state.dart' show agentChatControlsProvider, agentChatDefaultsProvider;
-import '../../state/artifacts.dart' show ArtifactKind, TurnArtifacts, deriveAgentTurnArtifacts, phoneOutputsProvider;
+import '../../state/artifacts.dart' show deriveAgentTurnArtifacts, phoneOutputsProvider;
 import '../../state/skill_bridge.dart';
 import '../../state/engine_settings_state.dart' show FieldRef, engineSettingsProvider;
 import 'widgets/deploy_cards.dart';
@@ -377,7 +377,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
           _toast('Could not install skill: $e');
           return;
         } finally {
-          unawaited(channel.close());
+          unawaited(channel.dispose());
         }
       }
 

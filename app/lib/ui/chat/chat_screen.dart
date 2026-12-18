@@ -888,7 +888,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             fast.addInstantPair(text, 'Could not install skill from ${skillReq.url}: $e');
             return;
           } finally {
-            unawaited(agentChan.close());
+            unawaited(agentChan.dispose());
           }
         }
       }
