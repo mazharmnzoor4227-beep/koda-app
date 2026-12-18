@@ -114,10 +114,10 @@ class AgentsPage extends ConsumerWidget {
       final free = agentIsFree(backend.id);
       final about = installing
           ? (progress.isEmpty ? state : progress)
-          : backend.id == 'acp:freebuff'
+          : terminalOnlyAgentIds.contains(backend.id)
           ? backend.installed
                 ? [?backend.version, freeAgentLine].join(' · ')
-                : '$freeAgentLine · $freebuffSizeLine'
+                : backend.id == 'acp:freepi' ? freePiSizeLine : '$freeAgentLine · $freebuffSizeLine'
           : backend.id == 'acp:opencode'
           ? [?backend.version, freeAgentLine, 'Free models included'].join(' · ')
           : backend.id == 'acp:agy'
@@ -142,7 +142,7 @@ class AgentsPage extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             AgentPriceBadge(free: free),
-            if (choice == backend.id && backend.id != 'acp:freebuff' && (!agentIsCustom(backend.id) || tested.contains(backend.id))) ...[
+            if (choice == backend.id && !terminalOnlyAgentIds.contains(backend.id) && (!agentIsCustom(backend.id) || tested.contains(backend.id))) ...[
               const SizedBox(width: 6),
               BotTag(l10n.agentsInUse),
             ],

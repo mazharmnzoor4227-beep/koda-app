@@ -73,7 +73,7 @@ import 'model_channels_page.dart';
     ? (StatusTone.busy, l10n.agentBackendInstalling)
     : !backend.installed
     ? (StatusTone.idle, l10n.agentBackendNotInstalled)
-    : backend.id == 'acp:freebuff'
+    : terminalOnlyAgentIds.contains(backend.id)
     ? (StatusTone.warn, 'Installed · chat not available yet')
     : agentIsCustom(backend.id) && !tested
     ? (StatusTone.warn, 'Not tested yet')
@@ -86,7 +86,11 @@ import 'model_channels_page.dart';
     : (StatusTone.ok, l10n.agentBackendReady);
 
 /// ACP agent rows shown directly in the main Agents list (not hidden behind "More").
-const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:gemini', 'acp:qwen'};
+const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:cline', 'acp:freepi', 'acp:gemini', 'acp:qwen'};
+
+/// Free agents with only an interactive terminal screen (verified: no ACP or
+/// headless mode). They install for terminal use and never say Ready or Use.
+const terminalOnlyAgentIds = {'acp:freebuff', 'acp:freepi'};
 
 /// The agents the Host can install/update itself using bundled/shared runtimes.
 const installableAgentIds = {
@@ -95,6 +99,8 @@ const installableAgentIds = {
   'acp:pi',
   'acp:opencode',
   'acp:freebuff',
+  'acp:cline',
+  'acp:freepi',
   'acp:gemini',
   'acp:qwen',
   'acp:agy',
@@ -104,7 +110,7 @@ const installableAgentIds = {
 /// other external agent runs on the user's own paid account or API key, so
 /// its row says PAID (Claude Agent, Codex, Gemini CLI, Qwen Code, Pi, and
 /// custom agents alike).
-const freeAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff'};
+const freeAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:cline', 'acp:freepi'};
 
 bool agentIsFree(String backendId) => freeAgentIds.contains(backendId);
 
@@ -114,6 +120,11 @@ const freeAgentLine = 'Free to use — install and use';
 /// What installing Freebuff puts on the phone, said before it starts: the npm
 /// package is a small launcher; its first run fetches the native binary.
 const freebuffSizeLine = '~50 MB download / ~140 MB installed';
+
+/// Cline is heavy (measured install ~400 MB); Free Pi measured ~170 MB.
+/// Said before installing, never hidden.
+const clineSizeLine = 'Free after Cline sign-in · large install (~400 MB)';
+const freePiSizeLine = 'Free after GitHub sign-in · ~170 MB installed';
 
 /// Curated OpenCode Zen free models (zero API key or account needed).
 const openCodeFreeModels = <(String id, String label, String note)>[
@@ -224,7 +235,7 @@ class AgentSettingsPage extends ConsumerWidget {
         // Freebuff has no ACP/headless mode (verified on 0.2.39: TUI only), so
         // KODA cannot chat with it yet; no Use button until a real test run
         // answers. Its card below says so plainly.
-        trailing: !backend.installed || _id == 'acp:freebuff'
+        trailing: !backend.installed || terminalOnlyAgentIds.contains(_id)
             ? AgentPriceBadge(free: agentIsFree(_id))
             : current
             ? BotTag(l10n.agentsInUse)
@@ -249,6 +260,10 @@ class AgentSettingsPage extends ConsumerWidget {
                           ? progress
                           : _id == 'acp:freebuff'
                           ? '$freeAgentLine · $freebuffSizeLine'
+                          : _id == 'acp:cline'
+                          ? clineSizeLine
+                          : _id == 'acp:freepi'
+                          ? freePiSizeLine
                           : agentIsFree(_id)
                           ? freeAgentLine
                           : l10n.agentsInstallHint(backend.label),
@@ -266,7 +281,20 @@ class AgentSettingsPage extends ConsumerWidget {
                     child: AgentCommandBox(command: hint),
                   ),
               ],
-              if (_id == 'acp:freebuff')
+              if (_id == 'acp:freepi')
+                const FeatureNote(
+                  'Free Pi is free after GitHub sign-in: a daily free allowance, no API key, '
+                  'no card. One honest limit: it only has an interactive terminal screen — '
+                  'no ACP or headless mode, so KODA cannot chat with it inside the app yet. '
+                  'Installing puts the free-pi-cli command on this phone for terminal use.',
+                )
+              else if (_id == 'acp:cline')
+                const FeatureNote(
+                  'Cline is free after signing in to a Cline account: free models with a '
+                  'limited quota, no API key needed. It is a large install (~400 MB). '
+                  'After installing, open Sign in and choose the Cline account, then chat here.',
+                )
+              else if (_id == 'acp:freebuff')
                 const FeatureNote(
                   'Freebuff is completely free: no API key, no card. One honest limit: '
                   'Freebuff only has an interactive terminal screen — it has no ACP or '
@@ -276,8 +304,8 @@ class AgentSettingsPage extends ConsumerWidget {
               else
                 FeatureNote(l10n.agentsAfterInstall),
             ] else ...[
-              if (_id == 'acp:freebuff') ...[
-                const _FreebuffCard(),
+              if (terminalOnlyAgentIds.contains(_id)) ...[
+                _FreebuffCard(freePi: _id == 'acp:freepi'),
                 gap,
               ] else if (_id == 'acp:opencode') ...[
                 const _OpenCodeFreeCard(),
@@ -332,7 +360,7 @@ class AgentSettingsPage extends ConsumerWidget {
                 ),
               ],
               gap,
-              if (_id != 'acp:freebuff') ...[
+              if (!terminalOnlyAgentIds.contains(_id)) ...[
                 _NewChatDefaults(backendId: _id, label: backend.label),
                 AgentInventoryCard(backendId: _id),
               ],
@@ -771,29 +799,35 @@ class _EnvApiKeyCardState extends ConsumerState<_EnvApiKeyCard> {
 /// Freebuff chat until Freebuff offers an ACP/headless mode or an adapter
 /// exists. The defaults/inventory sections below stay empty for it.
 class _FreebuffCard extends StatelessWidget {
-  const _FreebuffCard();
+  const _FreebuffCard({this.freePi = false});
+
+  final bool freePi;
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListPageCard(
-          title: 'Freebuff (free)',
+          title: freePi ? 'Free Pi (free)' : 'Freebuff (free)',
           children: [
             ListPageRow(
               icon: AppIcons.selected,
               title: freeAgentLine,
-              subtitle: 'No API key, no card, no paid plan needed · $freebuffSizeLine',
+              subtitle: freePi
+                  ? 'Free after GitHub sign-in · daily allowance · $freePiSizeLine'
+                  : 'No API key, no card, no paid plan needed · $freebuffSizeLine',
               subtitleMaxLines: 2,
               chevron: false,
             ),
             ListPageRow(
               icon: AppIcons.info,
               title: 'Chat inside KODA: not available yet',
-              subtitle:
-                  'Freebuff only runs as an interactive terminal screen (no ACP/headless mode), '
-                  'so KODA cannot send it messages yet. The installed freebuff command works in the terminal.',
+              subtitle: freePi
+                  ? 'Free Pi only runs as an interactive terminal screen (no ACP/headless mode), '
+                      'so KODA cannot send it messages yet. Run free-pi-cli in the terminal and sign in with GitHub.'
+                  : 'Freebuff only runs as an interactive terminal screen (no ACP/headless mode), '
+                      'so KODA cannot send it messages yet. The installed freebuff command works in the terminal.',
               subtitleMaxLines: 3,
               chevron: false,
             ),

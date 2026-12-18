@@ -143,7 +143,7 @@ Future<ConnectResult> connectRemoteConnector(WidgetRef ref, RemoteConnector conn
 
 Future<ConnectorAccount?> _waitForAccount(WidgetRef ref, RemoteConnector connector) async {
   final done = Completer<ConnectorAccount?>();
-  final sub = ref.listen(connectorAccountsProvider, (_, next) {
+  final sub = ref.listenManual(connectorAccountsProvider, (_, next) {
     final account = next.value?.where((a) => a.key == connector.accountKey).firstOrNull;
     if (account != null && account.phase != 'checking' && !done.isCompleted) {
       done.complete(account);
@@ -162,7 +162,7 @@ Future<ConnectorAccount?> _waitForAccount(WidgetRef ref, RemoteConnector connect
 Future<ConnectResult> _waitForGrant(WidgetRef ref, RemoteConnector connector) async {
   final done = Completer<ConnectResult>();
   var sawOperation = false;
-  final sub = ref.listen(connectorAccountsProvider, (_, next) {
+  final sub = ref.listenManual(connectorAccountsProvider, (_, next) {
     if (done.isCompleted) return;
     final account = next.value?.where((a) => a.key == connector.accountKey).firstOrNull;
     if (account == null) return;

@@ -29,6 +29,10 @@ class OhosSpeechSpeaker implements CompanionSpeaker {
   @override
   String? lastError;
   @override
+  bool get phoneFallback => _phone.phoneFallback;
+  @override
+  set phoneFallback(bool value) => _phone.phoneFallback = value;
+  @override
   Stream<CompanionVoiceEvent> get events => _events.stream;
   @override
   Stream<void> get stops => _phone.stops;

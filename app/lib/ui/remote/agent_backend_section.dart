@@ -85,10 +85,10 @@ class AgentBackendSection extends ConsumerWidget {
     final free = agentIsFree(backend.id);
     final subtitle = installing && progress.isNotEmpty
         ? progress
-        : backend.id == 'acp:freebuff'
+        : terminalOnlyAgentIds.contains(backend.id)
         ? backend.installed
               ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
-              : '$freeAgentLine · $freebuffSizeLine'
+              : backend.id == 'acp:freepi' ? freePiSizeLine : '$freeAgentLine · $freebuffSizeLine'
         : backend.id == 'acp:opencode'
         ? [if (backend.version != null) backend.version!, freeAgentLine].join(' · ')
         : backend.id == 'acp:agy'
@@ -166,7 +166,7 @@ class AgentBackendSection extends ConsumerWidget {
   Future<void> _tap(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
     // Freebuff cannot chat inside KODA yet (no ACP/headless mode): its page
     // explains and installs; never select it as the chat engine.
-    if (backend.id == 'acp:freebuff') return _open(context, AgentSettingsPage.route(backend.id));
+    if (terminalOnlyAgentIds.contains(backend.id)) return _open(context, AgentSettingsPage.route(backend.id));
     if (backend.installVersion != null) return installAgentWithNotice(context, ref, backend);
     // How to get it, on its own page.
     if (!backend.installed) return _open(context, AgentSettingsPage.route(backend.id));

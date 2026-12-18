@@ -147,7 +147,7 @@ class ReadAloudController extends Notifier<ReadAloudState> {
         'Downloading Kokoro Hindi/Urdu voice (${(kokoroDownloadBytes / 1048576).round()} MB, one time)…',
       );
       state = ReadAloudState(id: messageId, phase: ReadAloudPhase.downloading, progress: 0, voice: 'Kokoro');
-      final progressSub = ref.listenManual(kokoroModelProvider, (_, next) {
+      final progressSub = ref.listen(kokoroModelProvider, (_, next) {
         if (!stale() && state.id == messageId && next.busy) {
           state = ReadAloudState(
             id: messageId,
