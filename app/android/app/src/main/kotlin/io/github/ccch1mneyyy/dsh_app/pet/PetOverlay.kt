@@ -961,7 +961,7 @@ internal object PetOverlay {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             background = bg
-            contentDescription = AppStrings.get(app, R.string.pet_show_now)
+            contentDescription = AppStrings.get(app, R.string.pet_tap_open)
             setOnClickListener {
                 if (!alive(ticket)) return@setOnClickListener
                 touched()
@@ -971,7 +971,7 @@ internal object PetOverlay {
                 evaluate()
             }
         }
-        val lp = baseParams(pillW, pillH).apply {
+        val lp = baseParams(pillW, pillH, 0).apply {
             this.x = x
             this.y = y
         }

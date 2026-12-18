@@ -608,7 +608,9 @@ object LiveActivity {
         }
         checkIsland(ctx, fresh = forced)
         val canShowNotification = canPromote(ctx) || XiaomiFocus.allowed(ctx) ||
-            runCatching { NotificationManagerCompat.from(ctx).areNotificationsEnabled() }.getOrDefault(false)
+            runCatching {
+                ctx.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+            }.getOrDefault(false)
         val permitted = enabled(ctx) && canShowNotification
         val content = if (permitted) LiveContent.pick(phoneContent(ctx), agent) else null
         if (content == null) {
