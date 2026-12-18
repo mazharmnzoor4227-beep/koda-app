@@ -575,6 +575,15 @@ class ChatController extends Notifier<ChatState> {
   Duration? _skew;
   bool _sameClock = false;
 
+  /// Active-turn guardrails: stop early when a model request keeps failing
+  /// repeatedly or burns runaway tokens instead of retrying 5 times over 9+ min.
+  static const int maxTurnAutoRetries = 2;
+  static const int maxTurnTokensGuardrail = 80000;
+  int? _guardTurn;
+  int _guardRetries = 0;
+  int _guardTokens = 0;
+  bool _guardTripped = false;
+
   DshClient? get _client => ref.read(activeConnectionProvider).value?.client;
 
   bool get _canControl =>
@@ -946,6 +955,7 @@ class ChatController extends Notifier<ChatState> {
             _trackCommands(event);
             _observeUsageTurn(event);
             _countTokens(event);
+            _checkTurnGuardrail(event, client);
             final reconcile =
                 (event is InboxSplicedEvent && event.seq > _transcript.cursor) ||
                 (event is SessionSnapshotEvent && event.isResync);
@@ -1758,7 +1768,58 @@ class ChatController extends Notifier<ChatState> {
     if (event is! AssistantMessageEvent) return;
     final usage = event.usage;
     if (usage == null) return;
+    final added = usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0) + usage.outputTokens;
+    _guardTokens += added;
     stats.tokens(usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0), usage.outputTokens);
+  }
+
+  void _checkTurnGuardrail(DshEvent event, DshClient client) {
+    if (event is! SessionLogEvent || event.seq <= _transcript.cursor || !ref.mounted) return;
+    if (event is TurnStartedEvent) {
+      if (_guardTurn != event.turn) {
+        _guardTurn = event.turn;
+        _guardRetries = 0;
+        _guardTokens = 0;
+        _guardTripped = false;
+      }
+      return;
+    }
+    if (event is TurnEndedEvent) {
+      _guardRetries = 0;
+      _guardTokens = 0;
+      _guardTripped = false;
+      return;
+    }
+    if (_guardTripped) return;
+    if (event is LlmRetryEvent) {
+      if (event.retry > _guardRetries) _guardRetries = event.retry;
+      if (_guardRetries >= maxTurnAutoRetries) {
+        _guardTripped = true;
+        final reason = (event.failure?.message ?? '').trim();
+        final note = reason.isEmpty
+            ? 'Stopped early after ${event.retry} failed request retries so this turn does not keep burning time or tokens.'
+            : 'Stopped early after ${event.retry} failed request retries (${reason.split('\n').first}) to save time and tokens.';
+        unawaited(_tripGuardrail(client, note));
+      }
+      return;
+    }
+    if (_guardTokens >= maxTurnTokensGuardrail && _guardRetries >= 1) {
+      _guardTripped = true;
+      unawaited(
+        _tripGuardrail(
+          client,
+          'Stopped early after using $_guardTokens tokens across retries. Switch models or check your API key/network.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _tripGuardrail(DshClient client, String reason) async {
+    try {
+      await client.cancel(sessionId);
+    } catch (_) {}
+    if (!ref.mounted || !identical(client, _client)) return;
+    state = state.copyWith(error: reason);
   }
 
   // Keep field presence: UsageChunk normalizes missing fields to zero for rendering.

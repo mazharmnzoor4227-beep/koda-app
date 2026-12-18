@@ -2761,6 +2761,18 @@ class PhoneCore(
             }
         } else null
         val coordinate = elementTarget?.coordinate
+        if (requestedKind == WriteKind.TAP_XY && requestedAction is PhoneAction.TapXY &&
+            (requestedAction.gesture == PhoneAction.CoordinateGesture.TAP || requestedAction.gesture == PhoneAction.CoordinateGesture.LONG)) {
+            val frame = driver.runtimeFrame(sid)
+            if (frame != null && !frame.formatted.poorTree && frame.formatted.elements.count { it.coordinate == null } >= 5) {
+                return Out(
+                    "This screen has accessible element IDs (${frame.formatted.elements.size} elements); do not guess screen coordinates with tap_xy (which can hit wrong icons like stickers/emoji). Use phone_tap with a verified [id] from screen, or scroll/search first.",
+                    error = true,
+                    summary = summary,
+                    decision = "prefer-element-id",
+                )
+            }
+        }
         if (coordinate != null && requestedAction !is PhoneAction.Tap)
             return Out("Text regions only support tap or long press; they cannot be used for typing, scrolling, or collecting.", error = true, summary = summary)
         val action = if (coordinate != null && requestedAction is PhoneAction.Tap)

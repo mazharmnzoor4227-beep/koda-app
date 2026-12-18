@@ -20,6 +20,14 @@
 # Without these, an inference error aborts the process instead of throwing OrtException.
 -keep class ai.onnxruntime.** { *; }
 
+# Keep Phone Control / Accessibility / ScreenFormat classes intact in release R8 builds
+# so method-channel bridges and runtime screen formatting never fail with NoClassDefFoundError.
+-keep class io.github.ccch1mneyyy.dsh_app.phone.a11y.** { *; }
+-keep class io.github.ccch1mneyyy.dsh_app.phone.PhoneCore { *; }
+-keep class io.github.ccch1mneyyy.dsh_app.phone.PhonePrompt* { *; }
+-keep class io.github.ccch1mneyyy.dsh_app.phone.CompanionPhoneBridge { *; }
+-keep class io.github.ccch1mneyyy.dsh_app.phone.PhoneControl { *; }
+
 # Bouncy Castle is only called directly (the ADB certificate in phone.background,
 # libadb's pairing cipher) and no BC provider is registered, so R8 keeps what those
 # reach. libadb-android looks Conscrypt up by name for TLS and pairing key export.

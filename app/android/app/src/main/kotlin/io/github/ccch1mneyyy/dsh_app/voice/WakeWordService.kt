@@ -51,7 +51,6 @@ class WakeWordService : Service() {
             when (intent?.action) {
                 ACTION_STOP_ALL -> {
                     runCatching { PhoneControl.peek()?.stopTask("wake_notification_stop") }
-                    WakeOverlayBar.hide(this)
                     WakeWordPlugin.emitControl("stopAll")
                     setExpectedEnabled(this, false)
                     stopCapture()
@@ -384,7 +383,6 @@ class WakeWordService : Service() {
         fun stop(context: Context) {
             val app = context.applicationContext
             setExpectedEnabled(app, false)
-            WakeOverlayBar.hide(app)
             runCatching { app.stopService(Intent(app, WakeWordService::class.java)) }
         }
 

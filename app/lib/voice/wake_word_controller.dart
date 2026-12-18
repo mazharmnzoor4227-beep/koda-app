@@ -646,11 +646,6 @@ class WakeWordController extends Notifier<WakeWordState> {
       try {
         preRoll = await _kWakeChannel.invokeMethod<Uint8List>('consumePreRoll');
         await _kWakeChannel.invokeMethod<bool>('pauseCapture');
-        await _kWakeChannel.invokeMethod<bool>('showLiveBar', {
-          'status': 'KODA Listening…',
-          'detail': 'Connecting voice session',
-          'controlling': false,
-        });
       } catch (_) {}
 
       final geminiKey = await resolveSharedGeminiKey(
@@ -662,14 +657,7 @@ class WakeWordController extends Notifier<WakeWordState> {
         state = state.copyWith(
           lastError: 'Save a Gemini API key in Models > Gemini to answer hands-free after "Hi Koda".',
         );
-        try {
-          await _kWakeChannel.invokeMethod<bool>('showLiveBar', {
-            'status': 'Gemini Key Needed',
-            'detail': 'Open KODA > Models > Gemini to add a key',
-            'controlling': false,
-          });
-        } catch (_) {}
-        await Future<void>.delayed(const Duration(seconds: 3));
+        await Future<void>.delayed(const Duration(seconds: 2));
         await _endLiveCleanup();
         return;
       }
@@ -698,20 +686,6 @@ class WakeWordController extends Notifier<WakeWordState> {
         voiceName: chosenVoice,
         wakeMode: true,
         preRollPcm: preRoll,
-        onLiveBarUpdate: (status, detail, controlling) {
-          if (ref.mounted) {
-            state = state.copyWith(liveDetail: '$status — $detail');
-          }
-          if (Platform.isAndroid) {
-            unawaited(
-              _kWakeChannel.invokeMethod<bool>('showLiveBar', {
-                'status': status,
-                'detail': detail,
-                'controlling': controlling,
-              }),
-            );
-          }
-        },
         onStopRequested: () => unawaited(stopAll()),
       );
       _liveCall = controller;
@@ -762,7 +736,6 @@ class WakeWordController extends Notifier<WakeWordState> {
   Future<void> _endLiveCleanup() async {
     if (!Platform.isAndroid) return;
     try {
-      await _kWakeChannel.invokeMethod<bool>('hideLiveBar');
       if (ref.mounted && (state.enabled || state.testActive)) {
         await _kWakeChannel.invokeMethod<bool>('resumeCapture');
       }

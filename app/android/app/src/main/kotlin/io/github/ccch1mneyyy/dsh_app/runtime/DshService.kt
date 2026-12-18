@@ -23,7 +23,6 @@ import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 import io.github.ccch1mneyyy.dsh_app.speech.VoiceCallService
-import io.github.ccch1mneyyy.dsh_app.voice.WakeOverlayBar
 import io.github.ccch1mneyyy.dsh_app.voice.WakeWordPlugin
 
 /** Foreground service that keeps the local DSH process alive in the background. */
@@ -98,7 +97,6 @@ class DshService : Service() {
                 // l10n:keep agent stop reason
                 if (taskId != null) PhoneControl.get(this).stopShownTask("Stopped from notification", taskId)
                 runCatching {
-                    WakeOverlayBar.hide(this)
                     WakeWordPlugin.emitControl("stopAll")
                     VoiceCallService.hangUp(this)
                 }
@@ -126,7 +124,6 @@ class DshService : Service() {
                     if (controller.stopProcess(expected, intent.getStringExtra(EXTRA_STOP_OWNER))) {
                         runCatching {
                             PhoneControl.peek()?.setEnabled(false)
-                            WakeOverlayBar.hide(this)
                             WakeWordPlugin.emitControl("phoneDisabled")
                             VoiceCallService.hangUp(this)
                         }

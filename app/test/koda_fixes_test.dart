@@ -428,4 +428,39 @@ void main() {
       expect(promptNeedsEngineTools('python script.py'), isTrue);
     });
   });
+
+  group('KODA 2.6.0 Hotfix verification', () {
+    test('duplicate WakeOverlayBar is deleted and zero showLiveBar calls remain', () {
+      expect(File('android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/voice/WakeOverlayBar.kt').existsSync(), isFalse);
+      final callPage = File('lib/ui/speech/gemini_live_call_page.dart').readAsStringSync();
+      final liveCall = File('lib/speech/call/gemini_live_call.dart').readAsStringSync();
+      final wakeCtrl = File('lib/voice/wake_word_controller.dart').readAsStringSync();
+      expect(callPage, isNot(contains('showLiveBar')));
+      expect(liveCall, isNot(contains('onLiveBarUpdate')));
+      expect(wakeCtrl, isNot(contains('showLiveBar')));
+    });
+
+    test('ScreenFormat.kt rolePrefix regex has balanced parentheses and ProGuard keeps phone a11y', () {
+      final sf = File('android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ScreenFormat.kt').readAsStringSync();
+      final line = sf.split('\n').firstWhere((l) => l.contains('private val rolePrefix'));
+      // Strip escaped parens \\( before counting grouping parens.
+      final stripped = line.replaceAll(r'\\(', '');
+      final openParens = '('.allMatches(stripped).length;
+      final closeParens = ')'.allMatches(stripped).length;
+      expect(openParens, closeParens, reason: 'Unbalanced parens in ScreenFormat rolePrefix');
+
+      final pg = File('android/app/proguard-rules.pro').readAsStringSync();
+      expect(pg, contains('io.github.ccch1mneyyy.dsh_app.phone.a11y.**'));
+      expect(pg, contains('io.github.ccch1mneyyy.dsh_app.phone.PhoneCore'));
+    });
+
+    test('ConnectorStatusCache handles Roman Urdu status questions with 0 tokens and excludes page edits', () {
+      expect(ConnectorStatusCache.matchConnectorQuery('Notion connect he deko'), 'notion');
+      expect(ConnectorStatusCache.isStatusOnlyQuery('Notion connect he deko'), isTrue);
+      expect(ConnectorStatusCache.isStatusOnlyQuery('Is Notion connected?'), isTrue);
+      expect(ConnectorStatusCache.isStatusOnlyQuery('How are my connectors?'), isTrue);
+      expect(ConnectorStatusCache.isStatusOnlyQuery('Search Notion for Q4 sprint notes'), isFalse);
+      expect(ConnectorStatusCache.isStatusOnlyQuery('Create a new page in Notion'), isFalse);
+    });
+  });
 }

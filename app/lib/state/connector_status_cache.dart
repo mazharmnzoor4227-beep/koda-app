@@ -150,7 +150,7 @@ class ConnectorStatusCache {
     );
   }
 
-  /// Extracts a connector ID if [text] is asking to check/show a connector's status/data.
+  /// Extracts a connector ID if [text] is asking about a connector or MCP server.
   static String? matchConnectorQuery(String text) {
     final lower = text.trim().toLowerCase();
     if (lower.isEmpty) return null;
@@ -161,11 +161,24 @@ class ConnectorStatusCache {
     if (RegExp(r'\blinear\b').hasMatch(lower)) return 'linear';
     if (RegExp(r'\b(connectors?|mcp servers?)\b').hasMatch(lower) &&
         RegExp(
-          r'\b(check|show|status|list|connected|ready|working|how|doing|are)\b',
+          r'\b(check|show|status|list|connected|ready|working|how|doing|are|connect|he|hai|deko|dekho|kya)\b',
         ).hasMatch(lower)) {
       return 'all';
     }
     return null;
+  }
+
+  /// True when [text] is asking whether a connector/MCP is connected/ready/working
+  /// (status check only, zero tools or LLM tokens needed — e.g. "Notion connect he deko").
+  /// False when it asks to inspect or mutate actual workspace content (search/create/edit/delete).
+  static bool isStatusOnlyQuery(String text) {
+    final target = matchConnectorQuery(text);
+    if (target == null) return false;
+    final lower = text.trim().toLowerCase();
+    final contentAction = RegExp(
+      r'\b(search|find|query|create|add|new page|new database|update|edit|delete|remove|summarize|write|fetch pages?|open page|read page|upload|post to)\b',
+    ).hasMatch(lower);
+    return !contentAction;
   }
 
   static ConnectorTargetStatus inspectTarget(ConnectorCheckSnapshot snap, String id) {

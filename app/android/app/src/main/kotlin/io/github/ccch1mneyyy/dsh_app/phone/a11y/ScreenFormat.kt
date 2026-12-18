@@ -156,7 +156,7 @@ object ScreenFormat {
     private const val QUOTED_LABELS = " (ambiguous text quoted)"
     // Raw labels can otherwise imitate a role, including a parenthesized input description.
     // l10n:keep model screen format
-    private val rolePrefix = Regex("^(?:(?:Input|输入框)\\(|(?:Input|List|Button|Switch|Checkbox|Radio|Slider|Dropdown|Link|Tab|Text|Title|Image|输入框|列表|按钮|开关|勾选框|单选|滑块|下拉框|链接|标签|文本|标题|图片)(?: |（|\\(|$)")
+    private val rolePrefix = Regex("^(?:(?:Input|输入框)\\(|(?:Input|List|Button|Switch|Checkbox|Radio|Slider|Dropdown|Link|Tab|Text|Title|Image|输入框|列表|按钮|开关|勾选框|单选|滑块|下拉框|链接|标签|文本|标题|图片)(?: |（|\\(|$))")
     private val coordinateSuffix = Regex(" @-?\\d+,-?\\d+$")
 
     // l10n:keep model screen format

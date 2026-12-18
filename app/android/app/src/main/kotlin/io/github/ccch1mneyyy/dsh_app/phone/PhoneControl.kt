@@ -47,7 +47,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTrace
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTraceGate
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTraceStore
 import io.github.ccch1mneyyy.dsh_app.speech.VoiceCallService
-import io.github.ccch1mneyyy.dsh_app.voice.WakeOverlayBar
 import io.github.ccch1mneyyy.dsh_app.voice.WakeWordPlugin
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTraceSelfCheck
 import io.github.ccch1mneyyy.dsh_app.runtime.RuntimeController
@@ -578,7 +577,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             retireSkills()
             stopBridge(stopTransport = false)
             runCatching {
-                WakeOverlayBar.hide(app)
                 WakeWordPlugin.emitControl("phoneDisabled")
                 VoiceCallService.hangUp(app)
             }
@@ -854,7 +852,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         val stopped = sessions.stop(record, owner, reason)
         if (stopped && record.sessionId?.let { it.contains(":livecall-") || it.contains(":wake-") } == true) {
             runCatching {
-                WakeOverlayBar.hide(app)
                 WakeWordPlugin.emitControl("stopAll")
                 VoiceCallService.hangUp(app)
             }
@@ -1455,7 +1452,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         stopSelfChecks()
         sessions.stopAll(reason, source)
         runCatching {
-            WakeOverlayBar.hide(app)
             WakeWordPlugin.emitControl("stopAll")
             VoiceCallService.hangUp(app)
         }

@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import io.github.ccch1mneyyy.dsh_app.MainActivity
-import io.github.ccch1mneyyy.dsh_app.voice.WakeOverlayBar
 
 /** One asynchronous UI coordinator for native SafetyGate and structured engine requests. */
 class PhonePrompts(
@@ -110,16 +109,6 @@ class PhonePrompts(
                 Decision.VOICE_ASK
             }
         }
-        if (decision == Decision.VOICE_ASK) {
-            runCatching {
-                WakeOverlayBar.show(
-                    app,
-                    "Confirm by voice (say Yes / Haan)",
-                    sentence.replace('\n', ' ').take(100),
-                    controlling = true,
-                )
-            }
-        }
         return decision
     }
 
@@ -180,16 +169,6 @@ class PhonePrompts(
         val ticket = arbiter.begin(null, task,
             PromptContent(PromptKind.NATIVE_CONFIRM, text, shown, sessionId = sessionId), request.timeoutMs.coerceIn(1, 120_000),
             { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return Decision.UNAVAILABLE
-        if (isLiveCall(sessionId)) {
-            runCatching {
-                WakeOverlayBar.show(
-                    app,
-                    "Approval needed — tap Allow or say Yes",
-                    request.sentence.replace('\n', ' ').take(100),
-                    controlling = true,
-                )
-            }
-        }
         schedule(ticket)
         val result = ticket.await()
         if (result.outcome == PromptOutcome.UNAVAILABLE && isLiveCall(sessionId) && request.appPackages.isEmpty()) {

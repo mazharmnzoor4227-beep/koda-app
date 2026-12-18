@@ -27,7 +27,6 @@ import '../theme/motion.dart';
 import 'call/call_visuals.dart';
 
 const _kGeminiLiveModelStorage = 'koda_gemini_live_model';
-const _kLiveBarChannel = MethodChannel('dsh/wake_word');
 
 const _liveModels = <String>[
   'models/gemini-2.5-flash-native-audio-preview-12-2025',
@@ -84,11 +83,37 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   String? _previewVoiceId;
   bool _previewLoading = false;
   String? _previewError;
+  bool _a11yOk = true;
+  bool _overlayOk = true;
+  bool _batteryOk = true;
+  bool _shizukuOk = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_init());
+    unawaited(_refreshReadiness());
+  }
+
+  Future<void> _refreshReadiness() async {
+    try {
+      final status = await const MethodChannel('dsh/wake_word').invokeMapMethod<String, Object?>('status');
+      if (!mounted || status == null) return;
+      setState(() {
+        _a11yOk = status['accessibilityEnabled'] == true && status['accessibilityConnected'] == true;
+        _overlayOk = status['overlayPermission'] == true;
+        _batteryOk = status['batteryExempt'] == true;
+        _shizukuOk = status['shizukuGranted'] == true;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openMissingSetting(String method) async {
+    try {
+      await const MethodChannel('dsh/wake_word').invokeMethod<bool>(method);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (mounted) unawaited(_refreshReadiness());
+    } catch (_) {}
   }
 
   Future<void> _init() async {
@@ -139,20 +164,6 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
       apiKey: key,
       model: model,
       voiceName: _selectedVoice,
-      onLiveBarUpdate: (status, detail, controlling) {
-        unawaited(
-          _kLiveBarChannel
-              .invokeMethod<bool>('showLiveBar', {
-                'status': status,
-                'detail': detail,
-                'controlling': controlling,
-              })
-              .catchError((_) => false),
-        );
-      },
-      onStopRequested: () {
-        unawaited(_kLiveBarChannel.invokeMethod<bool>('hideLiveBar').catchError((_) => false));
-      },
     );
     bool recordedConnect = false;
     controller.addListener(() {
@@ -296,7 +307,6 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
   @override
   void dispose() {
     _stopPreview();
-    unawaited(_kLiveBarChannel.invokeMethod<bool>('hideLiveBar').catchError((_) => false));
     ref.read(liveCallActiveProvider.notifier).setActive(false);
     _call?.dispose();
     _scene.dispose();
@@ -311,7 +321,6 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
         if (wasOff != true && isOff && _call != null && _call!.phase != GeminiLivePhase.ended) {
           unawaited(_call!.hangUp());
           ref.read(liveCallActiveProvider.notifier).setActive(false);
-          unawaited(_kLiveBarChannel.invokeMethod<bool>('hideLiveBar').catchError((_) => false));
           if (mounted) Navigator.of(context).maybePop();
         }
       },
@@ -484,6 +493,61 @@ class _GeminiLiveCallPageState extends ConsumerState<GeminiLiveCallPage> {
     return Column(
       children: [
         const Spacer(),
+        if (!_a11yOk || !_overlayOk || !_batteryOk) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF231618),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  !_a11yOk
+                      ? 'Accessibility Service is OFF — Phone Control needs it to read and tap screens.'
+                      : !_overlayOk
+                          ? 'Display Over Other Apps is OFF — KODA needs it for confirmation overlays.'
+                          : 'Battery optimization is restricting KODA — exempt it so voice & accessibility stay alive.',
+                  style: const TextStyle(color: Colors.amberAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _refreshReadiness,
+                      child: const Text('Recheck', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    ),
+                    const SizedBox(width: 6),
+                    FilledButton(
+                      onPressed: () => unawaited(
+                        _openMissingSetting(
+                          !_a11yOk
+                              ? 'openAccessibilitySettings'
+                              : !_overlayOk
+                                  ? 'openOverlaySettings'
+                                  : 'requestBatteryOptimization',
+                        ),
+                      ),
+                      child: const Text('Open Setting', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ] else if (!_shizukuOk) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Ready for on-screen control (Shizuku optional, not granted)',
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
+            ),
+          ),
+        ],
         CallLight(
           scene: _scene,
           palette: palette,

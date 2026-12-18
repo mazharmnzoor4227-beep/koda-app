@@ -808,36 +808,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       }
     }
 
-    // Fast path for New Chat simple prompts & parallel connector checks (e.g. Notion)
-    // so simple questions answer in seconds instead of waiting on PRoot agent tool loops.
+    // Fast path for local host prompts:
+    // 1) Connector status questions ("Notion connect he deko", "Is Notion connected?", etc.)
+    //    ALWAYS answer in <=2s with 0 LLM tokens in BOTH New Chat and open chats!
+    // 2) Simple conversational New Chat prompts route directly to fast cloud streaming.
     final activeHost = ref.read(activeHostProvider);
     final currentSession = ref.read(currentSessionProvider);
     final isSlash = drafts.isEmpty && quote == null && generate == null && parseSlashInput(text) != null;
-    if (activeHost.isLocal &&
-        currentSession == null &&
-        drafts.isEmpty &&
-        generate == null &&
-        !isSlash &&
-        mode == SendMode.now) {
+    if (activeHost.isLocal && drafts.isEmpty && generate == null && !isSlash && mode == SendMode.now) {
       final connectorTarget = ConnectorStatusCache.matchConnectorQuery(text);
-      if (connectorTarget != null) {
+      if (connectorTarget != null && ConnectorStatusCache.isStatusOnlyQuery(text)) {
         final fast = ref.read(fastCloudChatProvider.notifier);
         fast.setStatus('Checking $connectorTarget connector in parallel…');
         _input.clear();
         _saveDraft();
         if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
         Feel.cue(Cue.send);
-        final snap = await ref.read(connectorStatusCheckProvider)();
+        final snap = await ref.read(connectorStatusCheckProvider)(forceRefresh: true);
         if (!mounted) return;
         final status = ConnectorStatusCache.inspectTarget(snap, connectorTarget);
-        if (!status.signedIn || !status.enabled || !status.installed) {
-          fast.addInstantPair(text, status.summary);
-          return;
-        }
-        // Connector IS connected & signed in: proceed into DSH engine with parallel setup below.
-        fast.clear();
-        _input.text = text;
-      } else if (!promptNeedsEngineTools(text)) {
+        fast.addInstantPair(text, status.summary);
+        return;
+      }
+      if (currentSession == null && connectorTarget == null && !promptNeedsEngineTools(text)) {
         final route = await resolveFastCloudRoute(
           vault: ref.read(providerKeyVaultProvider),
           settings: ref.read(settingsProvider),
@@ -954,14 +947,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final quote = ref.read(composerQuoteProvider)[_draftKey];
     final text = quote == null ? typed : withQuote(quote, typed);
     final connectorTarget = ConnectorStatusCache.matchConnectorQuery(text);
-    if (connectorTarget != null) {
+    if (connectorTarget != null && ConnectorStatusCache.isStatusOnlyQuery(text)) {
       final fast = ref.read(fastCloudChatProvider.notifier);
       _input.clear();
       _saveDraft();
       if (quote != null) ref.read(composerQuoteProvider.notifier).clear(_draftKey);
       Feel.cue(Cue.send);
       fast.setStatus('Checking $connectorTarget connector in parallel…');
-      final snap = await ref.read(connectorStatusCheckProvider)();
+      final snap = await ref.read(connectorStatusCheckProvider)(forceRefresh: true);
       if (!mounted) return;
       final status = ConnectorStatusCache.inspectTarget(snap, connectorTarget);
       fast.addInstantPair(text, status.summary);
@@ -2198,10 +2191,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 edges: _edges,
                 veiled: sessionId != null && !idleBlank,
                 aside: typing,
-                body: sessionId == null &&
+                body: (sessionId == null &&
                         (ref.watch(fastCloudChatProvider).messages.isNotEmpty ||
                             ref.watch(fastCloudChatProvider).queuedForEngine != null ||
-                            ref.watch(fastCloudChatProvider).statusLabel != null)
+                            ref.watch(fastCloudChatProvider).statusLabel != null))
                     ? _FastCloudChatView(
                         topInset: headerHeight,
                         bottomInset: ChatLayout.overlap,
@@ -2263,48 +2256,62 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           ),
                         ),
                       )
-                    : ChatTextScale(
-                        child: MediaCardActions(
-                          regenerate: readOnly ? null : (meta) => unawaited(_regenerateMedia(sessionId, meta)),
-                          revise: readOnly || !mediaReady ? null : _reviseMedia,
-                          edit: readOnly || !mediaEdit
-                              ? null
-                              : (meta, item) => unawaited(_reuseMedia(sessionId, meta, item, video: false)),
-                          makeVideo: readOnly || !mediaVideo
-                              ? null
-                              : (meta, item) => unawaited(_reuseMedia(sessionId, meta, item, video: true)),
-                          // Keyed by conversation: opening another one fades it in.
-                          child: FluidFadeIn(
-                            key: ValueKey(sessionId),
-                            child: NotificationListener<ScrollMetricsNotification>(
-                              onNotification: (n) {
-                                if (n.depth == 0) _edges.reportBottom(n.metrics);
-                                return false;
-                              },
-                              child: NotificationListener<ScrollNotification>(
-                                onNotification: (n) {
-                                  if (n.depth == 0) _edges.reportBottom(n.metrics);
-                                  return false;
-                                },
-                                child: ChatList(
-                                  key: ValueKey(sessionId),
-                                  sessionId: sessionId,
-                                  toTop: _toTop,
-                                  topInset: headerHeight,
-                                  bottomInset: ChatLayout.overlap,
-                                  scrolledUnder: _edges.scrolledUnder,
-                                  onWithdraw: _withdraw,
-                                  onSendNow: _sendNow,
-                                  onEditPrompt: _compose,
-                                  onResend: _resend,
-                                  onQuote: readOnly ? null : (passage) => _quote(sessionId, passage),
-                                  onToast: _composerToast,
-                                  onSwitchModel: readOnly ? null : _switchModel,
+                    : Stack(
+                        children: [
+                          ChatTextScale(
+                            child: MediaCardActions(
+                              regenerate: readOnly ? null : (meta) => unawaited(_regenerateMedia(sessionId, meta)),
+                              revise: readOnly || !mediaReady ? null : _reviseMedia,
+                              edit: readOnly || !mediaEdit
+                                  ? null
+                                  : (meta, item) => unawaited(_reuseMedia(sessionId, meta, item, video: false)),
+                              makeVideo: readOnly || !mediaVideo
+                                  ? null
+                                  : (meta, item) => unawaited(_reuseMedia(sessionId, meta, item, video: true)),
+                              // Keyed by conversation: opening another one fades it in.
+                              child: FluidFadeIn(
+                                key: ValueKey(sessionId),
+                                child: NotificationListener<ScrollMetricsNotification>(
+                                  onNotification: (n) {
+                                    if (n.depth == 0) _edges.reportBottom(n.metrics);
+                                    return false;
+                                  },
+                                  child: NotificationListener<ScrollNotification>(
+                                    onNotification: (n) {
+                                      if (n.depth == 0) _edges.reportBottom(n.metrics);
+                                      return false;
+                                    },
+                                    child: ChatList(
+                                      key: ValueKey(sessionId),
+                                      sessionId: sessionId,
+                                      toTop: _toTop,
+                                      topInset: headerHeight,
+                                      bottomInset: ChatLayout.overlap,
+                                      scrolledUnder: _edges.scrolledUnder,
+                                      onWithdraw: _withdraw,
+                                      onSendNow: _sendNow,
+                                      onEditPrompt: _compose,
+                                      onResend: _resend,
+                                      onQuote: readOnly ? null : (passage) => _quote(sessionId, passage),
+                                    onToast: _composerToast,
+                                    onSwitchModel: readOnly ? null : _switchModel,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                          if (ref.watch(fastCloudChatProvider).messages.isNotEmpty ||
+                              ref.watch(fastCloudChatProvider).statusLabel != null)
+                            Positioned(
+                              top: headerHeight + 8,
+                              left: 14,
+                              right: 14,
+                              child: _SessionFastConnectorBanner(
+                                onDismiss: () => ref.read(fastCloudChatProvider.notifier).clear(),
+                              ),
+                            ),
+                        ],
                       ),
                 pluginOverlay: ClipRect(
                   child: MediaQuery(
@@ -2955,7 +2962,7 @@ class _FastCloudChatView extends ConsumerWidget {
                   '${latest!.firstVisibleMs}ms',
                   style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary),
                 ),
-              if (connected) ...[
+              if (connected || fast.messages.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: onContinueInEngine,
@@ -3077,6 +3084,55 @@ class _LiveFastProgressRowState extends State<_LiveFastProgressRow> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SessionFastConnectorBanner extends ConsumerWidget {
+  const _SessionFastConnectorBanner({required this.onDismiss});
+
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fast = ref.watch(fastCloudChatProvider);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final latestBot = fast.messages.where((m) => !m.isUser).lastOrNull;
+    return Material(
+      elevation: 4,
+      borderRadius: BorderRadius.circular(14),
+      color: scheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.bolt_rounded, size: 18, color: scheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (fast.statusLabel != null)
+                    _LiveFastProgressRow(label: fast.statusLabel!, startedAt: fast.startedAt),
+                  if (latestBot != null)
+                    SelectableText(
+                      latestBot.text,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+                    ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close_rounded, size: 18),
+              tooltip: 'Dismiss',
+              onPressed: onDismiss,
+            ),
+          ],
+        ),
       ),
     );
   }

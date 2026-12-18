@@ -13,11 +13,12 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.PhoneA11yService
 import rikka.shizuku.Shizuku
 
 /**
- * Bridge for the offline "Hi Koda" wake-word service, floating live bar,
+ * Bridge for the offline "Hi Koda" wake-word service
  * and live phone-control readiness checks (never hardcoded or faked).
  */
 class WakeWordPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
@@ -30,9 +31,6 @@ class WakeWordPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChan
         instance = this
         methods = MethodChannel(binding.binaryMessenger, "dsh/wake_word").also { it.setMethodCallHandler(this) }
         events = EventChannel(binding.binaryMessenger, "dsh/wake_word/events").also { it.setStreamHandler(this) }
-        WakeOverlayBar.setStopListener {
-            emitControl("stopAll")
-        }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -71,17 +69,7 @@ class WakeWordPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChan
                 result.success(true)
             }
             "consumePreRoll" -> result.success(WakeWordService.consumePreRoll())
-            "showLiveBar" -> {
-                val status = call.argument<String>("status") ?: "KODA Listening…"
-                val detail = call.argument<String>("detail") ?: ""
-                val controlling = call.argument<Boolean>("controlling") == true
-                WakeOverlayBar.show(appContext, status, detail, controlling)
-                result.success(true)
-            }
-            "hideLiveBar" -> {
-                WakeOverlayBar.hide(appContext)
-                result.success(true)
-            }
+            "openAccessibilitySettings" -> result.success(openAccessibilitySettings())
             "openOverlaySettings" -> result.success(openOverlaySettings())
             "requestBatteryOptimization" -> result.success(requestBatteryOptimization())
             "openAutostartSettings" -> result.success(openAutostartSettings())
@@ -101,6 +89,7 @@ class WakeWordPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChan
             "running" to WakeWordService.isRunning,
             "expectedEnabled" to WakeWordService.isExpectedEnabled(appContext),
             "micPermission" to WakeWordService.hasMicPermission(appContext),
+            "phoneControlEnabled" to (PhoneControl.peek()?.isEnabled() == true),
             "accessibilityEnabled" to PhoneA11yService.isEnabled(appContext),
             "accessibilityConnected" to PhoneA11yService.isConnected(),
             "overlayPermission" to overlayGranted,
@@ -110,6 +99,17 @@ class WakeWordPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChan
             "brand" to (Build.BRAND ?: ""),
             "model" to (Build.MODEL ?: ""),
         )
+    }
+
+    private fun openAccessibilitySettings(): Boolean {
+        val control = PhoneControl.peek()
+        if (control != null) {
+            if (runCatching { appContext.startActivity(control.accessibilitySettingsIntent()); true }.getOrDefault(false)) {
+                return true
+            }
+        }
+        val fallback = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { appContext.startActivity(fallback); true }.getOrDefault(false)
     }
 
     private fun openOverlaySettings(): Boolean {
