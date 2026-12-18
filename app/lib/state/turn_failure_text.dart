@@ -14,7 +14,11 @@ final _forbidden = RegExp(r'\b403\b|permission[_ ](denied|error)', caseSensitive
 final _notFound = RegExp(r'\b404\b|not[_ ]found|unknown[_ ]model|model.*does not exist', caseSensitive: false);
 
 /// 一轮出错时说明行上的短句,按错误码给;后端原文放在点开的详情里。
+final _freeLimit = RegExp(r'FREE_LIMIT|\b402\b|free limit reached', caseSensitive: false);
+
 String turnFailureText(String? code, {String? message}) => switch (code) {
+  _ when message != null && _freeLimit.hasMatch(message) =>
+    'Free limit reached for now (about 1 reply every 45 seconds, ~100/day on the free no-key route). Wait a little and try again, or add your own API key in Providers.',
   'AUTH' when message != null && _forbidden.hasMatch(message) => appL10n.chatErrForbidden,
   'AUTH' || 'INVALID_CREDENTIAL' => appL10n.chatErrApiKey,
   'QUOTA' => appL10n.chatErrBalance,

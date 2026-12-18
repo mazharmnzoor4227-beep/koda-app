@@ -1,5 +1,5 @@
 // Interactive-terminal (PTY) agent driver for CLIs without ACP/headless mode
-// (such as Freebuff and Free Pi). Spawns lazily per open session via Python's
+// (such as Free Pi). Spawns lazily per open session via Python's
 // stdlib `pty` (0% CPU when idle, zero persistent background daemons) and maps
 // stabilized VT100 screen output into standard AgentHub session events.
 import { spawn } from 'node:child_process';
@@ -99,24 +99,6 @@ export function resolvePtyCommand(name, shimEntry) {
   return null;
 }
 
-/** Reads Freebuff's saved credential status without spawning a process. */
-export function checkFreebuffAuth(home = homedir()) {
-  const file = join(home, '.config', 'manicode', 'credentials.json');
-  if (!existsSync(file)) return 'missing';
-  try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'missing';
-    for (const entry of Object.values(parsed)) {
-      if (entry && typeof entry === 'object' && (typeof entry.authToken === 'string' && entry.authToken.length > 0 || entry.tokenStore === 'keychain')) {
-        return 'ok';
-      }
-    }
-    return 'missing';
-  } catch {
-    return 'unknown';
-  }
-}
-
 /** Reads Free Pi's saved credential status without spawning a process. */
 export function checkFreePiAuth(home = homedir()) {
   const agentDir = join(home, '.free-pi', 'agent');
@@ -147,16 +129,6 @@ export function readFreePiModel(home = homedir()) {
 }
 
 export const PTY_SPECS = {
-  'acp:freebuff': {
-    id: 'acp:freebuff',
-    label: 'Freebuff',
-    bin: 'freebuff',
-    authCheck: () => checkFreebuffAuth(),
-    initialModel: () => null,
-    args: cwd => ['--cwd', cwd, '--trust-agents'],
-    safeCwd: cwd => safeProjectCwd(cwd),
-    env: { NO_COLOR: '1', CODEBUFF_DISABLE_ADS: '0' },
-  },
   'acp:freepi': {
     id: 'acp:freepi',
     label: 'Free Pi',
@@ -169,16 +141,6 @@ export const PTY_SPECS = {
     env: { NO_COLOR: '1', FREEPI_NO_AUTO_UPDATE: '1', FREEPI_HERDR: '0' },
   },
 };
-
-function safeProjectCwd(cwd) {
-  // Freebuff opens a project directory picker when started in bare /tmp or /.
-  if (!cwd || cwd === '/' || cwd === '/tmp' || cwd === '/private/tmp') {
-    const dir = join(homedir(), 'koda-workspace');
-    mkdirSync(dir, { recursive: true });
-    return dir;
-  }
-  return cwd;
-}
 
 /** Compact VT100 character-cell screen buffer for reading clean TUI text. */
 export class TerminalScreen {
@@ -388,7 +350,7 @@ const AD_LINE_RE = [
   /^(?:Ad|AD|Sponsored|Promoted)\s*[·•|:—-]/i,
   /[·•|]\s*(?:Ad|AD|Sponsored|Promoted)$/i,
   /^AD\s*[▚▀▄█░▒▓]/i,
-  /\bAds keep (?:Freepi|Freebuff) Free\b/i,
+  /\bAds keep Freepi Free\b/i,
   /\bAd(?:\.{3}|…|\s*[·•|:—-]|\s+)(?:Star on GitHub|Learn more|Get started|Try free|Visit)\b/i,
   /^(?:Upgrade|Subscribe|Sign in) to (?:hide|remove) ads\b/i,
   /^▸\s*(?:Star on GitHub|Learn more|Get started|Try free|Visit|Sign up)\b/i,
@@ -428,7 +390,7 @@ const CHROME_PATTERNS = [
   /^\$\d+\.\d+(?:\s*[·•|].*)?$/,
   /\b\d+(?:\.\d+)?%\s*(?:context|of\s+\d+[kKmM])/i,
   /🔥\s*.*·\s*free/i,
-  /^(freebuff|freepi|free-pi-cli)\s+v?[\d.]+/i,
+  /^(freepi|free-pi-cli)\s+v?[\d.]+/i,
   /^Session active$/i,
   /^\d+:\d{2}\/\d+:\d{2} hours remaining$/i,
   /^\d+ day streak$/i,
@@ -456,7 +418,6 @@ const BOX_NOISE_PATTERNS = [
 
 const AUTH_BLOCKER_PATTERNS = [
   /Press ENTER to login/i,
-  /https:\/\/freebuff\.com\/login\S*/i,
   /https:\/\/github\.com\/login\/device\S*/i,
   /Sign in on freepi\.ai/i,
   /Authentication required/i,
@@ -571,24 +532,12 @@ export function cleanScreenLines(rawLines) {
 const KNOWN_MODEL_NAME_RE =
   /\b(DeepSeek\s+V[\d.]+(?:\s+(?:Flash(?:\s+(?:Fast|Efficient|Ultrafast))?|Pro|Coder|Reasoner))?|Particle-\d+|Solar\s+(?:Pro|Mini)\s+[\d.]+|Beam\s+[\d.]+|Nemotron\s+[\d.]+\s+\w+|Glyph\s+Cluster|GLM\s+[\d.]+\s+\w+|GPT-[\d.]+\s+\w+|Claude\s+\w+\s+[\d.]+|Kimi\s+K[\d.]+\s+\w+|Qwen[\d.]+\s+[\d\w]+|Muse\s+\w+(?:\s+[\d.]+)?)\b/i;
 
-/** Parses the active model name from Freebuff / Free Pi terminal screen lines when present. */
+/** Parses the active model name from Free Pi terminal screen lines when present. */
 export function parseScreenModel(backendId, rawLines) {
   for (const raw of rawLines) {
     const trimmed = stripBorders(raw).trim();
     if (!trimmed) continue;
-    if (backendId === 'acp:freebuff') {
-      const statusMatch = /^(.+?)\s*·\s*(?:\/|~|[A-Za-z]:\\|\/model\s+to\s+change|Chat:)/i.exec(trimmed);
-      if (statusMatch) {
-        const candidate = sanitizeLineText(statusMatch[1]).text.trim();
-        if (candidate.length >= 3 && candidate.length <= 48 && !/^(?:freebuff|esc|ad|chat)$/i.test(candidate)) {
-          return candidate;
-        }
-      }
-      if (trimmed.length <= 48 && !/[.?!,]$/.test(trimmed)) {
-        const m = KNOWN_MODEL_NAME_RE.exec(trimmed);
-        if (m && trimmed === m[0]) return m[0];
-      }
-    } else if (backendId === 'acp:freepi') {
+    if (backendId === 'acp:freepi') {
       const tagMatch = /(?:🔥|🔒)\s*([^·\n]+?)\s*·\s*(?:free|private TEE)/i.exec(trimmed);
       if (tagMatch) {
         const candidate = tagMatch[1].trim();

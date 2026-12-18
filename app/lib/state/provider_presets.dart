@@ -11,6 +11,7 @@ import 'provider_keys.dart';
 
 /// Built-in cloud presets shown in the provider picker and Add Provider form.
 enum FreeProviderPreset {
+  pollinations,
   gemini,
   groq,
   openrouter,
@@ -18,6 +19,7 @@ enum FreeProviderPreset {
   openai;
 
   String get label => switch (this) {
+    pollinations => 'Pollinations',
     gemini => 'Gemini',
     groq => 'Groq',
     openrouter => 'OpenRouter',
@@ -26,6 +28,7 @@ enum FreeProviderPreset {
   };
 
   String get displayName => switch (this) {
+    pollinations => 'Pollinations (Free · No Key)',
     gemini => 'Google Gemini (Free)',
     groq => 'Groq (Free & Fast)',
     openrouter => 'OpenRouter (Free)',
@@ -34,6 +37,7 @@ enum FreeProviderPreset {
   };
 
   String get baseUrl => switch (this) {
+    pollinations => 'https://text.pollinations.ai/openai',
     gemini => 'https://generativelanguage.googleapis.com/v1beta/openai',
     groq => 'https://api.groq.com/openai/v1',
     openrouter => 'https://openrouter.ai/api/v1',
@@ -42,6 +46,7 @@ enum FreeProviderPreset {
   };
 
   String get defaultModel => switch (this) {
+    pollinations => 'openai-fast',
     gemini => 'gemini-3.8-flash',
     groq => 'openai/gpt-oss-120b',
     openrouter => 'openrouter/free',
@@ -50,6 +55,8 @@ enum FreeProviderPreset {
   };
 
   int get contextWindow => switch (this) {
+    // Anonymous Pollinations caps prompts at ~16k characters (~4k tokens).
+    pollinations => 4000,
     gemini => 1048576,
     // Groq free tier is 8,000 TPM total (input + output), so the window
     // the engine fills must stay inside it or every turn 413s.
@@ -61,6 +68,7 @@ enum FreeProviderPreset {
 
   /// Capped safely for free tiers (e.g. Groq's 8,000 TPM limit on gpt-oss-120b).
   int get maxTokens => switch (this) {
+    pollinations => 1500,
     gemini => 32768,
     groq => 4096,
     openrouter => 16384,
@@ -70,7 +78,7 @@ enum FreeProviderPreset {
 
   List<String> get input => switch (this) {
     gemini || openrouter || openai => const ['text', 'image'],
-    groq || deepseek => const ['text'],
+    pollinations || groq || deepseek => const ['text'],
   };
 }
 
@@ -116,6 +124,12 @@ const Map<String, String?> geminiReasoningEfforts = {
 /// Lower-case host extracted from [baseUrl], or empty if unparseable.
 String endpointHostOf(String baseUrl) => (Uri.tryParse(baseUrl.trim())?.host ?? '').toLowerCase();
 
+bool isPollinationsEndpointUrl(String baseUrl) => endpointHostOf(baseUrl) == 'text.pollinations.ai';
+
+/// Placeholder sent as the bearer token for the keyless Pollinations route;
+/// the service needs no key, this only satisfies OpenAI-shaped clients.
+const pollinationsFreeKey = 'pollinations-free';
+
 bool isGeminiEndpointUrl(String baseUrl) => endpointHostOf(baseUrl) == 'generativelanguage.googleapis.com';
 
 bool isGroqEndpointUrl(String baseUrl) => endpointHostOf(baseUrl) == 'api.groq.com';
@@ -145,7 +159,10 @@ bool supportsReasoningModelId(String modelId) {
 Map<String, Object?>? compatForEndpoint(String baseUrl, {Object? existingCompat}) {
   final existing = existingCompat is Map ? Map<String, Object?>.from(existingCompat.cast<String, Object?>()) : null;
   final Map<String, Object?> patch;
-  if (isGeminiEndpointUrl(baseUrl) || isGroqEndpointUrl(baseUrl) || isOpenRouterEndpointUrl(baseUrl)) {
+  if (isPollinationsEndpointUrl(baseUrl) ||
+      isGeminiEndpointUrl(baseUrl) ||
+      isGroqEndpointUrl(baseUrl) ||
+      isOpenRouterEndpointUrl(baseUrl)) {
     patch = {'supportsStore': false, 'maxTokensField': 'max_tokens', 'thinkingFormat': 'openai'};
   } else if (isDeepSeekEndpointUrl(baseUrl)) {
     patch = {'supportsStore': false, 'maxTokensField': 'max_tokens'};
@@ -177,6 +194,7 @@ bool _isLegacyGenericEfforts(Object? value) {
 }
 
 int? _defaultContextWindow(String baseUrl, String id) {
+  if (isPollinationsEndpointUrl(baseUrl)) return 4000;
   if (isGeminiEndpointUrl(baseUrl)) return 1048576;
   if (isGroqEndpointUrl(baseUrl)) return 8192;
   if (isOpenRouterEndpointUrl(baseUrl)) return 131072;
@@ -186,7 +204,9 @@ int? _defaultContextWindow(String baseUrl, String id) {
 }
 
 int? _capMaxTokens(String baseUrl, String id, int? current) {
-  final cap = isGeminiEndpointUrl(baseUrl)
+  final cap = isPollinationsEndpointUrl(baseUrl)
+      ? 1500
+      : isGeminiEndpointUrl(baseUrl)
       ? 32768
       : isGroqEndpointUrl(baseUrl)
       ? 4096
@@ -267,6 +287,9 @@ String _hintForHttpError(int status, String message) {
   }
   if (status == 404) {
     return 'Model ID or endpoint path was not found. Check the Base URL and model name.';
+  }
+  if (status == 402) {
+    return 'Free limit reached for now (Pollinations allows about 1 reply every 45 seconds, ~100/day). Wait a little and try again, or add your own API key provider.';
   }
   if (status == 429) {
     return 'Rate limit or free quota exceeded on this key. Wait a moment or check provider quota.';

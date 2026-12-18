@@ -102,7 +102,14 @@ Future<FastChatRoute?> resolveFastCloudRoute({
       modelId: FreeProviderPreset.deepseek.defaultModel,
     );
   }
-  return null;
+  // No key anywhere: Pollinations answers main chat free with no key/login
+  // (anonymous limits apply; a 402 is shown honestly, never faked).
+  return FastChatRoute(
+    label: FreeProviderPreset.pollinations.label,
+    baseUrl: FreeProviderPreset.pollinations.baseUrl,
+    apiKey: pollinationsFreeKey,
+    modelId: FreeProviderPreset.pollinations.defaultModel,
+  );
 }
 
 /// Heuristic: true when a prompt likely needs local files, shell, agents, or phone control
@@ -262,7 +269,7 @@ class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
       final body = <String, Object?>{
         'model': route.modelId,
         'stream': true,
-        'max_tokens': isGroqEndpointUrl(cleanBase) ? 2048 : 4096,
+        'max_tokens': isPollinationsEndpointUrl(cleanBase) ? 1500 : isGroqEndpointUrl(cleanBase) ? 2048 : 4096,
         'messages': [
           const {
             'role': 'system',
@@ -279,7 +286,13 @@ class FastCloudChatNotifier extends Notifier<FastCloudChatState> {
       final response = await request.close().timeout(const Duration(seconds: 20));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final errBody = await utf8.decodeStream(response).timeout(const Duration(seconds: 8));
-        _finishWithError(run, botId, 'HTTP ${response.statusCode}: ${_clipError(errBody)}');
+        _finishWithError(
+          run,
+          botId,
+          response.statusCode == 402
+              ? 'Free limit reached for now. Pollinations (free, no key) allows about 1 reply every 45 seconds and ~100 replies a day. Wait a little and send again, or add your own API key in Providers for faster chat.'
+              : 'HTTP ${response.statusCode}: ${_clipError(errBody)}',
+        );
         return true;
       }
 

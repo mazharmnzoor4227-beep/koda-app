@@ -180,6 +180,7 @@ class _FreeProviders extends StatelessWidget {
         title: 'Free & Fast',
         children: [
           for (final (name, sub, preset) in const [
+            ('Pollinations', 'Free · no key needed', FreeProviderPreset.pollinations),
             ('Gemini', 'Free key · live call + chat', FreeProviderPreset.gemini),
             ('Groq', 'Free & fast key', FreeProviderPreset.groq),
             ('OpenRouter', 'Free models key', FreeProviderPreset.openrouter),

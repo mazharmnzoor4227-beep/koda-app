@@ -136,7 +136,7 @@ export class AgentHub {
       this.#vendor = module;
       useInstalledClaudeSdk(module, this.#dataRoot);
       const agyEnv = () => agyApiKeyEnv(module, this.#dataDir('acp:agy'), this.#debug);
-      const specs = [...module.ACP_PRESETS.map(spec => spec.key !== 'agy' ? spec : {
+      const specs = [...module.ACP_PRESETS.filter(spec => spec.key !== 'freebuff').map(spec => spec.key !== 'agy' ? spec : {
         ...spec,
         env: {
           ...spec.env,

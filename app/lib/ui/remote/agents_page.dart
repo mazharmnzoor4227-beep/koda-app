@@ -114,8 +114,6 @@ class AgentsPage extends ConsumerWidget {
       final free = agentIsFree(backend.id);
       final about = installing
           ? (progress.isEmpty ? state : progress)
-          : backend.id == 'acp:freebuff'
-          ? [?backend.version, 'Unlimited DeepSeek V4.1 Flash', if (backend.installed) state else freebuffSizeLine].join(' · ')
           : backend.id == 'acp:freepi'
           ? [?backend.version, freePiSizeLine].join(' · ')
           : backend.id == 'acp:cline'

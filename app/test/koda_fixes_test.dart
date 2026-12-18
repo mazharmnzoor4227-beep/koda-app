@@ -507,9 +507,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final notifier = container.read(agentChatDefaultsProvider('acp:freebuff').notifier);
+      final notifier = container.read(agentChatDefaultsProvider('acp:freepi').notifier);
       await notifier.learn(const AgentSessionCapabilities(model: 'DeepSeek V4.1 Flash'));
-      final defaults = container.read(agentChatDefaultsProvider('acp:freebuff'));
+      final defaults = container.read(agentChatDefaultsProvider('acp:freepi'));
       expect(defaults.model, 'DeepSeek V4.1 Flash');
       expect(defaults.models, isEmpty);
     });

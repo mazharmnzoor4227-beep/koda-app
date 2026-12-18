@@ -22,7 +22,7 @@ import { spawn } from 'node:child_process';
 /**
  * A real test run before a custom agent is accepted: spawn the command and
  * speak ACP `initialize` to it. A command that merely exists (an interactive
- * TUI with no ACP/headless mode, e.g. Freebuff) must never be listed as
+ * TUI with no ACP/headless mode, e.g. Free Pi) must never be listed as
  * Ready — it fails here, with the reason, and is not added.
  */
 export async function probeCustomAgent(raw, { timeoutMs = 15_000 } = {}) {

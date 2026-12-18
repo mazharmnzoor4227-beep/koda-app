@@ -374,8 +374,8 @@ $_mitTerms''';
 /// Lobe Icons: the external agents' marks (`assets/agents/`), from `@lobehub/icons-static-png`.
 const _lobeIconsMit = '''
 Lobe Icons 2.13.0 (https://github.com/lobehub/lobe-icons), the agent marks in assets/agents.
-The Freebuff, Cline and Free Pi marks in assets/agents are from their official
-sites (freebuff.com, cline.bot, freepi.ai). All marks are their owners' trademarks,
+The Cline and Free Pi marks in assets/agents are from their official
+sites (cline.bot, freepi.ai). All marks are their owners' trademarks,
 shown only to identify those agents.
 
 MIT License

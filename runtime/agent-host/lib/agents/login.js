@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
-import { checkFreebuffAuth, checkFreePiAuth } from './pty-agent.js';
+import { checkFreePiAuth } from './pty-agent.js';
 
 const DEVICE_URL = 'https://auth.openai.com/codex/device';
 const LOGIN_TIMEOUT_MS = 15 * 60_000; // how long Codex 0.177.4's device code lives
@@ -26,7 +26,6 @@ const CODEX = { backend: 'codex', method: 'device-code', command: 'codex login -
 const CLAUDE = { backend: 'claude', method: 'paste-code', command: 'claude auth login', login: true };
 const AGY = { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true };
 const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true };
-const FREEBUFF = { backend: 'acp:freebuff', method: 'device-code', command: 'freebuff login', login: true };
 const FREEPI = { backend: 'acp:freepi', method: 'device-code', command: 'free-pi-cli --device-login', login: true };
 const CLINE = { backend: 'acp:cline', method: 'device-code', command: 'cline auth', login: true };
 const VIEWS = {
@@ -34,7 +33,6 @@ const VIEWS = {
   claude: CLAUDE,
   'acp:agy': AGY,
   'acp:pi': PI,
-  'acp:freebuff': FREEBUFF,
   'acp:freepi': FREEPI,
   'acp:cline': CLINE,
 };
@@ -175,7 +173,6 @@ function commandOf(backend, bundledClaude) {
   if (backend === 'codex') return hostCommand('codex', 'Codex', ['node_modules', '@openai', 'codex', 'bin', 'codex.js']);
   if (backend === 'acp:agy') return hostCommand('agy', 'agy');
   if (backend === 'acp:pi') return hostCommand('pi', 'pi', ['node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js']);
-  if (backend === 'acp:freebuff') return hostCommand('freebuff', 'Freebuff');
   if (backend === 'acp:freepi') return hostCommand('free-pi-cli', 'Free Pi', ['node_modules', 'free-pi-cli', 'dist', 'index.js']);
   if (backend === 'acp:cline') return hostCommand('cline', 'Cline');
   try {
@@ -189,7 +186,6 @@ function commandOf(backend, bundledClaude) {
 
 /** Runs a sign-in check; `job` holds its process so a cancel can stop it. */
 async function checkStatus(backend, [file, ...args], signal, job) {
-  if (backend === 'acp:freebuff') return checkFreebuffAuth();
   if (backend === 'acp:freepi') return checkFreePiAuth();
   if (backend === 'acp:cline') return checkClineAuth();
   // `login status` leaves out keys in the environment, which Codex uses too.
@@ -242,16 +238,6 @@ const linkChallenge = hosts => output => {
   return url.startsWith('https://') && URL.canParse(url) && hosts.includes(new URL(url).hostname) ? { url, input: 'code' } : null;
 };
 
-/** Freebuff CLI login prints https://freebuff.com/login?auth_code=...&cli_flow=... */
-function freebuffChallenge(output) {
-  const text = stripVTControlCharacters(output);
-  const url = /(https:\/\/freebuff\.com\/login\S+)/.exec(text)?.[1];
-  if (!url) return undefined;
-  if (!URL.canParse(url)) return null;
-  const code = new URL(url).searchParams.get('auth_code') ?? undefined;
-  return { url, ...(code ? { code } : {}) };
-}
-
 /** Free Pi CLI prints GitHub device verification URL + XXXX-XXXX user code. */
 function freePiChallenge(output) {
   const text = stripVTControlCharacters(output);
@@ -276,7 +262,6 @@ const FLOWS = {
   codex: { args: ['login', '--device-auth'], stdin: 'ignore', challenge: deviceChallenge },
   claude: { args: ['auth', 'login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS.claude) },
   'acp:agy': { args: ['login', '--no-browser'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
-  'acp:freebuff': { args: ['login'], stdin: 'pipe', pty: true, env: { NO_COLOR: '1' }, challenge: freebuffChallenge },
   'acp:freepi': {
     args: ['--device-login'], stdin: 'pipe', pty: true, env: { NO_COLOR: '1', FREEPI_NO_AUTO_UPDATE: '1', FREEPI_HERDR: '0' },
     autoReply: [{ match: /Accept\?\s*\[y\/N\]/i, send: 'y\r' }],
@@ -470,10 +455,6 @@ export class AgentLogin {
   }
 
   #logout(job, [file, ...args]) {
-    if (job.backend === 'acp:freebuff') {
-      rmSync(join(homedir(), '.config', 'manicode', 'credentials.json'), { force: true });
-      return Promise.resolve({ code: 0, tail: [] });
-    }
     if (job.backend === 'acp:cline') {
       rmSync(join(homedir(), '.cline', 'data', 'secrets.json'), { force: true });
       return Promise.resolve({ code: 0, tail: [] });
@@ -536,12 +517,29 @@ export class AgentLogin {
         if (found.code) job.secrets = [found.code];
         job.state = 'waiting';
         prompted();
+        // Device-login CLIs (Free Pi, Cline) save credentials then launch
+        // their interactive TUI instead of exiting, so the job would wait
+        // forever. Watch the saved sign-in; once it is really there (twice,
+        // so a half-written file never counts), stop the CLI and let the
+        // close handler complete from the saved sign-in.
+        const savedAuth = job.backend === 'acp:freepi' ? checkFreePiAuth
+          : job.backend === 'acp:cline' ? checkClineAuth : null;
+        if (savedAuth && !job.authWatch) {
+          let seenOk = 0;
+          job.authWatch = setInterval(() => {
+            if (job.state !== 'waiting' || job.cancelled) { clearInterval(job.authWatch); return; }
+            seenOk = savedAuth() === 'ok' ? seenOk + 1 : 0;
+            if (seenOk >= 2) { clearInterval(job.authWatch); job.stop?.(); }
+          }, 1500);
+          job.authWatch.unref?.();
+        }
       }
     };
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', read);
     job.done = new Promise(resolve => {
       child.on('error', error => { job.error ??= 'auth-command-failed'; output = `${output}\n${error.message}`.slice(-MAX_OUTPUT); });
       child.on('close', async (exitCode, signal) => {
+        if (job.authWatch) clearInterval(job.authWatch);
         await stopping.done;
         delete job.child;
         delete job.stop;
@@ -556,7 +554,6 @@ export class AgentLogin {
         // unfreezes the app). The saved sign-in is the truth.
         if ((job.state === 'failed' || job.state === 'timed-out') && !job.cancelled) {
           const saved = job.backend === 'acp:freepi' ? checkFreePiAuth()
-            : job.backend === 'acp:freebuff' ? checkFreebuffAuth()
             : job.backend === 'acp:cline' ? checkClineAuth() : 'missing';
           if (saved === 'ok') { job.state = 'completed'; delete job.error; }
         }

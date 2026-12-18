@@ -1,5 +1,5 @@
 // An external agent's mark: its real brand mark (lobe-icons, MIT, and the
-// Freebuff/Cline/Free Pi marks from their official sites; see
+// Cline/Free Pi marks from their official sites; see
 // third_party_licenses.dart) on a quiet rounded tile, or its initials when it
 // has none (a custom agent). The marks in assets/agents/ are 192 px, trimmed
 // and scaled so each reads the same size; the one-colour ones (OpenCode, Pi,
@@ -22,12 +22,10 @@ import '../empty_actions.dart' show quietCardRim, quietChipFill;
     'acp:gemini' => 'gemini',
     'acp:qwen' => 'qwen',
     'acp:opencode' => 'opencode',
-    'acp:freebuff' => 'freebuff',
     'acp:cline' => 'cline',
     'acp:freepi' => 'freepi',
     'acp:pi' => 'pi',
     _ when label.trim().toLowerCase() == 'goose' => 'goose',
-    _ when label.trim().toLowerCase() == 'freebuff' => 'freebuff',
     _ when label.trim().toLowerCase() == 'cline' => 'cline',
     _ when const {'free pi', 'freepi', 'free-pi'}.contains(label.trim().toLowerCase()) => 'freepi',
     _ => null,

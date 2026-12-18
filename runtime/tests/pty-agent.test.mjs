@@ -10,7 +10,6 @@ import {
   TerminalScreen,
   PtyAgentSession,
   PTY_SPECS,
-  checkFreebuffAuth,
   checkFreePiAuth,
   cleanScreenLines,
   detectAuthBlocker,
@@ -36,13 +35,13 @@ function createFakePtyProcess() {
 
 test('TerminalScreen handles cursor movement, erase, and OSC sequences cleanly', () => {
   const screen = new TerminalScreen(40, 10);
-  screen.feed('\x1b]0;Freebuff Title\x07\x1b[2J\x1b[1;1HHello World\r\n\x1b[2;1HSecond\x1b[K');
+  screen.feed('\x1b]0;Free Pi Title\x07\x1b[2J\x1b[1;1HHello World\r\n\x1b[2;1HSecond\x1b[K');
   assert.deepEqual(screen.lines(), ['Hello World', 'Second']);
   screen.feed('\x1b[1;7HThere!');
   assert.deepEqual(screen.lines(), ['Hello There!', 'Second']);
 });
 
-test('cleanScreenLines removes Freebuff/Free Pi TUI chrome while keeping prose', () => {
+test('cleanScreenLines removes Free Pi TUI chrome while keeping prose', () => {
   const lines = cleanScreenLines([
     '╭──────────────────────────────────────╮',
     '│ ▍ Enter a coding task or / for commands │',
@@ -74,8 +73,8 @@ test('PtyAgentSession streams clean assistant deltas and settles turn on prompt 
   });
 
   const session = new PtyAgentSession(
-    PTY_SPECS['acp:freebuff'],
-    ['/usr/bin/freebuff'],
+    PTY_SPECS['acp:freepi'],
+    ['/usr/bin/free-pi-cli'],
     { kind: 'create', cwd: '/home/ubuntu/proj' },
     {},
     {
@@ -119,14 +118,14 @@ test('PtyAgentSession streams clean assistant deltas and settles turn on prompt 
 test('PtyAgentSession rejects unauthenticated login modal immediately', async () => {
   const fakeChild = createFakePtyProcess();
   const session = new PtyAgentSession(
-    PTY_SPECS['acp:freebuff'],
-    ['/usr/bin/freebuff'],
+    PTY_SPECS['acp:freepi'],
+    ['/usr/bin/free-pi-cli'],
     { kind: 'create', cwd: '/home/ubuntu/proj' },
     {},
     {
       spawnPty: () => {
         setTimeout(() => {
-          fakeChild.stdout.write('Press ENTER to login...\r\nhttps://freebuff.com/login?auth_code=abc\r\n');
+          fakeChild.stdout.write('Press ENTER to login...\r\nhttps://github.com/login/device\r\n');
         }, 20);
         return fakeChild;
       },
@@ -134,21 +133,16 @@ test('PtyAgentSession rejects unauthenticated login modal immediately', async ()
   );
   await assert.rejects(
     session.ensureStarted(),
-    err => /Sign in required/i.test(err.message) && err.message.includes('freebuff.com/login'),
+    err => /Sign in required/i.test(err.message) && err.message.includes('github.com/login/device'),
   );
   await session.dispose();
 });
 
-test('auth file checks for Freebuff, Free Pi, and Cline report missing vs ok accurately', () => {
+test('auth file checks for Free Pi and Cline report missing vs ok accurately', () => {
   const home = mkdtempSync(join(tmpdir(), 'koda-auth-'));
   try {
-    assert.equal(checkFreebuffAuth(home), 'missing');
     assert.equal(checkFreePiAuth(home), 'missing');
     assert.equal(checkClineAuth(home), 'missing');
-
-    mkdirSync(join(home, '.config', 'manicode'), { recursive: true });
-    writeFileSync(join(home, '.config', 'manicode', 'credentials.json'), JSON.stringify({ default: { authToken: 'tok-123' } }));
-    assert.equal(checkFreebuffAuth(home), 'ok');
 
     mkdirSync(join(home, '.free-pi', 'agent'), { recursive: true });
     writeFileSync(join(home, '.free-pi', 'agent', 'credentials.json'), JSON.stringify({ token: 'gh-tok' }));
@@ -169,12 +163,12 @@ test('detectAuthBlocker recognizes login URLs and guest trial expiry', () => {
 
 test('testPtyBackend fails cleanly when backend is not installed', async () => {
   await assert.rejects(
-    testPtyBackend('acp:freebuff', { resolveCommand: () => null }),
+    testPtyBackend('acp:freepi', { resolveCommand: () => null }),
     err => err.code === 'not-installed',
   );
 });
 
-test('cleanScreenLines strips Freebuff ad blocks, session-start, thinking, timestamps, counters, prompts, and garbled glyphs', () => {
+test('cleanScreenLines strips ad blocks, session-start, thinking, timestamps, counters, prompts, and garbled glyphs', () => {
   const lines = cleanScreenLines([
     '[08:11 PM]',
     'Starting your model session... Your message is saved.',
@@ -210,7 +204,7 @@ test('TerminalScreen avoids garbled output on split UTF-8, 3-byte ESC charset se
   assert.deepEqual(screen.lines(), ['Price: €50  ok link']);
 });
 
-test('PtyAgentSession streams only clean Freebuff reply across ad/thinking phases and surfaces model name', async () => {
+test('PtyAgentSession streams only clean Free Pi reply across ad/thinking phases and surfaces model name', async () => {
   const batches = [];
   let written = '';
   const fakeChild = createFakePtyProcess();
@@ -238,7 +232,7 @@ test('PtyAgentSession streams only clean Freebuff reply across ad/thinking phase
           'Star on GitHub github.com/krakenfx/mcp\r\n' +
           '22s\r\n' +
           'Add to the current task (/ for commands)\r\n' +
-          'DeepSeek V4.1 Flash · /home/ubuntu/proj · /model to change · Chat: New chat\r\n',
+          '🔥 DeepSeek V4.1 Flash · free\r\n',
         );
       }, 90);
       written = '';
@@ -246,15 +240,15 @@ test('PtyAgentSession streams only clean Freebuff reply across ad/thinking phase
   });
 
   const session = new PtyAgentSession(
-    PTY_SPECS['acp:freebuff'],
-    ['/usr/bin/freebuff'],
+    PTY_SPECS['acp:freepi'],
+    ['/usr/bin/free-pi-cli'],
     { kind: 'create', cwd: '/home/ubuntu/proj' },
     {},
     {
       spawnPty: () => {
         setTimeout(() => {
           fakeChild.stdout.write(
-            'DeepSeek V4.1 Flash · /home/ubuntu/proj · /model to change · Chat: New chat\r\n' +
+            '🔥 DeepSeek V4.1 Flash · free\r\n' +
             '▍ Enter a coding task or / for commands\r\n',
           );
         }, 15);
@@ -298,11 +292,11 @@ test('PtyAgentSession streams only clean Freebuff reply across ad/thinking phase
 
 test('parseScreenModel and readFreePiModel extract honest active model names', () => {
   assert.equal(
-    parseScreenModel('acp:freebuff', ['  DeepSeek V4.1 Flash Fast · /proj · /model to change · Chat: New chat']),
+    parseScreenModel('acp:freepi', ['🔥 DeepSeek V4.1 Flash Fast · free']),
     'DeepSeek V4.1 Flash Fast',
   );
   assert.equal(
-    parseScreenModel('acp:freebuff', ['Here is how to fix the bug in your code.']),
+    parseScreenModel('acp:freepi', ['Here is how to fix the bug in your code.']),
     null,
   );
   assert.equal(
@@ -321,7 +315,7 @@ test('parseScreenModel and readFreePiModel extract honest active model names', (
   }
 });
 
-test('cleanScreenLines strips Freebuff session/streak/ad chrome from a real phone screenshot', () => {
+test('cleanScreenLines strips session/streak/ad chrome from a real phone screenshot', () => {
   const lines = cleanScreenLines([
     'Session active',
     '5:00/5:00 hours remaining',
@@ -330,10 +324,10 @@ test('cleanScreenLines strips Freebuff session/streak/ad chrome from a real phon
     'Hi �',
     'Hi! What can I help you with today?',
     '� • 21s • △ ▽',
-    'Step away while Freebuff works',
+    'Step away while Freepi works',
     'Ad',
     'Follow along from the mobile app.',
-    'Get the mobile app  freebuff.com',
+    'Get the mobile app  freepi.ai',
     '1h left · 6.4K (5%)',
     '× End session',
     'Accept? [y/N] Hi',

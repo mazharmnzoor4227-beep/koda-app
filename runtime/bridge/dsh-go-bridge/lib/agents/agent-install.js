@@ -17,7 +17,6 @@ const CODEX_VERSION = '0.177.4';
 const PI_VERSION = '1.10.0';
 const PI_ACP_VERSION = '0.0.36';
 const OPENCODE_VERSION = '1.19.6';
-const FREEBUFF_VERSION = '0.2.39';
 const CLINE_VERSION = '3.0.77';
 const FREE_PI_VERSION = '0.6.39';
 const GEMINI_CLI_VERSION = '0.74.0';
@@ -50,9 +49,6 @@ export function installationOf(id, module) {
   }
   if (id === 'acp:opencode') {
     return { kind: 'npm-global', version: OPENCODE_VERSION, packages: [{ name: 'opencode-ai', version: OPENCODE_VERSION }] };
-  }
-  if (id === 'acp:freebuff') {
-    return { kind: 'npm-global', version: FREEBUFF_VERSION, packages: [{ name: 'freebuff', version: FREEBUFF_VERSION }] };
   }
   if (id === 'acp:cline') {
     return { kind: 'npm-global', version: CLINE_VERSION, packages: [{ name: 'cline', version: CLINE_VERSION }] };

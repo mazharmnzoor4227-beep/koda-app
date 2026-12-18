@@ -61,7 +61,7 @@ import 'agent_providers_page.dart' show agentSignsInPerService;
 import 'agent_sign_in_page.dart';
 import 'model_channels_page.dart';
 
-/// The host sheet's dot and word for [backend]. Ready is earned: Freebuff,
+/// The host sheet's dot and word for [backend]. Ready is earned:
 /// Free Pi (interactive PTY bridge), and custom agents say Ready only after
 /// sign-in and a real single-turn test reply ([tested]).
 (StatusTone, String) agentBackendStatus(
@@ -84,11 +84,11 @@ import 'model_channels_page.dart';
     : (StatusTone.ok, l10n.agentBackendReady);
 
 /// ACP agent rows shown directly in the main Agents list (not hidden behind "More").
-const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:cline', 'acp:freepi', 'acp:gemini', 'acp:qwen'};
+const visibleAcpAgentIds = {'acp:opencode', 'acp:agy', 'acp:cline', 'acp:freepi', 'acp:gemini', 'acp:qwen'};
 
-/// Agents driven over KODA's interactive PTY bridge (Freebuff & Free Pi) plus
+/// Agents driven over KODA's interactive PTY bridge (Free Pi) plus
 /// user custom agents: must pass a live test turn before showing Ready or Use.
-const chatTestRequiredAgentIds = {'acp:freebuff', 'acp:freepi'};
+const chatTestRequiredAgentIds = {'acp:freepi'};
 
 bool agentRequiresTestBeforeReady(String backendId) =>
     chatTestRequiredAgentIds.contains(backendId) || agentIsCustom(backendId);
@@ -99,7 +99,6 @@ const installableAgentIds = {
   'codex',
   'acp:pi',
   'acp:opencode',
-  'acp:freebuff',
   'acp:cline',
   'acp:freepi',
   'acp:gemini',
@@ -111,16 +110,12 @@ const installableAgentIds = {
 /// other external agent runs on the user's own paid account or API key, so
 /// its row says PAID (Claude Agent, Codex, Gemini CLI, Qwen Code, Pi, and
 /// custom agents alike).
-const freeAgentIds = {'acp:opencode', 'acp:agy', 'acp:freebuff', 'acp:cline', 'acp:freepi'};
+const freeAgentIds = {'acp:opencode', 'acp:agy', 'acp:cline', 'acp:freepi'};
 
 bool agentIsFree(String backendId) => freeAgentIds.contains(backendId);
 
 /// The line under a free agent's name, everywhere it is listed.
 const freeAgentLine = 'Free to use — install and use';
-
-/// What installing Freebuff puts on the phone, said before it starts: the npm
-/// package is a small launcher; its first run fetches the native binary.
-const freebuffSizeLine = '~50 MB download / ~140 MB installed';
 
 /// Cline is heavy (measured install ~400 MB); Free Pi measured ~170 MB.
 /// Said before installing, never hidden.
@@ -259,8 +254,6 @@ class AgentSettingsPage extends ConsumerWidget {
                       title: installing ? state : l10n.agentSettingsInstall,
                       subtitle: installing && progress.isNotEmpty
                           ? progress
-                          : _id == 'acp:freebuff'
-                          ? '$freeAgentLine · $freebuffSizeLine'
                           : _id == 'acp:cline'
                           ? clineSizeLine
                           : _id == 'acp:freepi'
@@ -293,16 +286,10 @@ class AgentSettingsPage extends ConsumerWidget {
                   'Cline includes free models after Cline account sign-in (limited quota, no API key). '
                   'Large install (~400 MB). Supports native ACP chat after signing in.',
                 )
-              else if (_id == 'acp:freebuff')
-                const FeatureNote(
-                  'Freebuff provides unlimited free DeepSeek V4.1 Flash (1M context) with no API key. '
-                  'KODA bridges its interactive terminal cleanly into chat. Install, sign in on freebuff.com, '
-                  'then tap Test in Chat before using it.',
-                )
               else
                 FeatureNote(l10n.agentsAfterInstall),
             ] else ...[
-              if (_id == 'acp:freebuff' || _id == 'acp:freepi' || _id == 'acp:cline') ...[
+              if (_id == 'acp:freepi' || _id == 'acp:cline') ...[
                 _TestBackendCard(backend: backend, tested: tested),
                 gap,
               ],
@@ -793,7 +780,7 @@ class _EnvApiKeyCardState extends ConsumerState<_EnvApiKeyCard> {
   }
 }
 
-/// Real single-turn chat verification card for Freebuff, Free Pi, and Cline.
+/// Real single-turn chat verification card for Free Pi and Cline.
 class _TestBackendCard extends ConsumerStatefulWidget {
   const _TestBackendCard({required this.backend, required this.tested});
 
@@ -853,7 +840,6 @@ class _TestBackendCardState extends ConsumerState<_TestBackendCard> {
   @override
   Widget build(BuildContext context) {
     final quotaNote = switch (_id) {
-      'acp:freebuff' => 'Unlimited DeepSeek V4.1 Flash (1M context) · no API key · bridged via interactive PTY',
       'acp:freepi' => 'Free daily allowance after GitHub sign-in · bridged via interactive PTY',
       'acp:cline' => 'Free models after Cline account login (limited quota) · native ACP',
       _ => freeAgentLine,

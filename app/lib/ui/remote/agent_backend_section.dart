@@ -85,8 +85,6 @@ class AgentBackendSection extends ConsumerWidget {
     final free = agentIsFree(backend.id);
     final subtitle = installing && progress.isNotEmpty
         ? progress
-        : backend.id == 'acp:freebuff'
-        ? [if (backend.version != null) backend.version!, 'Unlimited DeepSeek V4.1 Flash'].join(' · ')
         : backend.id == 'acp:freepi'
         ? [if (backend.version != null) backend.version!, freePiSizeLine].join(' · ')
         : backend.id == 'acp:cline'

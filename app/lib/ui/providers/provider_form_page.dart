@@ -517,10 +517,13 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     // A preset's flagship model is attached before validation, so Save
     // never stops at "Add at least one model" for a known service.
     if (_preset?.defaultModel != null) setState(_attachDefaultModel);
-    final key = normalizeProviderKey(_key.text);
+    final keyless = _preset?.id == FreeProviderPreset.pollinations;
+    final key = normalizeProviderKey(_key.text).isEmpty && keyless
+        ? pollinationsFreeKey
+        : normalizeProviderKey(_key.text);
     final errors = <_F, String>{
       _F.baseUrl: ?baseUrlError(_baseUrl.text),
-      _F.key: ?providerKeyError(key, required: !_isEdit),
+      _F.key: ?providerKeyError(key, required: !_isEdit && !keyless),
       _F.headers: ?_headersError(),
       if (_models.isEmpty) _F.models: context.l10n.engineProviderNeedModel,
     };
@@ -544,7 +547,8 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       headers: _headersForRequest(),
     );
     try {
-      var probeKey = key;
+      // Keyless route: a rate-limit answer must not block saving the provider.
+      var probeKey = keyless ? '' : key;
       if (probeKey.isEmpty && _editing != null && ref.read(providerBackendProvider)?.isLocal == true) {
         final stored = await ref.read(providerKeyVaultProvider).readAll();
         probeKey = stored[_editing!.id] ?? '';
@@ -728,7 +732,11 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                       key: _fieldKeys[_F.key],
                       error: _errors[_F.key],
                       label: 'API Key',
-                      helper: _errors[_F.key] == null && keyStored ? l10n.engineProviderKeepStoredKey : null,
+                      helper: _preset?.id == FreeProviderPreset.pollinations
+                          ? 'No key needed. Free anonymous chat (about 1 reply every 45 seconds, ~100/day). Just tap Save.'
+                          : _errors[_F.key] == null && keyStored
+                          ? l10n.engineProviderKeepStoredKey
+                          : null,
                       trailing: FormSmallButton(label: l10n.commonPaste, onPressed: busy ? null : _paste),
                       child: TextField(
                         controller: _key,
@@ -740,7 +748,11 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                         keyboardType: TextInputType.visiblePassword,
                         onChanged: (_) => _keyChanged(),
                         decoration: InputDecoration(
-                          hintText: keyStored ? '••••••••' : 'sk-…',
+                          hintText: _preset?.id == FreeProviderPreset.pollinations
+                              ? 'No key needed'
+                              : keyStored
+                              ? '••••••••'
+                              : 'sk-…',
                           error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
                           suffixIcon: IconButton(
                             tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
