@@ -143,7 +143,8 @@ class AgentsPage extends ConsumerWidget {
         badge: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AgentPriceBadge(free: free),
+            // A custom agent is the user's own; it is neither free nor paid.
+            if (!backend.id.startsWith('acp:custom-')) AgentPriceBadge(free: free),
             if (choice == backend.id && !backend.signInMissing && (!agentRequiresTestBeforeReady(backend.id) || tested.contains(backend.id))) ...[
               const SizedBox(width: 6),
               BotTag(l10n.agentsInUse),
@@ -212,7 +213,6 @@ class AgentsPage extends ConsumerWidget {
               leading: const AgentMark.icon(AppIcons.configure),
               title: l10n.agentCustomTitle,
               subtitle: l10n.agentCustomEntryHint,
-              badge: const AgentPriceBadge(free: false),
               onTap: () => push(AgentCustomAgentsPage.route()),
             ),
           ],

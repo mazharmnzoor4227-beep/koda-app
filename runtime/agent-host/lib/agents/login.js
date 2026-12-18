@@ -379,7 +379,18 @@ export class AgentLogin {
     if (action === 'logout') throw new AgentError('unsupported', 'this backend signs out in its own CLI');
     if (loginId !== undefined || action === 'cancel' || action === 'submit') {
       const job = this.#jobs.get(backend);
-      if (job === undefined || job.id !== loginId) throw new AgentError('auth-flow-not-found', 'this login is no longer current');
+      if (job === undefined || job.id !== loginId) {
+        // A status poll for a job this Host no longer knows (it restarted
+        // while the user authorized in the browser) answers with the saved
+        // sign-in instead of an error, so the App can recover the login.
+        if (action === 'status') {
+          let auth = 'unknown';
+          try { auth = await checkStatus(backend, commandOf(backend, this.#bundledClaude), this.#stop.signal); } catch { /* Not installed: nothing saved. */ }
+          const active = this.#jobs.get(backend);
+          return unfinished(active) ? { ...view(active), auth: 'unknown' } : { ...VIEWS[backend], auth };
+        }
+        throw new AgentError('auth-flow-not-found', 'this login is no longer current');
+      }
       if (action === 'submit') return this.#submit(job, code);
       if (action === 'cancel' && unfinished(job)) {
         job.cancelled = true;
@@ -540,6 +551,15 @@ export class AgentLogin {
           : exitCode === 0 ? 'completed'
           : signal && !job.error ? 'timed-out'
           : 'failed';
+        // A device-code CLI can save its credentials and still exit badly
+        // (its terminal UI failing to start, a network error as the phone
+        // unfreezes the app). The saved sign-in is the truth.
+        if ((job.state === 'failed' || job.state === 'timed-out') && !job.cancelled) {
+          const saved = job.backend === 'acp:freepi' ? checkFreePiAuth()
+            : job.backend === 'acp:freebuff' ? checkFreebuffAuth()
+            : job.backend === 'acp:cline' ? checkClineAuth() : 'missing';
+          if (saved === 'ok') { job.state = 'completed'; delete job.error; }
+        }
         if (job.state === 'failed') {
           job.error ??= 'auth-command-failed';
           job.tail = outputTail(job.secrets?.reduce((text, secret) => text.replaceAll(secret, '[redacted]'), output) ?? output);

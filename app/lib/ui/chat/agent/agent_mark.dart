@@ -1,8 +1,9 @@
-// An external agent's mark: its brand mark (lobe-icons, MIT; see
+// An external agent's mark: its real brand mark (lobe-icons, MIT, and the
+// Freebuff/Cline/Free Pi marks from their official sites; see
 // third_party_licenses.dart) on a quiet rounded tile, or its initials when it
 // has none (a custom agent). The marks in assets/agents/ are 192 px, trimmed
 // and scaled so each reads the same size; the one-colour ones (OpenCode, Pi,
-// Goose) are masks drawn in the text colour, so they turn with the theme.
+// Goose, Cline) are masks drawn in the text colour, so they turn with the theme.
 
 import 'package:flutter/material.dart';
 
@@ -21,12 +22,18 @@ import '../empty_actions.dart' show quietCardRim, quietChipFill;
     'acp:gemini' => 'gemini',
     'acp:qwen' => 'qwen',
     'acp:opencode' => 'opencode',
+    'acp:freebuff' => 'freebuff',
+    'acp:cline' => 'cline',
+    'acp:freepi' => 'freepi',
     'acp:pi' => 'pi',
     _ when label.trim().toLowerCase() == 'goose' => 'goose',
+    _ when label.trim().toLowerCase() == 'freebuff' => 'freebuff',
+    _ when label.trim().toLowerCase() == 'cline' => 'cline',
+    _ when const {'free pi', 'freepi', 'free-pi'}.contains(label.trim().toLowerCase()) => 'freepi',
     _ => null,
   };
   if (name == null) return null;
-  return (asset: 'assets/agents/$name.png', mono: const {'opencode', 'pi', 'goose'}.contains(name));
+  return (asset: 'assets/agents/$name.png', mono: const {'opencode', 'pi', 'goose', 'cline'}.contains(name));
 }
 
 /// An agent's mark on a [size] tile: the host sheet's rows use 30, the new

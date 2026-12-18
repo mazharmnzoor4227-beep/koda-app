@@ -237,7 +237,7 @@ class AgentSettingsPage extends ConsumerWidget {
           ],
         ),
         trailing: !canUse
-            ? AgentPriceBadge(free: agentIsFree(_id))
+            ? (_id.startsWith('acp:custom-') ? null : AgentPriceBadge(free: agentIsFree(_id)))
             : current
             ? BotTag(l10n.agentsInUse)
             : FilledButton.tonal(

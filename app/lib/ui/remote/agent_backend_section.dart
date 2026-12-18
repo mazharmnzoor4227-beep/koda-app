@@ -105,7 +105,7 @@ class AgentBackendSection extends ConsumerWidget {
     return _row(
       context,
       leading: AgentMark(id: backend.id, label: backend.label),
-      title: '${backend.label} · ${free ? 'FREE' : 'PAID'}',
+      title: backend.id.startsWith('acp:custom-') ? backend.label : '${backend.label} · ${free ? 'FREE' : 'PAID'}',
       subtitle: subtitle.isEmpty ? null : subtitle,
       status: (tone, state),
       selected: choice == backend.id,

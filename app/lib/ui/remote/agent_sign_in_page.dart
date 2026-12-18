@@ -158,7 +158,16 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
       _channel = connection.client.openAgentChannel();
       unawaited(_check());
     }
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_pasteOnReturn()));
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(_pasteOnReturn());
+        // Back from the browser: ask the Host at once, not on the next tick.
+        if (_running && _job?.loginId != null) {
+          _timer?.cancel();
+          unawaited(_poll());
+        }
+      },
+    );
   }
 
   @override
@@ -168,8 +177,12 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     _lifecycle.dispose();
     _code.dispose();
     _done.dispose();
+    // A login is NOT cancelled here: leaving for the browser (or Android
+    // recreating this page under memory pressure) must not kill a device-code
+    // sign-in the user is about to authorize. It keeps running on the Host;
+    // reopening this page resumes it, and Cancel still stops it explicitly.
     final channel = _channel;
-    if (channel != null) unawaited(_release(channel, _running ? _login : null));
+    if (channel != null) unawaited(channel.dispose());
     super.dispose();
   }
 
@@ -177,18 +190,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
 
   /// Waiting for the code agy's Google page shows.
   bool get _pasting => _flow == _Flow.waiting && _job?.input == 'code';
-
-  /// A login left running keeps the Host refusing new ones until its code expires.
-  Future<void> _release(AgentChannel channel, Future<AgentBackendAuthView>? login) async {
-    try {
-      final id = (await login)?.loginId;
-      if (id != null) await channel.cancelBackendLogin(_id, id);
-    } on DshException {
-      // It had already ended.
-    } finally {
-      await channel.dispose();
-    }
-  }
 
   Future<AgentBackendAuthView?> _status() async {
     try {
@@ -211,6 +212,19 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           _view = view;
           _checking = false;
         });
+        // A login still running on the Host (the user went to the browser and
+        // this page was recreated) is resumed, not restarted or cancelled.
+        if (view != null &&
+            view.method != 'providers' &&
+            view.loginId != null &&
+            (view.state == 'waiting' || view.state == 'starting')) {
+          setState(() {
+            _job = view;
+            _flow = view.state == 'waiting' ? _Flow.waiting : _Flow.starting;
+          });
+          _timer?.cancel();
+          _timer = Timer(_pollEvery, _poll);
+        }
       }
     } on DshException catch (error) {
       if (mounted) {
@@ -236,6 +250,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
 
   Future<void> _start({bool force = false}) async {
     _timer?.cancel();
+    _recoveries = 0;
     _code.clear();
     setState(() {
       _flow = _Flow.starting;
@@ -261,15 +276,71 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     }
   }
 
+  /// Polls spent recovering a login the Host no longer knows (it restarted
+  /// while the user was authorizing in the browser).
+  var _recoveries = 0;
+
   Future<void> _poll() async {
     try {
       _apply(await _channel!.backendAuthStatus(_id, loginId: _job!.loginId));
     } on DshRemoteException catch (error) {
-      _failWith(error);
+      // The Host restarted while the user was in the browser and lost the
+      // job; the CLI may still have saved its sign-in. Recover by checking
+      // the saved sign-in for a while instead of failing at once.
+      if (error.code.endsWith('auth-flow-not-found')) {
+        await _recover();
+      } else {
+        _failWith(error);
+      }
     } on DshException {
       // A dropped link: the channel reconnects on the next poll, the login goes on meanwhile.
       if (mounted) _timer = Timer(_pollEvery, _poll);
     }
+  }
+
+  /// After the Host lost the login job: signed in if the CLI saved its
+  /// credentials, else keep checking briefly (it may still be finishing
+  /// after the app was frozen in the background) before saying it failed.
+  Future<void> _recover() async {
+    if (!mounted || !_running) return;
+    try {
+      final view = await _status();
+      if (!mounted || !_running) return;
+      if (view?.auth == 'ok') {
+        _signedIn();
+        return;
+      }
+      if (view != null && view.loginId != null && (view.state == 'waiting' || view.state == 'starting')) {
+        _recoveries = 0;
+        setState(() => _job = view);
+        _timer = Timer(_pollEvery, _poll);
+        return;
+      }
+    } on DshException {
+      // Still reconnecting; the next check tells.
+    }
+    if (!mounted || !_running) return;
+    if (++_recoveries <= 45) {
+      _timer = Timer(_pollEvery, _poll);
+    } else {
+      _fail(context.l10n.agentLoginExpired);
+    }
+  }
+
+  /// A login the Host calls failed may still have saved its sign-in (the CLI
+  /// can exit badly after storing credentials); believe the saved sign-in.
+  Future<void> _verifyThenFail(String problem, List<String> tail) async {
+    try {
+      final view = await _status();
+      if (!mounted || !_running) return;
+      if (view?.auth == 'ok') {
+        _signedIn();
+        return;
+      }
+    } on DshException {
+      // No answer; report the failure as it stands.
+    }
+    if (mounted && _running) _fail(problem, tail);
   }
 
   void _apply(AgentBackendAuthView job) {
@@ -295,9 +366,9 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
         // This Codex prints its device prompt differently: sign in on the Host instead.
         setState(() => _flow = _Flow.onHost);
       case 'timed-out':
-        _fail(l10n.agentLoginExpired);
+        unawaited(_verifyThenFail(l10n.agentLoginExpired, const []));
       default:
-        _fail(l10n.agentLoginFailed, job.tail.isNotEmpty ? job.tail : [?job.error]);
+        unawaited(_verifyThenFail(l10n.agentLoginFailed, job.tail.isNotEmpty ? job.tail : [?job.error]));
     }
   }
 

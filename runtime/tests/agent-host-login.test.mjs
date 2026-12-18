@@ -228,6 +228,18 @@ test('a login is cancelled only by its own id', async t => {
   assert.notEqual(again.loginId, started.loginId);
 });
 
+test('a status poll for a lost login job answers with the saved sign-in', async t => {
+  const { login, finish } = fixture(t);
+  // The Host restarted while the user authorized in the browser: the job is
+  // gone, but the poll must recover the saved sign-in, not error.
+  assert.equal((await login.auth('codex', 'status', 'lost-job')).auth, 'missing');
+  const started = await login.auth('codex', 'login');
+  await until(() => login.auth('codex', 'status', started.loginId), view => view.state === 'waiting');
+  finish();
+  await until(() => login.auth('codex', 'status', started.loginId), view => view.state === 'completed');
+  assert.equal((await login.auth('codex', 'status', 'lost-job')).auth, 'ok');
+});
+
 test('dispose waits out a pending sign-in check, and no device login starts after it', async t => {
   const { root, login, completed } = fixture(t, { holdStatus: true });
   let settled = false;
